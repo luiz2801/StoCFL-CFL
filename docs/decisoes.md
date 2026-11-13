@@ -1156,3 +1156,13 @@ Para cada decisão, a entrada segue este modelo:
 - **Alternativas consideradas:**
   - Manter o mapa de calor: descartada pelo usuário.
   - Diagrama Sankey: descartado; com 40 rodadas e divisões repetidas a cada rodada fica ilegível.
+
+## D-063: Documento dos cenários dos smoke tests da divisão pelo CFL
+
+- **Data:** 2026-11-13
+- **Decidido por:** o usuário pediu "um documento explicando cada cenário, como tudo junto e um encadeado". Claude decidiu o nome, o local e a estrutura, por serem triviais e reversíveis.
+- **Situação:** vigente.
+- **Decisão (de Claude):** Markdown em `docs/cenarios-divisao-cfl.md`, ao lado dos outros relatórios (D-030, D-056). O documento tem uma seção por cenário, cada uma com as duas partições (grupos de classes primeiro, por ser o padrão da D-061), e uma tabela de resumo. Usa só os números já medidos nas seções 13 e 14 da hipótese, sem rodar nada. Links no README de `docs/` e na seção 14 da hipótese.
+- **Alternativas consideradas:**
+  - Uma seção a mais dentro da hipótese: descartada, porque o documento já passa de 500 linhas e o pedido foi um documento.
+  - Claude Docs ou artefato publicado: descartada, pelo mesmo motivo da D-030 e da D-057.

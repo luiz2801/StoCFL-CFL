@@ -534,6 +534,8 @@ Recalcular o `Ψ` no modelo global treinado **inverteu o sinal dos cossenos entr
 
 ## 14. Smoke tests em MNIST sem rotação, com grupos de classes
 
+A explicação de cada cenário, nas duas partições, está em [cenarios-divisao-cfl.md](cenarios-divisao-cfl.md).
+
 Desde a [D-061](decisoes.md), o conjunto padrão de testes é o MNIST sem rotação com clientes non-IID, e os grupos vêm da distribuição de dados. Os smoke tests da seção 13 foram repetidos nesse conjunto, com o mesmo método e o notebook [teste-divisao-cfl.ipynb](../projetos/StoCFL/teste-divisao-cfl.ipynb) (`PARTICAO = "classes"`).
 
 ### 14.1 Montagem
