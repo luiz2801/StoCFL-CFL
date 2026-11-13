@@ -1146,3 +1146,13 @@ Para cada decisão, a entrada segue este modelo:
   - Grade com `n = 240`: descartada pelo usuário, para agora.
   - Colocar a partição em `datasets.py`: descartada, para não mudar o código compartilhado com as grades.
   - Escolher um `τ` mais baixo no par encadeado, para o pré-filtro disparar: descartada; o caso em que ele não dispara é um resultado.
+
+## D-062: Evolução dos clusters como linha do tempo em dispersão no notebook da divisão
+
+- **Data:** 2026-11-13
+- **Decidido por:** o usuário ("o gráfico da clusterização tá uma merda, faz um scatter plot com uma linha do tempo"). Claude decidiu a forma, por ser trivial e reversível.
+- **Situação:** vigente. Substitui o mapa clientes × rodadas da [D-060](#d-060-notebook-dos-smoke-tests-da-divisão-pelo-cfl).
+- **Decisão (de Claude):** no `teste-divisao-cfl.ipynb`, cada ponto é um cluster num instante: x = rodada, y = posição média dos seus clientes (ordenados por grupo, então os puros ficam na faixa do grupo e os mistos entre elas), tamanho pelo nº de clientes e cor pelos grupos que ele contém. Linhas ligam cada cluster aos do instante anterior com clientes em comum: cinza quando continua, azul quando o StoCFL funde, verde quando o CFL divide. O instante −1 mostra os clientes sozinhos, e cada divisão aceita entra como rodada + 0,5, porque o `cluster.pkl` só grava a partição depois das fusões e, sem memória, a divisão é desfeita antes de aparecer nele. Conferido nas duas partições (`classes` e `rotacao`): sem erro, 17 figuras; as cópias executadas em `logs/` foram refeitas.
+- **Alternativas consideradas:**
+  - Manter o mapa de calor: descartada pelo usuário.
+  - Diagrama Sankey: descartado; com 40 rodadas e divisões repetidas a cada rodada fica ilegível.
