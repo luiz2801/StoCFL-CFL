@@ -1181,3 +1181,22 @@ Para cada decisão, a entrada segue este modelo:
   - Renomear os atuais para `diagrama-tecnico-*`: descartada, exigiria trocar todas as referências, e o ganho era só o nome.
   - Pôr as duas visões no mesmo arquivo: descartada, o leitor leigo teria de passar pelo técnico.
   - Fluxograma com analogia do dia a dia: descartada pelo usuário, em favor de texto mais curto.
+
+## D-070: Mini cenário determinístico para a hipótese 3.3 (o centro atrai)
+
+- **Data:** 2026-11-14
+- **Decidido por:** o usuário pediu "um mini cenário completamente determinístico para testar a hipótese 3.3", num notebook, com o resultado "completamente visual". As escolhas abaixo foram de Claude, por serem triviais, reversíveis e sem efeito no comportamento dos algoritmos (política 4).
+- **Situação:** vigente.
+- **Contexto:** a seção 3.3 da [hipótese](hipotese-stocfl-divisao-cfl.md) afirma que o cosseno entre centros é a média dos cossenos entre membros amplificada por `1/√(ρ_C·ρ_E)`, e que um cliente pode entrar num cluster pelo centro sem nenhum par de membros acima de `τ`. A seção 6 só mediu isso nos dados reais (1,1% das fusões do Dirichlet), sem isolar o mecanismo.
+- **Decisão:**
+  - **Notebook** `projetos/StoCFL/teste-centro-atrai.ipynb`, sem treino, dados, GPU nem sorteio.
+  - **Entrada:** uma matriz de cossenos escrita à mão por cenário; os `ψ` saem dela por Cholesky (`cos(ψ_i, ψ_j) = G[i, j]` exato). Quem participa de cada rodada é um calendário fixo.
+  - **Fusão no código real:** o notebook carrega o `StoCFL-FCC+CFL.py` com `importlib`, monta o `StandaloneServer` com `__new__` (sem treinador) e chama `cluster_center` e `inter_cluster_union` de verdade. Confere o cosseno dos centros contra a fórmula fechada (diferença de 1e-16) e uma segunda execução contra a primeira (mesma assinatura).
+  - **Quatro cenários:** E1 (o caso da proposta, `τ = 0.8`), E2 (nenhum par passa de `τ`, `τ = 0.5`), E3 (bola de neve: 12 clientes encadeados, `ρ = 0,281`, e um cliente com cosseno 0,30 com todos entra, `τ = 0.5`) e E4 (controle: cosseno 0,6, `τ = 0.8`, não entra). Em todos, o cliente novo chega **numa rodada depois** de o cluster existir, para isolar o mecanismo 2 do 1 (a transitividade da seção 3.2 já juntaria tudo na mesma rodada).
+  - **Visual:** matriz de cossenos com `τ` no centro da escala, `ψ` na esfera unitária com os centros, barras do que a regra por pares e a regra do centro comparam, partição por rodada, o mapa `s̄` × `ρ` e uma tabela-resumo.
+  - **Sem JSON e sem logs (política 7):** não há simulação nem logs a apagar, e o resultado sai em segundos. O notebook é versionado sem saídas; a cópia executada fica em `projetos/StoCFL/logs/teste-centro-atrai-executado.ipynb` (fora do git).
+- **Alternativas consideradas:**
+  - Reimplementar a fusão em numpy: descartada, o teste valeria para a cópia e não para o código.
+  - Vetores aleatórios com semente fixa: descartada, a matriz escrita à mão deixa os números da seção 3.3 reproduzíveis exatamente.
+  - Pôr os 3 clientes na mesma rodada: descartada, a transitividade (3.2) juntaria tudo sem usar o centro.
+  - Exportar as figuras como imagem (kaleido): descartada, exigiria instalar um pacote no `.venv`; as figuras são interativas no notebook.

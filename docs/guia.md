@@ -904,6 +904,8 @@ Nenhum cluster misturou grupos reais (pureza 1.0 em todos). Com `m = 10%`, 1% do
 
 **Os mesmos smoke tests em MNIST sem rotação, com grupos de classes** (`--label_groups 1`, padrão de testes desde a D-061). Foram 20 execuções com `τ` = −0.3, −0.22 e 0.5, `ε1 = 0.07` e `ε2 = 0.378`. O CFL separou sempre grupos inteiros de classes. Com *cannot-link*, a acurácia do cenário tudo fundido subiu de 0,865 para 0,957, contra 0,978 do controle; o `reanchor` não impediu a volta numa seed, porque com `τ` negativo os cossenos entre grupos continuam acima dele. No par encadeado, o pré-filtro do `Ψ` não disparou. Detalhes na seção 14 da [hipótese da divisão](hipotese-stocfl-divisao-cfl.md); resultados em `logs/resultados-divisao-cfl-classes.json.gz`; os logs foram apagados.
 
+**Mini cenário do centro que atrai (hipótese 3.3).** O notebook [teste-centro-atrai.ipynb](StoCFL/teste-centro-atrai.ipynb) mostra, sem treino e de forma determinística, que a fusão por centros junta um cliente sem nenhum par de membros acima de `τ` (D-070). Os `ψ` vêm de matrizes de cossenos escritas à mão (Cholesky), e a fusão roda no `inter_cluster_union` real. A explicação do mecanismo está na [hipótese](hipotese-stocfl-divisao-cfl.md), seção 3.3, e a descrição do notebook no README do StoCFL.
+
 ### 4.12 Bugs e limitações conhecidos (StoCFL)
 
 1. **Corrigido em 2026-11-04.** `StoCFL-FCC.py` e `StoCFL-FEMNIST.py` não importavam, porque pediam `femnist` de `settings.py`, onde ele está comentado.

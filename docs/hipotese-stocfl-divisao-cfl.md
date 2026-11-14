@@ -84,6 +84,8 @@ Para um cliente sozinho, `ρ = 1`; à medida que os membros se espalham, `ρ` ca
 2. **Pior que a proposta: nenhum par precisa passar de `τ`.** Com `τ = 0.5`, `cos(A,B) = 0,55` e `cos(A,C) = cos(B,C) = 0,49`: `cos({A,B}, C) = 0,49 / √0,775 = 0,557 > τ`. C entra no cluster sem ter cosseno acima de `τ` com nenhum membro.
 3. **Efeito bola de neve.** Quanto mais espalhado o cluster, menor o limiar efetivo `τ·√ρ_C` para quem chega. No gigante do Dirichlet (`ρ = 0,095`), basta um cosseno médio de 0,25 com os membros para passar de `τ = 0.8`.
 
+**Verificação determinística.** O [notebook do mini cenário](../projetos/StoCFL/teste-centro-atrai.ipynb) confirma os três pontos acima com matrizes de cossenos escritas à mão e a fusão do código real (D-070): no exemplo 1, C entra com 0,821 (A e C têm 0,7); no exemplo 2, com 0,557, sem nenhum par acima de `τ`; e um cluster de 12 clientes encadeados (`ρ = 0,281`, limiar efetivo 0,265 com `τ = 0.5`) aceita um cliente com cosseno 0,30 com todos os membros. Num controle (cosseno 0,6 com `τ = 0.8`), a amplificação dá 0,616 e o cliente não entra: o mecanismo tem limite.
+
 ### 3.4 O que os dados mostram (resumo da seção 6)
 
 - **O mecanismo 1 domina.** O gigante do Dirichlet é conexo no grafo "cos > `τ`" entre clientes em 18 das 20 execuções. Só 1,1% das fusões do Dirichlet e 0,4% das da rotação aconteceram sem nenhum par de membros acima de `τ`.

@@ -199,6 +199,14 @@ Em 2026-11-12, o [StoCFL-FCC+CFL-split.py](StoCFL-FCC+CFL-split.py) rodou em Rot
 
 **MNIST sem rotação, com grupos de classes (padrão desde a D-061).** Com `--label_groups 1`, o script divide o MNIST sem rotação em 4 grupos de clientes com as classes {0,1,2}, {3,4}, {5,6} e {7,8,9}. Os smoke tests foram repetidos nesse conjunto (`τ` = −0.3, −0.22 e 0.5; `ε1 = 0.07`, `ε2 = 0.378`; 20 execuções). O CFL separou grupos inteiros; com *cannot-link* a acurácia do cenário tudo fundido subiu de 0,865 para 0,957, contra 0,978 do controle. Aqui o `reanchor` não impediu a volta numa das seeds, e no par encadeado o pré-filtro do `Ψ` nem disparou ([hipótese](../../docs/hipotese-stocfl-divisao-cfl.md), seção 14). O notebook mostra esse conjunto com `PARTICAO = "classes"` (padrão) e o Rotated MNIST com `"rotacao"`; resultados em `logs/resultados-divisao-cfl-classes.json.gz`, cópia executada em `logs/teste-divisao-cfl-classes-executado.ipynb`.
 
+### Mini cenário determinístico: o centro atrai (hipótese 3.3)
+
+O notebook [teste-centro-atrai.ipynb](teste-centro-atrai.ipynb) testa a seção 3.3 da [hipótese da divisão](../../docs/hipotese-stocfl-divisao-cfl.md) sem treino, dados ou sorteio (D-070): cada cenário é uma matriz de cossenos entre os `ψ` escrita à mão, os `ψ` saem dela por Cholesky, o calendário de participação é fixo, e a fusão roda no `inter_cluster_union` real do `StoCFL-FCC+CFL.py`. Ele confere o cosseno dos centros contra a fórmula `s̄/√(ρ_C·ρ_E)` e uma segunda execução contra a primeira.
+
+- **Cenários:** E1 (o caso da proposta: `cos(A,B) = cos(B,C) = 0,9`, `cos(A,C) = 0,7`, `τ = 0.8`; C entra com 0,821), E2 (nenhum par acima de `τ = 0.5`; C entra com 0,557), E3 (bola de neve: um cluster de 12 clientes com `ρ = 0,281` aceita um cliente com cosseno 0,30 com todos) e E4 (controle: cosseno 0,6, C não entra).
+- **Figuras (Plotly):** matriz de cossenos, `ψ` na esfera com os centros, barras do que a regra por pares e a do centro comparam, partição por rodada, o mapa `s̄` × `ρ` e a tabela-resumo.
+- Use o kernel `.venv` da raiz e abra o notebook a partir desta pasta, da raiz ou de `logs/`. Roda em segundos, sem GPU. Não gera JSON nem logs; é versionado sem saídas.
+
 ## Citation
 
 If you find this repo helpful to your research, please cite our paper:
