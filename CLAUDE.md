@@ -10,9 +10,9 @@ Antes de editar qualquer arquivo de código, configuração ou documentação, l
 
 - O `README.md` da raiz e o `README.md` do subprojeto afetado.
 - O [guia técnico](docs/guia.md), nas seções que descrevem a função, o módulo ou o fluxo que será alterado. Os bugs conhecidos (seções 3.7 e 4.12) devem ser lidos antes de mexer no CFL ou no StoCFL. Para o ISODATA, consulte o [guia técnico do ISODATA](docs/implementar/guia-tecnico-isodata.md).
-- Os diagramas do algoritmo afetado, que descrevem o fluxo e a troca de mensagens do código:
-  - CFL: [diagrama-atividades-cfl.md](projetos/clustered-federated-learning/diagrama-atividades-cfl.md) e [diagrama-sequencia-cfl.md](projetos/clustered-federated-learning/diagrama-sequencia-cfl.md)
-  - StoCFL: [diagrama-atividades-stocfl.md](projetos/StoCFL/diagrama-atividades-stocfl.md) e [diagrama-sequencia-stocfl.md](projetos/StoCFL/diagrama-sequencia-stocfl.md)
+- Os diagramas do algoritmo afetado. Cada algoritmo do CFL e do StoCFL tem dois tipos: o **técnico** (atividades e sequência), que descreve o fluxo e a troca de mensagens do código, com funções e argumentos, e o **simples**, que mostra só os passos do processo para quem não conhece o código (D-069):
+  - CFL: [diagrama-atividades-cfl.md](projetos/clustered-federated-learning/diagrama-atividades-cfl.md), [diagrama-sequencia-cfl.md](projetos/clustered-federated-learning/diagrama-sequencia-cfl.md) e o simples, [diagrama-simples-cfl.md](projetos/clustered-federated-learning/diagrama-simples-cfl.md)
+  - StoCFL: [diagrama-atividades-stocfl.md](projetos/StoCFL/diagrama-atividades-stocfl.md), [diagrama-sequencia-stocfl.md](projetos/StoCFL/diagrama-sequencia-stocfl.md) e o simples, [diagrama-simples-stocfl.md](projetos/StoCFL/diagrama-simples-stocfl.md)
   - ISODATA: [diagrama-atividades-isodata.md](projetos/ISODATA-python/diagrama-atividades-isodata.md) e [diagrama-sequencia-isodata.md](projetos/ISODATA-python/diagrama-sequencia-isodata.md)
 - O README de [docs/](docs/README.md) e de [projetos/](projetos/README.md), quando a mudança afetar a organização do repositório.
 
@@ -26,7 +26,7 @@ Toda implementação nova (função, módulo, script, flag de CLI, notebook, dep
 
 - Atualizar o [guia técnico](docs/guia.md) quando a mudança afetar funções, fluxo de execução, variáveis, bugs conhecidos, como rodar ou a correspondência entre código e artigo.
 - Atualizar o `README.md` do subprojeto e, se necessário, o `README.md` da raiz (tabela de projetos, situação, ambiente).
-- Atualizar os diagramas de atividades e de sequência do algoritmo afetado quando o fluxo, as etapas, as trocas de mensagem ou as decisões mudarem. Os diagramas são arquivos Mermaid, então confira a sintaxe depois de editar.
+- Atualizar os diagramas de atividades e de sequência do algoritmo afetado, e o diagrama simples do CFL e do StoCFL, quando o fluxo, as etapas, as trocas de mensagem ou as decisões mudarem. O diagrama simples não cita funções nem argumentos, então só muda se um passo do processo mudar. Os diagramas são arquivos Mermaid, então confira a sintaxe depois de editar.
 - Remover ou corrigir a documentação que ficou obsoleta por causa da mudança. Não deixe duas descrições contraditórias.
 - Quando um bug listado em "bugs conhecidos" for corrigido, atualize ou remova a entrada correspondente e a linha de situação no README da raiz.
 

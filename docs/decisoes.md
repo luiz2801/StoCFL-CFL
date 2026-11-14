@@ -1166,3 +1166,18 @@ Para cada decisão, a entrada segue este modelo:
 - **Alternativas consideradas:**
   - Uma seção a mais dentro da hipótese: descartada, porque o documento já passa de 500 linhas e o pedido foi um documento.
   - Claude Docs ou artefato publicado: descartada, pelo mesmo motivo da D-030 e da D-057.
+
+## D-069: Dois níveis de diagrama para o CFL e o StoCFL
+
+- **Data:** 2026-11-14
+- **Decidido por:** o usuário pediu dois tipos de diagrama, um que explicita argumentos e funções e outro que mostra só os passos do processo, para quem não está habituado ao código. Perguntado, escolheu o escopo (só CFL e StoCFL), os arquivos (um novo por algoritmo) e o formato (fluxograma em linguagem comum, com contexto e glossário curto).
+- **Situação:** vigente.
+- **Decisão:**
+  - **Técnico:** os diagramas de atividades e de sequência que já existiam continuam como o nível técnico, com funções, argumentos e valores. Não foram alterados.
+  - **Simples:** novos `projetos/clustered-federated-learning/diagrama-simples-cfl.md` e `projetos/StoCFL/diagrama-simples-stocfl.md`, com um fluxograma de 11 passos em linguagem comum, o que explica o passo de decisão (divisão no CFL, união no StoCFL) e um glossário. O do StoCFL cita a variante experimental da divisão pelo CFL em um parágrafo, sem um diagrama próprio.
+  - O `CLAUDE.md` (políticas 1 e 2), o `projetos/README.md`, os READMEs do CFL e do StoCFL e a seção 1 do guia apontam para os dois níveis.
+- **Alternativas consideradas:**
+  - Incluir o ISODATA: descartada pelo usuário.
+  - Renomear os atuais para `diagrama-tecnico-*`: descartada, exigiria trocar todas as referências, e o ganho era só o nome.
+  - Pôr as duas visões no mesmo arquivo: descartada, o leitor leigo teria de passar pelo técnico.
+  - Fluxograma com analogia do dia a dia: descartada pelo usuário, em favor de texto mais curto.

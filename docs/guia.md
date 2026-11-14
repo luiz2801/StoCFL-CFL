@@ -64,6 +64,8 @@ cfl_stocfl/
 
 Os dois são simulações em uma única máquina: não há rede, e "clientes" e "servidor" são objetos no mesmo processo.
 
+**Diagramas.** Cada algoritmo tem um diagrama simples, com só os passos do processo, para quem não conhece o código ([CFL](../projetos/clustered-federated-learning/diagrama-simples-cfl.md), [StoCFL](../projetos/StoCFL/diagrama-simples-stocfl.md)), e os diagramas técnicos de atividades e de sequência, com funções e argumentos (`diagrama-atividades-*.md` e `diagrama-sequencia-*.md` na pasta de cada projeto).
+
 ---
 
 ## 2. Conceitos comuns
