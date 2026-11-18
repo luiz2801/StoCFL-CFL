@@ -1478,3 +1478,20 @@ Para cada decisão, a entrada segue este modelo:
   - Só o acesso, sem preparar o Pi como orquestrador, ou o acesso com uma cópia do repositório no Pi: não escolhidas pelo usuário.
   - Alias `orquestrador` ou `raspberrypi`: não escolhidos pelo usuário.
   - Senha via `askpass` também no Pi, para as máquinas de GPU, como fazem os orquestradores da wingman: descartada, porque o usuário escolheu a chave e porque a senha das GPUs teria de ser copiada para o cartão SD do Pi.
+
+## D-081: Contexto do projeto no Raspberry Pi, sem dados nem modelos
+
+- **Data:** 2026-11-18
+- **Decidido por:** o usuário disse que vai passar a acessar o projeto pelo Pi e perguntou o que fazer para que um agente lá continue o trabalho. Depois, disse que o Pi "precisa apenas do contexto, não tem necessidade dele ter o dataset ou a rede neural", e que nele vai "ver resultados, mandar rodar simulações etc". Também mandou verificar os discos e autorizou o `sudo`. Claude decidiu o que está marcado como "Claude".
+- **Situação:** vigente. Complementa a D-080. Falta decidir como os commits do Pi chegam à wingman.
+- **Contexto:** o Pi tinha ~44 GB livres no cartão SD e recebeu um pendrive ext4 de 29 GB, vazio (montado só para leitura com `sudo` para conferir e desmontado em seguida). O repositório da wingman tem 95 MB de `.git`, 31 MB de arquivos versionados, 6,2 GB de `.venv`, 68 GB de `datasets/` e 18 GB de `logs/`. Os vigias da D-073 e da D-079 rodam no `cron` da wingman.
+- **Decisão:**
+  - **Clone no Pi (Claude):** `~/cfl_stocfl`, copiado por `rsync` com o `.git` e as alterações não commitadas, sem `.venv`, `datasets/`, `logs/` e caches (226 MB). Mesmo HEAD e mesmo `git status` da wingman. O Pi ganhou o remoto git `wingman` (`wingman:/home/luiz/cfl_stocfl`), além do `origin`.
+  - **Resultados (Claude):** os 6 `logs/*.json.gz` (101 MB) foram copiados para `logs/` do Pi, com o md5 conferido. Eram a única cópia dos resultados (política 7), e servem para olhar os resultados no Pi. A cópia da wingman continua sendo a principal.
+  - **Simulações e vigias ficam na wingman (Claude):** `orquestracao-dir/`, registros, relatórios e `askpass` não foram copiados. Uma cópia deles ficaria defasada, e as senhas das GPUs ficariam no cartão SD. O agente no Pi os consulta por `ssh wingman`. Mover os vigias para o Pi no meio da D-073 e da D-079 quebraria a retomada.
+  - **Passagem (Claude):** a passagem fica na memória do Claude Code, que foi copiada para o Pi (`~/.claude/projects/-home-luiz-cfl-stocfl/memory/`, com o mesmo nome, porque o caminho do repositório é o mesmo). Uma memória nova, a primeira do índice, diz o que está em cada máquina e que o código e os logs das simulações estão na wingman.
+  - **Pendrive:** sem uso definido, não montado.
+- **Alternativas consideradas:**
+  - Nota de passagem versionada em `docs/`: não escolhida por Claude, porque o estado de cada simulação muda a cada dia e já fica nas memórias e no registro de decisões. Uma nota em `docs/` envelheceria.
+  - Copiar `logs/` inteiro (18 GB) ou os `datasets/` (68 GB, que não cabem em nenhum dos dois discos): descartado, porque o usuário disse que o Pi só precisa do contexto.
+  - Copiar `orquestracao-dir/` como referência: descartado, pelos motivos acima.
