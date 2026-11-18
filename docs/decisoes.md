@@ -1411,3 +1411,17 @@ Para cada decisão, a entrada segue este modelo:
   - Atualizar o driver para ≥ 580 e usar o torch 2.15.0: não escolhida pelo usuário. Continua possível e deixaria a versão do torch igual à das outras máquinas, sem tornar os resultados idênticos entre máquinas, que já não são.
   - Rodar o servidor na CPU (`--gpu_server 0`) para caber em 8 GB: descartada por Claude, porque não é idêntico bit a bit ao `1` (D-066) e pede mais RAM do que os 15 GB da máquina.
   - Instalar o pip pelo `get-pip.py` baixado da internet, sem sudo: bloqueado pelas permissões da sessão; o usuário instalou o `python3-venv` pelo apt.
+
+## D-077: Simulações independentes da sessão (política 8)
+
+- **Data:** 2026-11-18
+- **Decidido por:** o usuário pediu: "mantenha essa vigilância independente dessa sessão, adicione que simulações devem ser independentes de sessões nas políticas". A redação da política e o vigia do teste foram de Claude.
+- **Situação:** vigente.
+- **Contexto:** a 2ª execução do teste da D-076 era acompanhada por uma tarefa em segundo plano da sessão, que morreria com ela, e os scripts de comparação e a cópia da 1ª execução estavam no scratchpad da sessão. Os orquestradores da D-072 e da D-073 já rodavam fora da sessão (`setsid`, `cron`, `flock`, registro retomável), mas isso não estava nas políticas.
+- **Decisão:**
+  - **Política 8 no `CLAUDE.md`:** processos com `setsid`/`nohup` (e `.rc` nas remotas), vigia no `cron` com `flock` que relança e faz o fim previsto e depois sai do `crontab`, nada no scratchpad, orquestrador retomável, monitores da sessão só como extra, e o irreversível (apagar logs, commits, documentação) numa sessão com o usuário.
+  - **Vigia do teste (Claude):** `logs/orquestracao-dir/teste-esdras/vigia-teste-esdras.sh`, no `cron` a cada 10 min sob `flock`. Quando a 2ª execução grava o `.rc`, ele traz a pasta, compara as duas execuções da máquina nova byte a byte (`comparar.py`) e com a referência rodada a rodada (`por_rodada.py`), grava `relatorio-teste-esdras.txt` e sai do `crontab`. Sem conexão, tenta no próximo tick. Não apaga logs nem mexe na documentação. Os scripts e a 1ª execução saíram do scratchpad para essa pasta, fora do git.
+- **Alternativas consideradas:**
+  - Manter a tarefa em segundo plano da sessão: descartada pelo usuário.
+  - Vigia que também atualiza a documentação e apaga os logs do teste: descartada por Claude, porque são passos que a política 8 deixa para uma sessão com o usuário.
+  - `@reboot` no vigia do teste: descartado por Claude, porque o teste dura minutos e o vigia de 10 min já o retoma depois de um boot.

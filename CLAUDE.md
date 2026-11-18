@@ -76,6 +76,16 @@ Todo notebook de simulação (o que roda os algoritmos e plota os resultados) de
 - **Sem cópia no repositório:** o JSON **não** é versionado. Ele fica só em `logs/`, que o git ignora, e depois de apagar os logs é a única cópia dos resultados. Os JSONs antigos em `docs/resultados/` ficam onde estão, mas nenhum novo vai para lá (D-054).
 - **Relato:** na mensagem final (política 3), diga quais logs foram apagados e quanto espaço foi liberado.
 
+### 8. Rodar as simulações independentes da sessão
+
+Toda simulação, e todo teste que leve mais que alguns minutos, deve continuar, se recuperar e terminar mesmo que a sessão do Claude Code acabe (D-077).
+
+- **Processos fora da sessão:** lance com `setsid` e `nohup`, com a entrada em `/dev/null` e a saída num arquivo. Nas máquinas remotas, lance com `setsid nohup` e grave o código de saída num `.rc`, para que o término possa ser conferido depois.
+- **Vigia no `cron`:** um script chamado pelo `cron` (e no `@reboot`, para simulações longas) relança o orquestrador se ele cair, sob `flock`, e faz no fim o que estiver previsto, como gerar o JSON ou o relatório. Ao terminar, ele se retira do `crontab`.
+- **Nada no scratchpad:** scripts, registros, estado e saídas ficam em `logs/` do subprojeto, nunca no scratchpad da sessão. O orquestrador retoma do registro: adota as execuções que já estão rodando e não refaz as que terminaram.
+- **Monitores da sessão só como extra:** tarefas em segundo plano ou monitores da sessão podem acompanhar e avisar, mas não substituem o vigia do `cron`.
+- **Irreversível com o usuário:** apagar logs (política 7), commits (política 6) e mudanças na documentação continuam numa sessão com o usuário, e não no vigia.
+
 ## Estrutura de referência
 
 - `docs/`: artigos (PDF) e o guia técnico `guia.md`.
