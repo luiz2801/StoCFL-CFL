@@ -80,14 +80,33 @@ def bipartition(S):
 
 
 def cosine_matrix(vectors):
+    # on the device of the vectors (the GPU with --gpu_server 1); the result goes to the CPU
     X = torch.stack(vectors).double()
     X = X / X.norm(dim=1, keepdim=True)
-    return (X @ X.T).numpy()
+    return (X @ X.T).cpu().numpy()
+
+
+class GPUServerTrainer(RotatedMNISTTrainer):
+    # --gpu_server 1: the trained models and the Psi stay on the GPU, instead of the copy to the CPU that
+    # fedlab's SerializationTool makes of each one
+    @property
+    def model_parameters(self):
+        return torch.cat([param.data.view(-1) for param in self._model.parameters()])
+
+    def observe(self, id_list, anchor):
+        device = next(self._model.parameters()).device
+        return [move.to(device) for move in super().observe(id_list, anchor)]
 
 
 class SplitServer(_base.StandaloneServer):
     def __init__(self, model, cuda, client_trainer, args):
         super().__init__(model, cuda, client_trainer, args)
+        if args.gpu_server:
+            device = next(self._model.parameters()).device
+            self.gmodel, self.anchor = self.gmodel.to(device), self.anchor.to(device)
+            self.ones = lambda m: torch.ones(m, device=device) # fedavg weights on the device of the models
+        else:
+            self.ones = lambda m: None # fedlab's default weights (on the CPU)
         n = self.client_num
         self.separated = np.zeros((n, n), dtype=bool) # clients put apart by an accepted split
         self.forbidden = np.zeros((n, n), dtype=bool) # cannot-link, only with --after_split cannot_link
@@ -146,14 +165,14 @@ class SplitServer(_base.StandaloneServer):
                 updates = {cid: updated_cmodels[i] - cluster_models[i] for i, cid in enumerate(cid_this_round)}
 
                 # update global models
-                self.gmodel = Aggregators.fedavg_aggregate(gmodels)
+                self.gmodel = Aggregators.fedavg_aggregate(gmodels, self.ones(len(gmodels)))
 
                 # update cluster models
                 g_test, g_recall = [], []
                 accuracy = {"cluster":[], "global": None, "cluster_recall": [], "global_recall": None}
                 sampled_cluster, updates_bucket = self.bucket(cid_this_round, updated_cmodels)
                 for cluster, cluster_updates in zip(sampled_cluster, updates_bucket):
-                    self.cluster_parameters[cluster] = Aggregators.fedavg_aggregate(cluster_updates)
+                    self.cluster_parameters[cluster] = Aggregators.fedavg_aggregate(cluster_updates, self.ones(len(cluster_updates)))
                     SerializationTool.deserialize_model(self._model, self.cluster_parameters[cluster])
 
                     cluster_content = self.find_cluster_content[cluster]
@@ -192,7 +211,12 @@ class SplitServer(_base.StandaloneServer):
         # is recorded (remerge) and, with cannot_link, skipped
         if len(sampled_cluster) <= 1:
             return
-        M = dt_matrix(cluster_directions)
+        if self.args.gpu_server:
+            # one matrix product on the GPU, in float64, instead of dt_matrix's pairwise loop on the CPU
+            # (~7,000 pairs of 1.6M-entry vectors with ~120 clusters); only the upper triangle is read
+            M = cosine_matrix(cluster_directions).tolist()
+        else:
+            M = dt_matrix(cluster_directions)
         sorted_key, result = parse_matrix(M, sampled_cluster, descending=True)
 
         filename = "{}/cos_rec.log".format(self.args.dir)
@@ -302,18 +326,20 @@ class SplitServer(_base.StandaloneServer):
         group = lambda cid: int(cid * self.args.k / self.args.n)
         crit = torch.nn.CrossEntropyLoss()
         cluster_acc = [None] * self.client_num
+        cluster_recall = [None] * self.client_num # recall of each class, to weight by the client's label distribution
         for c, members in self.find_cluster_content.items():
             if not members or c not in self.cluster_parameters.keys():
                 continue
             SerializationTool.deserialize_model(self._model, self.cluster_parameters[c])
             for g in sorted({group(i) for i in members}):
-                _, acc, _ = evaluate_recall(self._model, crit, self.client_trainer.get_test_dataloader(g))
+                _, acc, recall = evaluate_recall(self._model, crit, self.client_trainer.get_test_dataloader(g))
                 for i in members:
                     if group(i) == g:
-                        cluster_acc[i] = acc
+                        cluster_acc[i], cluster_recall[i] = acc, recall
         SerializationTool.deserialize_model(self._model, self.gmodel)
-        global_acc = [evaluate_recall(self._model, crit, self.client_trainer.get_test_dataloader(g))[1] for g in range(self.args.k)]
-        return {"cluster": cluster_acc, "global": global_acc}
+        global_eval = [evaluate_recall(self._model, crit, self.client_trainer.get_test_dataloader(g)) for g in range(self.args.k)]
+        return {"cluster": cluster_acc, "global": [e[1] for e in global_eval],
+                "cluster_recall": cluster_recall, "global_recall": [e[2] for e in global_eval]}
 
 
 if __name__ == "__main__":
@@ -337,14 +363,17 @@ if __name__ == "__main__":
     parser.add_argument("--process", type=int, default=0)
     # MNIST without rotation, label skew by groups of classes (LABEL_GROUPS; k = 4)
     parser.add_argument("--label_groups", type=int, default=0)
+    # MNIST without rotation, Dirichlet(alpha) labels over the clients, as in StoCFL-FCC+CFL.py (needs k = 1)
+    parser.add_argument("--dirichlet_alpha", type=float, default=None)
     # split
     parser.add_argument("--split", type=int, default=1) # 0 = no split (StoCFL-FCC+CFL.py plus the extra logs)
     parser.add_argument("--after_split", type=str, default="none", choices=["none", "reanchor", "cannot_link"])
     parser.add_argument("--eps1", type=float, default=None) # CFL: split only if ||mean dW|| < eps1
     parser.add_argument("--eps2", type=float, default=None) # CFL: and max ||dW_i|| > eps2
     parser.add_argument("--gamma_max", type=float, default=0.5) # CFL: accept if gamma_max < sqrt((1 - alpha_cross_max) / 2)
+    # 1 = the server's vectors (Psi, models, dW, aggregations, cosines) on the GPU; not bit-identical to 0
+    parser.add_argument("--gpu_server", type=int, default=0)
     args = parser.parse_args()
-    args.dirichlet_alpha = None # the rotated partition only
 
     setup_seed(args.seed)
 
@@ -360,7 +389,11 @@ if __name__ == "__main__":
     assert not args.split or (args.eps1 is not None and args.eps2 is not None), "the split needs --eps1 and --eps2"
     assert not args.split or (args.num_per_round == args.n and args.drop == 0), "the split needs every client in every round"
     assert not args.label_groups or (args.dataset == "mnist" and args.k == len(LABEL_GROUPS)), "label_groups needs mnist and k = 4"
+    assert args.dirichlet_alpha is None or (args.dataset == "mnist" and args.k == 1 and args.dirichlet_alpha > 0), "dirichlet_alpha needs mnist, k=1 and alpha > 0"
+    assert not args.gpu_server or torch.cuda.is_available(), "gpu_server needs a GPU"
     k_tag = "" if args.k == default_k else "_k{}".format(args.k)
+    if args.dirichlet_alpha is not None:
+        k_tag += "_a{}".format(args.dirichlet_alpha)
     if args.label_groups:
         k_tag += "_lg"
 
@@ -369,7 +402,9 @@ if __name__ == "__main__":
 
     if args.process:
         print("Preprocessing datasets...")
-        if args.label_groups:
+        if args.dirichlet_alpha is not None:
+            RotatedMNIST(args.root, args.save_dir).pre_process_dirichlet(args.n, args.dirichlet_alpha, args.seed)
+        elif args.label_groups:
             pre_process_label_groups(args.root, args.save_dir, args.n, args.seed)
         elif args.dataset == "mnist":
             RotatedMNIST(args.root, args.save_dir).pre_process(thetas=[360 * i / args.k for i in range(args.k)], shards=args.n // args.k)
@@ -377,7 +412,7 @@ if __name__ == "__main__":
             RotatedCIFAR10Partitioner(args.root, args.save_dir).pre_process(shards=int(args.n/2))
 
     model = SimpleLinear() if args.dataset == "mnist" else CNN_CIFAR10()
-    trainer = RotatedMNISTTrainer(deepcopy(model), args, cuda=torch.cuda.is_available())
+    trainer = (GPUServerTrainer if args.gpu_server else RotatedMNISTTrainer)(deepcopy(model), args, cuda=torch.cuda.is_available())
 
     # the folder has tau, the variant and the seconds: runs with different tau in the same minute do not mix
     args.time_stamp = time.strftime('%m-%d-%H:%M:%S', time.localtime())

@@ -1167,6 +1167,96 @@ Para cada decisão, a entrada segue este modelo:
   - Uma seção a mais dentro da hipótese: descartada, porque o documento já passa de 500 linhas e o pedido foi um documento.
   - Claude Docs ou artefato publicado: descartada, pelo mesmo motivo da D-030 e da D-057.
 
+## D-064: Grade da divisão pelo CFL no MNIST com rótulos Dirichlet
+
+- **Data:** 2026-11-13
+- **Decidido por:** o usuário ("rode as simulações apenas para o dataset do MNIST tradicional; o MNIST com rotação não faz sentido algum; deixe um alpha de 0.5 e 1.0"). Perguntado, escolheu `n = 240`, `τ` = 0.8 e 0.84683, as duas métricas (acurácia ponderada da D-047 e ARI contra o gabarito Ward da D-046) e 5 seeds (0 a 4). Avisado de que a estimativa de tempo estava errada (as execuções são limitadas pela CPU: ~35 min com `τ = 0.8` e 70 a 80 min com `τ = 0.84683`, ~22 h no total), escolheu manter a grade inteira. Claude decidiu o resto, por ser trivial e reversível.
+- **Situação:** concluída em 2026-11-14 às 14:11 (D-065 a D-067). As 3 vagas locais foram substituídas por 1 (D-066).
+- **Decisão:**
+  - **Grade:** MNIST sem rotação, partição Dirichlet nos rótulos (`--dirichlet_alpha`, novo no `StoCFL-FCC+CFL-split.py`), `α` ∈ {0.5, 1.0}, `τ` ∈ {0.8, 0.84683}, seeds 0 a 4, 50 rodadas, `m` = 100%, sem dropout, e as 4 variantes (`nosplit`, `none`, `reanchor`, `cannot_link`): 80 execuções, 3 em paralelo.
+  - **Execução sem supervisão (Claude):** o usuário pediu que as 60 execuções com divisão terminassem até as 8h de 2026-11-14 e avisou que não poderia tomar mais decisões. Para cumprir o prazo, Claude trocou a divisão fixa (30 e 30) por uma fila única que as duas máquinas consomem (3 vagas na local e 1 na remota), num orquestrador desacoplado da sessão. Ele espera as últimas bases, calibra o `ε`, roda as execuções e traz cada log da remota para `logs/` da local. A fila segue a ordem das seeds (se faltar tempo, ficam de fora seeds inteiras, e o que terminou é comparável) e, dentro de cada seed, vai das execuções mais lentas (`τ = 0.84683`) para as mais rápidas. Uma execução que falha volta uma vez para a fila; se a falha for na remota, a vaga dela se desliga. Antes, as três variantes rodaram 4 rodadas na remota sem erro, e o caminho remoto completo (lançar, esperar e trazer o log) foi testado com 2 rodadas; esses testes foram apagados. Na prática, a divisão continua perto de 30 e 30, porque a remota rende o mesmo que as 3 vagas locais. Incidente: na primeira versão do orquestrador, o lançamento remoto ficou preso por 120 s, porque a conexão-mestra nova do SSH herdou o pipe da saída, e a vaga remota se desligou no primeiro minuto (a execução em si rodou normalmente lá). Claude encerrou só o processo do orquestrador, sem matar as execuções, e lançou uma segunda versão (`orquestrar2.py`), que grava a saída do SSH num arquivo, adota as execuções em andamento nas duas máquinas e só desliga a vaga remota depois de 3 falhas. A causa apontada aqui estava errada, e a segunda versão também travou; ver a [D-065](#d-065-correção-do-lançamento-remoto-da-grade-dirichlet). A primeira execução remota completa (50 rodadas) levou 8,5 min, contra ~2,5 h de cada execução local com `α = 1.0` e `τ = 0.84683`, então a remota deve fazer a maior parte da fila. Também faltavam na remota os datasets de `α = 1.0` das seeds 3 e 4, que foram copiados e conferidos pelo tamanho antes de a fila chegar a eles.
+  - **Calibração de `ε` (Claude):** pelo método da D-058 nas 20 execuções `nosplit`, olhando em cada execução o maior cluster encadeado (algum par com cosseno de `Ψ` ≤ `τ`), e não o mínimo sobre todos, porque com Dirichlet há muitos clusters pequenos e ruidosos.
+  - **Notebook (Claude):** o `teste-divisao-cfl.ipynb` passa a cobrir só a grade Dirichlet, com JSON em `logs/resultados-divisao-cfl-dirichlet.json.gz`; o suporte às partições por rotação e por grupos de classes sai dele. Os resultados antigos dessas partições continuam nas seções 13 e 14 da hipótese e nos JSONs em `logs/`.
+  - **Segunda máquina (usuário):** a pedido do usuário, parte das execuções com divisão roda numa segunda máquina da rede (16 núcleos, 29 GB de RAM, RTX 5060 Ti), com o mesmo código, os mesmos datasets e as mesmas versões dos pacotes, num venv próprio. Como cada execução usa ~19 GB de RAM, ela roda uma por vez, e a local roda três. Perguntado, o usuário escolheu primeiro dividir pela capacidade (45 na local e 15 na remota). Um teste de 2 rodadas na remota mostrou que ela faz ~7 s por rodada, contra ~27 s de cada uma das 3 execuções simultâneas da local, então rende tanto quanto a local inteira; perguntado de novo, o usuário escolheu 30 e 30, e essa escolha substitui a anterior. A remota roda os dois cenários com `α = 0.5` e a local os dois com `α = 1.0`, cada um com as 3 variantes com divisão e 5 seeds. No teste, as rodadas 0 e 1 deram a mesma partição e as mesmas acurácias do log local, com diferenças só na 4ª casa decimal de algumas perdas. Os logs da remota voltam para `logs/` da local antes de o notebook gerar o JSON. A GPU e a ordem das operações diferem, então as execuções da remota não são idênticas bit a bit às que seriam feitas na local.
+- **Alternativas consideradas:**
+  - Manter 45 e 15: descartada pelo usuário depois do teste de velocidade; a local levaria ~20 h, e a remota acabaria bem antes.
+  - Fila compartilhada entre as duas máquinas: descartada pelo usuário; exigiria um driver novo.
+  - Rotated MNIST: descartado pelo usuário.
+  - Tirar a variante `none` (~12 h), rodar as variantes só nas seeds 0 a 2 (~11 h) ou só com `τ = 0.84683` (~11 h): descartadas pelo usuário, que preferiu a grade inteira.
+  - Calibrar pelo mínimo sobre todos os clusters encadeados: descartado, porque os clusters pequenos levariam o `ε1` a um valor que divide quase tudo.
+
+## D-065: Correção do lançamento remoto da grade Dirichlet
+
+- **Data:** 2026-11-14
+- **Decidido por:** o usuário ("pode, quero que isso acabe logo"), depois de Claude mostrar a causa e propor a correção.
+- **Situação:** vigente. Corrige o incidente descrito na [D-064](#d-064-grade-da-divisão-pelo-cfl-no-mnist-com-rótulos-dirichlet).
+- **Contexto:** o `orquestrar2.py` também travou no lançamento remoto. As três execuções seguintes deram timeout de 120 s, e a vaga remota se desligou às 19:37 de 2026-11-13. A grade não terminou até as 8h: às 11h40 de 2026-11-14, 33 das 60 execuções com divisão estavam prontas, todas menos uma na local. Na remota, as três "falhas" (`a0.5-t0.84683` s0 `reanchor` e `cannot_link` e `a1.0-t0.8` s0 `none`) rodaram até o fim com código de saída 0, mas ao mesmo tempo, porque o timeout só matava o ssh local. Cada uma levou ~3 h, e não uma por vez como previa a D-064. Os logs não tinham sido trazidos, e as três estavam de novo no fim da fila local.
+- **Causa:** o lançamento era `cd ... && setsid nohup sh -c '...' < /dev/null > /dev/null 2>&1 & echo lancado`. No bash, o `&` põe no fundo a lista `cd && setsid` inteira, numa subshell sem os redirecionamentos, que segura o stdout do ssh até a execução acabar. Isso foi conferido com `sleep 5`: com `&&`, o lançamento leva 5,0 s, e com `;` ou `{ ...; }`, 0,0 s. Sem a conexão-mestra, o lançamento também leva 5,0 s, então a conexão-mestra não era a causa.
+- **Decisão:** um `orquestrar3.py` em `logs/orquestracao-dir/` reaproveita o `orquestrar2.py`, mas:
+  - lança com `cd ...; setsid ... &`, com timeout de 30 s;
+  - traz e registra todas as execuções remotas terminadas e ainda não trazidas. A duração registrada vai do início, no nome da pasta, até o `.rc`, com uma nota de que rodaram ao mesmo tempo;
+  - adota as três execuções locais em andamento.
+
+  Claude encerrou só o processo do `orquestrar2.py`, com SIGTERM no PID e não no grupo; as execuções locais escrevem em arquivo e continuaram rodando. A fila ficou com 21 execuções: 1 vaga na remota, que voltou a rodar às 12:01, e 3 na local.
+- **Ressalva:** as três execuções da seed 0 que rodaram juntas na remota têm a mesma configuração das outras, mas a concorrência pela CPU e pela GPU pode mudar a ordem das operações em ponto flutuante, como já vale para remota contra local (D-064).
+- **Alternativas consideradas:**
+  - Trazer só os logs e deixar o `orquestrar2.py` seguir: descartada. A remota continuaria parada, e a local rodaria de novo as três já prontas, deixando duas pastas por execução em `logs/`.
+  - Corrigir o `orquestrar2.py` no lugar: descartada. Seria preciso reiniciá-lo de qualquer jeito, e a versão nova deixa o histórico dos dois incidentes legível.
+- **GPU:** perguntado se a GPU estava em uso, Claude conferiu que as três execuções locais estão na GPU (354 MiB cada), mas com 0 % de uso. O treino da rede pequena do MNIST é leve, e o tempo vai na parte que roda na CPU (~780 % por execução).
+
+## D-066: Uma execução por máquina e servidor na GPU na divisão pelo CFL
+
+- **Data:** 2026-11-14
+- **Decidido por:** o usuário. Pediu que a próxima simulação use a GPU, para diminuir o tempo. Perguntado, escolheu "uma por vez + GPU" para a próxima simulação e "1 vaga local agora" para a grade da D-064. Claude decidiu os detalhes abaixo, por serem triviais e reversíveis.
+- **Situação:** vigente. Substitui as 3 vagas locais da D-064.
+- **Contexto (medido por Claude):**
+  - O treino dos clientes já é feito na GPU. Num micro-benchmark com o código do trainer, os 240 × 2 treinos de uma rodada custam ~8 s, mesmo com a CPU disputada. A GPU fica em 0 % nas amostras do `nvidia-smi`, porque o modelo (~1,6 M de parâmetros) e os lotes são pequenos.
+  - Os `Ψ`, os modelos, os `ΔW`, o FedAvg e os cossenos ficam na CPU, porque o `SerializationTool` do FedLab copia cada vetor para lá. Os cossenos entre os centros (`dt_matrix`) são calculados par a par, num laço Python: ~7.000 pares de vetores de 1,6 M com ~120 clusters.
+  - Com 3 execuções ao mesmo tempo na local, cada rodada com `α = 1.0` e `τ = 0.84683` levou ~200 s, contra 12,4 s de uma sozinha (D-049) e 6,3 s na remota, que roda uma por vez. Havia ~49 threads prontas em 24 CPUs e o swap de 8 GB estava cheio. O rendimento caiu ~5 vezes, como a D-043 já tinha medido para execuções em paralelo.
+- **Decisão:**
+  - **Grade da D-064 (Claude executou):** um `orquestrar4.py` em `logs/orquestracao-dir/` tem 1 vaga local e 1 remota. Ele pausou com SIGSTOP as execuções locais em andamento menos a mais antiga, e as retoma com SIGCONT uma por vez (a duração registrada delas inclui a pausa). Ele também adotou a execução remota em andamento. Antes dele, o `orquestrar3.py` foi encerrado só pelo PID. Ficaram 17 execuções na fila, mais 3 locais e 1 remota em andamento.
+  - **Flag `--gpu_server` no `StoCFL-FCC+CFL-split.py` (Claude, com padrão 0):** com `1`, um `GPUServerTrainer` (subclasse do `RotatedMNISTTrainer` no próprio script) devolve os modelos treinados e os `Ψ` na GPU. O servidor põe o `gmodel` e a âncora na GPU, passa ao `fedavg_aggregate` os pesos na GPU e calcula os cossenos entre os centros com `cosine_matrix` (float64) em vez do `dt_matrix`. O padrão `0` é obrigatório enquanto a grade da D-064 lança execuções a partir desse arquivo: com ele, o código anterior roda sem mudança (só um `.cpu()` a mais no `cosine_matrix`, que não faz nada em tensores da CPU). O `StoCFL-FCC+CFL.py`, o `trainer.py` e o `functional.py` não mudaram.
+  - **Verificação:** em `n = 40`, as partições, as divisões, as reancoragens, as fusões bloqueadas e as acurácias foram iguais às do padrão, com diferenças de até ~1e-5 nos cossenos (guia, 4.11). O tempo com `n = 240` será medido quando a grade acabar, com as máquinas livres.
+  - **Uma execução por máquina** nas próximas simulações (guia, 4.11).
+- **Incidente:** às 12:06 de 2026-11-14, a execução `a1.0-t0.84683` s3 `reanchor` morreu na rodada 34, sem erro na saída, logo depois de Claude iniciar um micro-benchmark de ~5 GB com a RAM e o swap no limite. É provável que o OOM killer a tenha matado, mas não deu para confirmar: o log do kernel não é legível para o usuário. Ela voltou para a fila e roda de novo do zero. Às ~12:35, a `a1.0-t0.84683` s3 `none`, que rodava sozinha, morreu do mesmo jeito na rodada 46. Foi enquanto Claude rodava os testes de `n = 40` da flag (até ~6 GB de RAM com o servidor na CPU), sem contar que as execuções pausadas seguram a memória delas (~37 GB). Às 12:40, com 3 GB livres e o swap quase cheio, Claude encerrou a pausada `a0.5-t0.84683` s3 `reanchor`, que estava na rodada 6, para liberar ~19 GB e não perder uma terceira. As três voltam para a fila e rodam de novo do zero; o orquestrador relança a encerrada quando o `SIGCONT` falhar. As pastas incompletas continuam em `logs/` e precisam sair antes do notebook, que espera uma pasta por execução: `runs-...-seed3-...-a1.0-tau0.84683-split-reanchor-time-11-14-10:26:49`, `...-a1.0-tau0.84683-split-none-time-11-14-10:16:21` e `...-a0.5-tau0.84683-split-reanchor-time-11-14-12:08:41`. **Regra daqui para a frente:** nada pesado na máquina local enquanto uma grade roda nela.
+- **Alternativas consideradas:**
+  - Só uma execução por máquina, sem mudar o código: descartada pelo usuário em favor de também usar a GPU.
+  - Só a GPU, mantendo 3 em paralelo: descartada; a disputa pela CPU e pela RAM continuaria.
+  - Mudar o padrão para a GPU ou mudar o `functional.py` e o FedLab: descartado. Mudaria a grade em andamento e os outros scripts, e o caminho na CPU continua sendo a referência das grades anteriores.
+  - Usar o `py-spy` nos processos em andamento, para localizar o custo: a permissão foi negada, e a medição foi feita por timestamps dos logs e por um micro-benchmark.
+
+## D-067: Notebook da divisão pelo CFL na grade Dirichlet
+
+- **Data:** 2026-11-14
+- **Decidido por:** o usuário pediu "roda o notebook para eu ver os resultados". O escopo (só a grade Dirichlet, JSON em `logs/resultados-divisao-cfl-dirichlet.json.gz`, acurácia ponderada e ARI contra o gabarito Ward) já estava na D-064. Claude decidiu os detalhes abaixo, por serem triviais e reversíveis e não mudarem o algoritmo.
+- **Situação:** vigente. Substitui a versão do `teste-divisao-cfl.ipynb` da D-060 e da D-062, que tinha os smoke tests e não tinha sido adaptada para a grade da D-064 (o código era igual ao do último commit).
+- **Decisão (de Claude):**
+  - **O notebook não roda a grade.** Ele lê as execuções do registro do orquestrador (`logs/orquestracao-dir/execucoes-dir.json`) e confere que há uma por combinação, com as 50 rodadas e os `ε` da D-064. A grade foi rodada pelos orquestradores (D-064 a D-066).
+  - **JSON:** histograma, gabarito, `k` e silhueta por `(α, seed)`, e o cosseno entre os `Ψ` na âncora inicial (triângulo superior, 6 casas; é igual nas 8 execuções do par). Por execução: a partição de cada rodada, a acurácia e o recall de cada cluster (com `k = 1` todos os membros têm o mesmo valor, o que é conferido) e do global, as normas do critério (sem a lista de membros, só o nº), as divisões, voltas, bloqueios e reancoragens, e o maior cosseno entre os centros por rodada, tirado da saída padrão. **Os cossenos dos `Ψ` depois de cada reancoragem não entram** (até ~35 matrizes 240 × 240 por execução), e fica o nº de reancoragens. São 13,5 MB compactados (73 MB sem compressão).
+  - **Resumo:** a média das 5 seeds e, nas colunas `Δ`, a diferença pareada para o `nosplit` com a contagem de seeds acima, no lugar do Wilcoxon, porque com 5 seeds o menor p bilateral é 0,0625.
+  - **Gráficos:** evolução da acurácia ponderada (com o global), do ARI, do nº de clusters e do maior cluster (média e faixa das seeds), valores finais por seed, critério do CFL no maior cluster encadeado das execuções sem divisão e a tabela das divisões. A linha do tempo de clusters da D-062 saiu, porque com 240 clientes e ~100 clusters ela não se lê.
+  - **Saídas padrão:** as cópias de `a1.0-t0.84683` s3 e s4 `nosplit` em `saidas-dir/` tinham sido tiradas às 18:34 de 2026-11-13, com as execuções em andamento (35 e 33 rodadas). Foram trocadas pelas completas, que estavam no scratchpad da sessão anterior, depois de conferido que as parciais eram o começo exato delas.
+  - **Verificação (política 7):** o modo com logs e o modo JSON deram as mesmas figuras e tabelas, e as métricas recalculadas do JSON relido foram iguais às dos logs nas 4.000 linhas. O `nosplit` bate com a grade do dropout (guia, 4.11). Depois disso, foram apagados os logs desta grade: as 80 pastas do JSON, as 3 incompletas da D-066 e as 80 saídas padrão, 1.115 MB. As cópias na segunda máquina continuam lá.
+  - **Cabeçalho do gzip:** a primeira gravação guardou o nome do arquivo temporário no cabeçalho, e o hash mudou entre duas gravações iguais. O notebook passou a gravar com `filename=""`, e o JSON foi recomprimido assim, com o conteúdo conferido igual.
+  - O notebook procura o script também em `..`, para rodar as cópias executadas de `logs/`. A cópia executada está em `logs/teste-divisao-cfl-dirichlet-executado.ipynb`.
+- **Alternativas consideradas:**
+  - Manter as partições por rotação e por grupos de classes no notebook: descartada na D-064.
+  - Guardar no JSON todas as matrizes de cosseno das reancoragens: descartado pelo tamanho; não entram em nenhuma métrica.
+  - Wilcoxon por variante: descartado, pelo motivo acima.
+
+
+## D-068: Apagar os notebooks defasados
+
+- **Data:** 2026-11-14
+- **Decidido por:** o usuário pediu "apague os notebooks defasados" e, perguntado sobre o escopo, respondeu "todos cujos cenários foram sobreescritos ou podem ser recuperados a partir de outros jsons". Claude aplicou esse critério aos arquivos abaixo.
+- **Situação:** vigente.
+- **Decisão:**
+  - **Apagados (tudo recuperável pelo JSON de `logs/` ou pelo histórico do git):** `projetos/StoCFL/teste-fracao-clientes copy.ipynb` (duplicata versionada do `teste-fracao-clientes.ipynb`, removida com `git rm`), e, em `projetos/StoCFL/logs/` (fora do git): `teste-divisao-cfl-executado.ipynb` e `teste-divisao-cfl-classes-executado.ipynb` (cenários sobrescritos pela D-067; JSONs `resultados-divisao-cfl-smoke.json.gz` e `-classes.json.gz` mantidos), `teste-dropout-executado.ipynb` e `teste-dropout-treino-executado.ipynb` (replotáveis com `DADOS_JSON = True`; JSONs mantidos) e `teste-divisao-cfl-json-executado.ipynb` (cópia redundante gerada na sessão). Total de ~9 MB.
+  - **Mantido:** `logs/teste-divisao-cfl-dirichlet-executado.ipynb`, a cópia executada da versão vigente do notebook.
+- **Alternativas consideradas:**
+  - Apagar só a duplicata `copy`: descartada, o usuário pediu o critério mais amplo.
+  - Apagar também a cópia executada Dirichlet: descartada, é a versão vigente, e o JSON dela só replota com o notebook que está sem commit.
+
 ## D-069: Dois níveis de diagrama para o CFL e o StoCFL
 
 - **Data:** 2026-11-14

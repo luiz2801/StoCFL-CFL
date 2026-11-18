@@ -464,7 +464,7 @@ Rodados em 2026-11-12 com o [StoCFL-FCC+CFL-split.py](../projetos/StoCFL/StoCFL-
 
 ### 13.2 Resultados
 
-Os gráficos, inclusive a evolução dos clusters de cada execução (clientes agrupados pelo StoCFL e separados pelo CFL), estão no notebook [teste-divisao-cfl.ipynb](../projetos/StoCFL/teste-divisao-cfl.ipynb), que lê o JSON ([D-060](decisoes.md)).
+Os gráficos, inclusive a evolução dos clusters de cada execução (clientes agrupados pelo StoCFL e separados pelo CFL), estavam no notebook `teste-divisao-cfl.ipynb` até a D-067, que o passou para a grade Dirichlet da seção 15. A versão dos smoke tests está no histórico do git, e as cópias executadas foram apagadas (D-068); os dados continuam nos JSONs de `logs/` ([D-060](decisoes.md)).
 
 Acurácia = a do modelo do cluster de cada cliente no teste da rotação dele, média dos 40 clientes na última rodada (39), seed 0 / seed 1. Os resultados estão em `projetos/StoCFL/logs/resultados-divisao-cfl-smoke.json.gz` ([D-059](decisoes.md)).
 
@@ -574,3 +574,37 @@ Acurácia do modelo do cluster de cada cliente no teste do grupo dele, na rodada
 - A reancoragem só funciona como memória quando muda o lado de `τ` em que ficam os cossenos entre grupos. Com `τ` negativo, não muda, e o *cannot-link* é a opção robusta.
 - O pré-filtro pelo par incompatível depende de `τ`: com grupos pouco separados no `Ψ` em relação a `τ`, ele não vê o encadeamento.
 - **Limites:** os mesmos da seção 13.5 (`n = 40`, `m = 100%`, 2 seeds, 40 rodadas, `ε` calibrados nas mesmas execuções), mais o fato de os `τ` serem negativos, fora da faixa usual (0.5 a 0.85). Com grupos de classes, o StoCFL só erra com `τ` muito baixo.
+
+## 15. Grade no MNIST com rótulos Dirichlet
+
+Executada de 2026-11-13 a 14 (D-064 a D-067): MNIST sem rotação com rótulos Dirichlet, `α` ∈ {0.5, 1.0}, `n = 240`, todos os clientes em toda rodada, `τ` ∈ {0.8, 0.84683}, seeds 0 a 4, 50 rodadas, as 4 variantes, `ε1 = 0.09`, `ε2 = 0.238` e `γ_max = 0.5`: 80 execuções. Aqui não há grupos reais: a referência é o gabarito Ward das proporções de classes (D-046), fraco (silhueta de 0,16 a 0,24, com 10 a 40 grupos). As métricas são a acurácia ponderada pela distribuição de rótulos do cluster (D-047) e o ARI contra esse gabarito, ambas na média das rodadas 40 a 49. Os gráficos estão no [teste-divisao-cfl.ipynb](../projetos/StoCFL/teste-divisao-cfl.ipynb), e os resultados em `projetos/StoCFL/logs/resultados-divisao-cfl-dirichlet.json.gz` (fora do git).
+
+Médias das 5 seeds. Entre parênteses, a diferença para o `nosplit` e em quantas seeds a variante ficou acima:
+
+| `α` | `τ` | variante | acc ponderada do cluster | ganho sobre o global | ARI | clusters | maior |
+|---|---|---|---|---|---|---|---|
+| 0.5 | 0.8 | `nosplit` | 0,8964 | +0,0002 | 0,011 | 30,6 | 199,2 |
+| 0.5 | 0.8 | `none` | 0,8963 (−0,0001; 3/5) | +0,0001 | 0,011 | 35,2 | 194,8 |
+| 0.5 | 0.8 | `reanchor` | 0,8964 (−0,0000; 3/5) | +0,0003 | 0,012 | 29,3 | 194,8 |
+| 0.5 | 0.8 | `cannot_link` | 0,8966 (+0,0002; 4/5) | +0,0005 | 0,010 | 37,0 | 194,8 |
+| 0.5 | 0.84683 | `nosplit` | 0,9126 | +0,0157 | 0,385 | 78,8 | 31,0 |
+| 0.5 | 0.84683 | `none` | 0,9145 (+0,0019; 5/5) | +0,0177 | 0,355 | 84,6 | 28,5 |
+| 0.5 | 0.84683 | `reanchor` | 0,9167 (+0,0041; 5/5) | +0,0203 | 0,391 | 70,5 | 37,2 |
+| 0.5 | 0.84683 | `cannot_link` | **0,9217** (+0,0091; 5/5) | +0,0254 | 0,168 | 118,4 | 10,8 |
+| 1.0 | 0.8 | `nosplit` | 0,8989 | −0,0004 | 0,039 | 53,6 | 152,2 |
+| 1.0 | 0.8 | `none` | 0,8991 (+0,0001; 2/5) | −0,0003 | 0,048 | 64,1 | 134,3 |
+| 1.0 | 0.8 | `reanchor` | 0,8996 (+0,0007; 5/5) | +0,0003 | 0,043 | 51,9 | 138,0 |
+| 1.0 | 0.8 | `cannot_link` | 0,8995 (+0,0006; 2/5) | +0,0003 | 0,043 | 72,1 | 132,4 |
+| 1.0 | 0.84683 | `nosplit` | 0,9042 | +0,0049 | 0,243 | 115,8 | 41,0 |
+| 1.0 | 0.84683 | `none` | 0,9056 (+0,0014; 5/5) | +0,0062 | 0,250 | 121,7 | 33,6 |
+| 1.0 | 0.84683 | `reanchor` | **0,9080** (+0,0038; 5/5) | +0,0088 | 0,213 | 88,9 | 53,0 |
+| 1.0 | 0.84683 | `cannot_link` | 0,9069 (+0,0027; 5/5) | +0,0076 | 0,219 | 136,0 | 13,4 |
+
+**Leitura:**
+
+- **Com `τ = 0.8`, a divisão não muda nada que importe.** O StoCFL junta quase todos num cluster (o maior tem de 130 a 200 dos 240 clientes), e o CFL só corta pedaços de 1 ou 2 clientes. A acurácia fica no nível do global, com diferenças abaixo de 0,001.
+- **Com `τ = 0.84683`, as três variantes melhoram a acurácia ponderada em todas as 5 seeds**, nos dois `α`. O ganho sobre o global passa de +0,016 para +0,025 com `α = 0.5` e *cannot-link*, e de +0,005 para +0,009 com `α = 1.0` e `reanchor`. Em termos absolutos é pouco: de 0,2 a 0,9 ponto.
+- **O *cannot-link* melhora a acurácia fragmentando**: o maior cluster cai de ~31–41 para ~11–13 clientes, e os clusters vão de ~79–116 para ~118–136, com o ARI caindo (0,385 → 0,168 com `α = 0.5`). Ele bloqueia de ~400 a ~1.200 fusões por execução. Com clientes non-IID sem grupos nítidos, clusters menores e mais homogêneos dão uma acurácia ponderada maior, perto de um modelo por cliente, e o gabarito Ward não os reconhece.
+- **O `reanchor` melhora sem fragmentar:** menos clusters que o `nosplit` (70 contra 79, e 89 contra 116) e maiores, com o ARI parecido (0,39 contra 0,39 com `α = 0.5`; 0,21 contra 0,24 com `α = 1.0`). Ele reancora em ~34 das 50 rodadas, e mesmo assim as partes voltam a se juntar (~75 a ~146 voltas por execução).
+- **Sem memória (`none`), o efeito é pequeno, e as voltas são quase tantas quanto as divisões** (por exemplo, 257 divisões e 243 voltas com `α = 0.5`), como nos smoke tests.
+- **Limites:** 5 seeds (o menor p do Wilcoxon pareado é 0,0625), um só par de `ε` calibrado nas execuções sem divisão, gabarito fraco e acurácia ponderada pela distribuição de rótulos do cluster, que favorece clusters pequenos. A acurácia no teste balanceado e a comparação com um modelo por cliente não foram feitas aqui.
