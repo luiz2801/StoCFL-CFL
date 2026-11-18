@@ -10,13 +10,13 @@ from fedlab.utils.dataset.slicing import random_slicing
 from fedlab.utils.dataset.functional import hetero_dir_partition
 from settings import label_skew_parition
 
-def dirichlet_partition(targets, n, alpha, seed, min_require_size=50):
+def dirichlet_partition(targets, n, alpha, seed, min_require_size=50, num_classes=10):
     # label skew: for each class, proportions ~ Dir(alpha) over the n clients (fedlab hetero_dir_partition, with balancing).
     # It uses the global np.random and retries until every client has min_require_size samples, so seed it and restore the state after
     state = np.random.get_state()
     np.random.seed(seed)
     try:
-        return hetero_dir_partition(np.asarray(targets), n, 10, alpha, min_require_size)
+        return hetero_dir_partition(np.asarray(targets), n, num_classes, alpha, min_require_size)
     finally:
         np.random.set_state(state)
 
@@ -212,6 +212,22 @@ class RotatedMNIST():
         batch_size = len(dataset) if batch_size is None else batch_size
         data_loader = DataLoader(dataset, batch_size=batch_size)
         return data_loader
+
+class CIFAR100Dirichlet(RotatedMNIST):
+    # CIFAR-100 with non-IID labels, no rotation (D-071): same file layout and loaders as RotatedMNIST.pre_process_dirichlet
+    # (n clients over the whole train set, one test set with the whole test set, so it is read as k = 1)
+    def pre_process_dirichlet(self, n, alpha, seed, min_require_size=50):
+        norm = transforms.Compose([transforms.ToTensor(), transforms.Normalize((0.5, 0.5, 0.5), (0.5, 0.5, 0.5))])
+        train = datasets.CIFAR100(self.root, train=True, download=True)
+        partition = dirichlet_partition(train.targets, n, alpha, seed, min_require_size, num_classes=100)
+        data = [norm(x) for x, _ in train]
+        for cid in range(n):
+            dataset = BaseDataset([data[i] for i in partition[cid]], [train.targets[i] for i in partition[cid]])
+            torch.save(dataset, os.path.join(self.dir, "train", "data{}.pkl".format(cid)))
+
+        test = datasets.CIFAR100(self.root, train=False)
+        dataset = BaseDataset([norm(x) for x, _ in test], test.targets)
+        torch.save(dataset, os.path.join(self.dir, "test", "data0.pkl"))
 
 class ShiftedMNISTPartitioner():
     def __init__(self, root, save_dir):

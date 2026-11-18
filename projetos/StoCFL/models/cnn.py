@@ -152,3 +152,24 @@ class AlexNet_CIFAR10(nn.Module):
         x = self.classifier(x)
         return x
 
+
+
+class CNN_CIFAR100(nn.Module):
+    """CNN for CIFAR-100 (D-071): three conv blocks and two FC, no BatchNorm (it breaks FedAvg and the dW cosines)."""
+    def __init__(self):
+        super(CNN_CIFAR100, self).__init__()
+        self.conv1 = nn.Conv2d(3, 32, 3, padding=1)
+        self.conv2 = nn.Conv2d(32, 64, 3, padding=1)
+        self.conv3 = nn.Conv2d(64, 128, 3, padding=1)
+        self.pool = nn.MaxPool2d(2, 2)
+        self.relu = nn.ReLU()
+        self.fc1 = nn.Linear(128 * 4 * 4, 256)
+        self.fc2 = nn.Linear(256, 100)
+
+    def forward(self, x):
+        x = self.pool(self.relu(self.conv1(x)))
+        x = self.pool(self.relu(self.conv2(x)))
+        x = self.pool(self.relu(self.conv3(x)))
+        x = x.view(x.shape[0], -1)
+        x = self.relu(self.fc1(x))
+        return self.fc2(x)

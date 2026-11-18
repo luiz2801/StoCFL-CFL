@@ -1290,3 +1290,67 @@ Para cada decisão, a entrada segue este modelo:
   - Vetores aleatórios com semente fixa: descartada, a matriz escrita à mão deixa os números da seção 3.3 reproduzíveis exatamente.
   - Pôr os 3 clientes na mesma rodada: descartada, a transitividade (3.2) juntaria tudo sem usar o centro.
   - Exportar as figuras como imagem (kaleido): descartada, exigiria instalar um pacote no `.venv`; as figuras são interativas no notebook.
+
+## D-071: Smoke tests da divisão pelo CFL no CIFAR-100 com rótulos Dirichlet
+
+- **Data:** 2026-11-14
+- **Decidido por:** o usuário pediu um cenário parecido com o do MNIST Dirichlet, com CIFAR-100, em smoke tests de 5 rodadas nas duas máquinas, e escolheu, em resposta às perguntas: modelo novo, `n = 100`, `α = 0.5`, as 4 variantes, Monte Carlo de `τ`, `lr`, épocas e batch, a CNN de 3 blocos, ~40 sorteios e o orquestrador existente; depois, usar o sorteio 8. Claude decidiu o que está marcado como "Claude".
+- **Situação:** vigente.
+- **Contexto:** os scripts só tinham MNIST (Dirichlet) e CIFAR-10 (rotação). O objetivo é ver se o cenário é viável antes de uma grade maior.
+- **Decisão:**
+  - **Só o `StoCFL-FCC+CFL-split.py`** aceita `--dataset cifar100` (exige `--dirichlet_alpha` e `k = 1`). O `StoCFL-FCC+CFL.py` não foi alterado.
+  - **Modelo `CNN_CIFAR100`** (`models/cnn.py`): conv(32)-conv(64)-conv(128) com pooling, FC 256, 100 saídas, sem BatchNorm. **Particionador `CIFAR100Dirichlet`** (`datasets.py`), com normalização `(0.5, 0.5, 0.5)` como no CIFAR-10 e `dirichlet_partition` com `num_classes` (padrão 10, sem mudar o MNIST).
+  - **Monte Carlo** (nosplit, 5 rodadas, `n = 100`, seed 0): `τ ~ U[0.1, 0.9]`, `lr` log-uniforme em [0,001; 0,05], épocas em {1, 2, 3, 5}, batch em {32, 50, 100, 128}; 40 sorteios; nota = acurácia do modelo do cluster ponderada pela distribuição de rótulos do cliente (D-047), na última rodada. Escolhido o sorteio 8: `τ = 0.5159`, `lr = 0.04259`, 3 épocas, batch 32.
+  - **Linha do tempo por rodada** (pedida pelo usuário): o script grava `timeline.pkl` e uma linha `timeline` no log, com o que o StoCFL (clientes, observados, clusters antes e depois da fusão) e o CFL (candidatos, critério disparado, divisões aceitas e rejeitadas, reancoragem) fizeram.
+  - **Claude, trivial e reversível:** um segundo `τ = 0.40` no smoke test, porque com `τ = 0.5159` nenhum cluster fica encadeado e o CFL não entra; `ε1 = 0.3` e `ε2 = 0.6` provisórios (no meio das normas observadas), sem a calibração do MNIST, que não se aplica sem clusters encadeados; `γ_max = 0.5`.
+  - **Orquestração:** `mc_cifar100.py` e `smoke_cifar100.py` em `logs/orquestracao-dir/` (ignorada pelo git), uma execução por máquina. O lançamento remoto dispara o `ssh` sem esperar, porque esperar estourava o tempo e acumulava execuções na remota.
+  - **Dados (política 7):** `logs/resultados-cifar100-smoke.json.gz` (50 KB, fora do git) com os 40 sorteios e as 8 execuções do smoke; os 51 logs locais (71 MB) foram apagados, inclusive 3 tentativas incompletas dos sorteios 10, 36 e 39. As cópias na remota (`~/stocfl-remoto/StoCFL/logs`) não foram apagadas.
+- **Alternativas consideradas:**
+  - CNN do artigo com 100 saídas: descartada pelo usuário, pela acurácia esperada baixa.
+  - Monte Carlo só de `τ`, ou também da arquitetura: descartadas pelo usuário.
+  - `n = 240`: descartada pelo usuário, em favor de `n = 100`.
+  - Calibrar `ε` como na D-064: descartada, não há cluster encadeado com `τ = 0.5159`.
+  - Estender o Monte Carlo (`lr` até 0,2, mais rodadas, nota no teste balanceado): oferecida, o usuário preferiu seguir com o sorteio 8.
+
+## D-072: Grade da divisão pelo CFL no CIFAR-100 com rótulos Dirichlet
+
+- **Data:** 2026-11-14
+- **Decidido por:** o usuário pediu 240 clientes, "os valores de tau encontrados por Monte Carlo com ±1 desvio padrão", 50 rodadas e `α` = 0.5 e 1.0, e escolheu, em resposta às perguntas: reaproveitar o Monte Carlo da D-071, 4 variantes × 3 seeds, o treino do sorteio 8 e `ε` calibrados no nosplit.
+- **Situação:** vigente. Executada de 2026-11-14 18:07 a 2026-11-16 08:55, sem falhas; resultado na seção 16 da [hipótese](hipotese-stocfl-divisao-cfl.md). O vigia foi removido do `crontab` no fim.
+- **Contexto:** depois dos smoke tests de 5 rodadas (D-071), uma grade no formato da do MNIST (D-064), para ver se a divisão pelo CFL muda alguma coisa no CIFAR-100.
+- **Decisão:**
+  - **`τ` ∈ {0.4426, 0.5847, 0.7269}**, os mesmos para os dois `α`: a média dos `τ` dos 10 melhores sorteios (pela acurácia ponderada) do Monte Carlo da D-071 e a média ± 1 desvio padrão amostral (0,5847 ± 0,1421).
+  - **Grade:** `n = 240`, todos os clientes em toda rodada, 50 rodadas, `α` ∈ {0.5, 1.0}, seeds 0 a 2, as 4 variantes (`nosplit`, `none`, `reanchor`, `cannot_link`), `lr = 0.04259`, 3 épocas, batch 32, `μ = 0.05`, `γ_max = 0.5`, `--gpu_server 1`: 72 execuções, nas duas máquinas, uma por vez em cada.
+  - **`ε1` e `ε2`:** primeiro as 18 execuções `nosplit`, depois a calibração pelo método da D-064 (`calibrar_dir.py`), depois as 54 com divisão. Execuções sem nenhum cluster encadeado não entram no cálculo do `ε1`, porque não o restringem.
+  - **Partições:** geradas em cada máquina pelo `CIFAR100Dirichlet` com a mesma seed, e conferidas pelos rótulos de cada cliente antes de rodar.
+  - **Cenários sem cluster encadeado** (decidido pelo usuário: "rode para ter certeza, caso não haja nenhum caso desses então documente"): com 240 clientes, já na rodada 2 do menor `τ` 206 dos 240 clientes estavam sozinhos, e é provável que nos `τ` maiores ninguém se junte; sem cluster encadeado, o CFL não tem candidato e as variantes repetem o `nosplit`. Mesmo assim a grade roda inteira, e o resultado (quais cenários tiveram cluster encadeado) é documentado.
+  - **Sem intervenção por 40 h** (pedido do usuário, que ia sair; a forma é escolha de Claude, reversível e sem efeito no algoritmo): o orquestrador (`logs/orquestracao-dir/orquestrar_cifar100.py`) devolve à fila a execução da remota quando ela não responde (nova tentativa a cada 10 min, sem contar como falha) ou quando a execução remota morre sem `.rc`; tenta cada execução até 3 vezes, em qualquer máquina; segue a grade se uma `nosplit` falhar de vez; recolhe as execuções completas que ficaram fora do registro; e grava `grade-cifar100.fim` no fim. Um vigia no `cron` do usuário (`vigia-cifar100.sh`, a cada 10 min e no boot, com `flock` para não haver duas cópias) relança o orquestrador se ele morrer ou se a máquina local reiniciar; o relançamento pelo `cron` foi testado matando o orquestrador. Alternativa descartada: serviço do systemd do usuário, que depois de um reinício só sobe com *linger* habilitado. **Remover a linha do `crontab` quando a grade terminar.**
+  - **Conteúdo do JSON** (Claude, trivial): `logs/resultados-divisao-cfl-cifar100.json.gz` guarda, por execução, o registro, a linha do tempo, a partição por rodada, as acurácias por rodada (por cluster, global e ponderadas), o recall do global por rodada, o recall dos clusters só das rodadas 41 a 50 (as das métricas; o de todas as rodadas daria centenas de MB), as normas, os eventos, os cossenos entre os `Ψ` e as distribuições de rótulos. As saídas padrão não entram: só repetem o log e as barras de progresso, e nenhuma tem erro.
+  - **Reservas da calibração** (Claude, trivial): sem cluster encadeado, o CFL não olha as normas e os `ε` não têm efeito, então a calibração usa os provisórios da D-071 em vez de parar a grade: `ε1 = 0.3` se nenhuma execução tiver cluster encadeado até a rodada 20 (as que só o têm depois não restringem o `ε1`), e `ε2 = 0.6` se não houver encadeado depois da rodada 20; se houver encadeado mas nenhum cluster não encadeado de 2+, `ε2` = 0,99 × a menor norma máxima do encadeado. O `eps-cifar100.json` registra qual reserva foi usada.
+- **Alternativas consideradas:**
+  - Novo Monte Carlo de `τ` em `n = 240`, sobre os `Ψ` da rodada 0, contra o gabarito Ward (como na D-046): recomendado por Claude, porque o Monte Carlo da D-071 foi feito com `n = 100` e só `α = 0.5`, e a nota dele premia clusters de um cliente (todo `τ` ≥ 0,5 deu ~100 clusters), de modo que o desvio padrão reflete mais a faixa sorteada que a precisão. Descartada pelo usuário.
+  - Novo Monte Carlo com treino em `n = 240`: descartada pelo usuário (~5 h, mesmo viés).
+  - 1 seed (24 execuções, ~14 h) ou 5 seeds (120, ~3 dias): descartadas pelo usuário.
+  - `lr`, épocas e batch do artigo (0,1, 5, 50): descartada, o piloto com `lr = 0.05` já divergiu.
+  - Manter os `ε` provisórios do smoke (0,3 e 0,6): descartada pelo usuário.
+  - Pular os cenários sem cluster encadeado (até ~17 h a menos) ou trocá-los por `τ` menores: descartadas pelo usuário.
+
+## D-073: Monte Carlo de ε1 e ε2 no CIFAR-100 e nova grade com os ε escolhidos
+
+- **Data:** 2026-11-16
+- **Decidido por:** o usuário pediu "um Monte Carlo para escolher melhores valores" de `ε1` e `ε2`, com 240 clientes, "para manter o mesmo rigor do MNIST", e escolheu, em resposta às perguntas: as 3 variantes num cenário fixo, a nota como ganho sobre o modelo global, 40 sorteios e, depois, a grade só com os `τ` que têm candidatos. Claude decidiu o que está marcado como "Claude".
+- **Situação:** vigente, em execução desde 2026-11-16 09:41. Desde 2026-11-17 18:40, as execuções novas usam a avaliação sem testes repetidos da D-074, com os mesmos resultados. As 65 prontas até as 18:15 têm backup em `logs/backup-d073-20261117/`. No fim, o pós-fim da D-075 publica o artefato e grava o JSON.
+- **Contexto:** na grade da D-072, os `ε` da calibração da D-064 (`ε1 = 0.14`, `ε2 = 2.283`) deixaram o critério do CFL inalcançável: 0 de 1.543 casos candidatos (cluster × rodada) no `nosplit`. A calibração supõe que as normas máximas dos clusters encadeados e dos não encadeados não se sobreponham, e no CIFAR-100 elas se sobrepõem. Além disso, a norma média dos candidatos cresce ao longo das rodadas (mediana de 0,21 nas rodadas 0 a 4 para 0,38 nas 20 a 49), então o `ε1` não marca convergência e os `ε` só controlam a frequência das divisões.
+- **Decisão:**
+  - **Sorteios:** 40 pares, `ε1` log-uniforme em [0,1; 0,6] e `ε2` log-uniforme em [0,3; 2,5] (sobre as normas do `nosplit` da D-072 nesse cenário, os 40 pares vão de 0% a 86% dos candidatos disparando, com mediana de 2,9%; 13 pares não disparariam em nenhum e servem de controle; a previsão de "0% a ~50%" feita antes do sorteio estava errada), arredondados a 4 casas (Claude: o orquestrador identifica cada execução pelos `ε` no log); `γ_max = 0.5`.
+  - **Cenário de cada sorteio:** as 3 variantes (`none`, `reanchor`, `cannot_link`) com `α = 0.5`, `τ = 0.4426` (o cenário com mais candidatos na D-072) e seed 0, com o mesmo treino da D-072 (`n = 240`, 50 rodadas, `lr = 0.04259`, 3 épocas, batch 32): 120 execuções, ~60 h nas duas máquinas.
+  - **Nota:** acurácia ponderada do modelo do cluster menos a do modelo global ponderada pela mesma distribuição de rótulos de cada cliente, nas rodadas 41 a 50 (na D-072, −0,014 com `α = 0.5`). O par escolhido é o de maior nota média nas 3 variantes (Claude: a grade usa um só par para todas, como na D-064).
+  - **Grade em seguida:** com o par escolhido, as 3 variantes × `α` 0.5 e 1.0 × `τ` 0.4426 e 0.5847 × seeds 0 a 2 = 36 execuções; as 3 do sorteio escolhido são as de `α = 0.5`, `τ = 0.4426`, seed 0 e são reaproveitadas (33 novas, ~17 h). O `nosplit` é o da D-072.
+  - **Execução:** um orquestrador novo (`logs/orquestracao-dir/orquestrar_eps_cifar100.py`), com as mesmas proteções do da D-072 (retomada, fila com retentativa, remota fora do ar) e um vigia no `cron` até o fim.
+- **Alternativas consideradas:**
+  - 1 execução por sorteio, com variante, `α`, `τ` e seed sorteados (~20 h): recomendada por Claude, descartada pelo usuário, que preferiu comparar as variantes num cenário fixo.
+  - As 3 variantes nos 2 `α` (6 execuções por sorteio): descartada pelo usuário.
+  - Nota no ganho da acurácia ponderada sobre o `nosplit` (premia a fragmentação) ou no teste balanceado: descartadas pelo usuário.
+  - 20 ou 80 sorteios: descartadas pelo usuário.
+  - Rodar também `τ = 0.7269`, que não tem candidatos, ou parar depois do Monte Carlo: descartadas pelo usuário.
+  - Recalibrar os `ε` a partir das distribuições, sem treino (por exemplo `ε1 = 0.30`, `ε2 = 0.83`, que disparariam em 22% dos candidatos): proposta por Claude antes; o usuário preferiu o Monte Carlo.

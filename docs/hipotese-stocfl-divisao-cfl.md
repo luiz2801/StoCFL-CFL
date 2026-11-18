@@ -608,3 +608,25 @@ Médias das 5 seeds. Entre parênteses, a diferença para o `nosplit` e em quant
 - **O `reanchor` melhora sem fragmentar:** menos clusters que o `nosplit` (70 contra 79, e 89 contra 116) e maiores, com o ARI parecido (0,39 contra 0,39 com `α = 0.5`; 0,21 contra 0,24 com `α = 1.0`). Ele reancora em ~34 das 50 rodadas, e mesmo assim as partes voltam a se juntar (~75 a ~146 voltas por execução).
 - **Sem memória (`none`), o efeito é pequeno, e as voltas são quase tantas quanto as divisões** (por exemplo, 257 divisões e 243 voltas com `α = 0.5`), como nos smoke tests.
 - **Limites:** 5 seeds (o menor p do Wilcoxon pareado é 0,0625), um só par de `ε` calibrado nas execuções sem divisão, gabarito fraco e acurácia ponderada pela distribuição de rótulos do cluster, que favorece clusters pequenos. A acurácia no teste balanceado e a comparação com um modelo por cliente não foram feitas aqui.
+
+## 16. Grade no CIFAR-100 com rótulos Dirichlet
+
+Executada de 2026-11-14 a 16 (D-071, D-072): CIFAR-100 com rótulos Dirichlet, `CNN_CIFAR100`, `n = 240`, todos os clientes em toda rodada, 50 rodadas, `α` ∈ {0.5, 1.0}, `τ` ∈ {0.4426, 0.5847, 0.7269} (média ± 1 desvio padrão dos 10 melhores sorteios do Monte Carlo de 5 rodadas da D-071), seeds 0 a 2, as 4 variantes, `lr = 0.04259`, 3 épocas, batch 32: 72 execuções, 38,8 h nas duas máquinas (77 min por execução na local, 52 na remota). Os `ε` calibrados pelo método da D-064 deram `ε1 = 0.14` e `ε2 = 2.283`. Cada cliente tem ~208 imagens em ~62 (`α = 0.5`) ou ~76 (`α = 1.0`) das 100 classes. Resultados em `projetos/StoCFL/logs/resultados-divisao-cfl-cifar100.json.gz` (45 MB, fora do git).
+
+Médias das 3 seeds, nas rodadas 41 a 50. "Variantes" é a maior diferença, entre `none`, `reanchor` e `cannot_link`, para a acurácia ponderada do `nosplit`; "candidatos" é a soma, nas 50 rodadas, dos clusters com algum par de `Ψ` ≤ `τ` (onde o CFL olha o critério):
+
+| `α` | `τ` | acc ponderada do cluster (`nosplit`) | variantes | acc do global | clusters | maior | candidatos | critério disparado |
+|---|---|---|---|---|---|---|---|---|
+| 0.5 | 0.4426 | 0,1398 | +0,0007 | 0,154 | 209,3 | 10,0 | 282,7 | 0 |
+| 0.5 | 0.5847 | 0,1389 | −0,0003 | 0,154 | 233,7 | 4,3 | 66,0 | 0 |
+| 0.5 | 0.7269 | 0,1387 | −0,0004 | 0,154 | 240,0 | 1,0 | 0 | 0 |
+| 1.0 | 0.4426 | 0,0972 | ±0,0001 | 0,153 | 221,7 | 9,7 | 116,3 | 0 |
+| 1.0 | 0.5847 | 0,0949 | +0,0002 | 0,153 | 237,3 | 3,3 | 49,3 | 0 |
+| 1.0 | 0.7269 | 0,0948 | +0,0001 | 0,153 | 240,0 | 1,0 | 0 | 0 |
+
+**Leitura:**
+
+- **O CFL não dividiu nada em nenhuma das 54 execuções com divisão.** Houve clusters encadeados com `τ = 0.4426` (todas as execuções) e `τ = 0.5847` (5 das 6; a exceção é `α = 0.5`, seed 0), mas o critério do CFL não disparou em nenhum dos 4.629 casos (cluster × rodada): `‖média ΔW‖ < ε1` valeu em 5,4% deles e `max ‖ΔW_i‖ > ε2` em 2,4%, nunca os dois juntos. Com `τ = 0.7269`, nenhum cliente se juntou a outro (240 clusters) e não houve candidato, como o usuário pediu para confirmar (D-072). As diferenças entre as variantes e o `nosplit` (até 0,0007) são ruído de execução na GPU.
+- **O método de calibração da D-064 não serve aqui.** Ele põe `ε2` no meio entre a maior norma máxima dos clusters não encadeados e a menor do maior encadeado, supondo que as duas não se sobreponham. No CIFAR-100 elas se sobrepõem: a norma máxima dos não encadeados tem cauda longa (mediana 0,98; máximo 3,73 nas execuções usadas na calibração), e a menor do encadeado é 0,83. O ponto médio, 2,28, fica acima da mediana dos encadeados (~1,06), e o `ε1 = 0.14` fica abaixo da mediana da norma média (0,31). Com outros `ε`, o CFL dividiria; esta grade não diz se isso ajudaria.
+- **Quase todo cliente fica sozinho, e os modelos de cluster perdem para o global.** Com ~208 imagens em ~62 a 76 classes, os `Ψ` são ruidosos e os cossenos entre clientes, baixos: mesmo com o menor `τ`, sobram ~210 a 220 clusters de 240, e o maior tem 10 clientes. O modelo de cada cluster treina com os dados de um ou poucos clientes e chega a 0,140 (`α = 0.5`) ou 0,097 (`α = 1.0`) na acurácia ponderada pela distribuição do próprio cliente, contra 0,153 a 0,154 do modelo global, tanto no teste balanceado quanto na mesma acurácia ponderada. No MNIST (seção 15), os clusters ganhavam do global; aqui perdem 1,4 (`α = 0.5`) a 5,6 pontos (`α = 1.0`).
+- **Limites:** 3 seeds; um só treino (`lr`, épocas e batch do sorteio 8, escolhidos com `n = 100` e 5 rodadas); os `τ` vieram de um Monte Carlo com `n = 100`, `α = 0.5` e uma nota que premia clusters de um cliente (D-072); os `ε` da calibração deixaram o critério do CFL inalcançável.

@@ -16,7 +16,7 @@ from functional import evaluate_fairness, evaluate_personalization
 from settings import ShiftedMNIST, RotatedMNIST, label_skew_parition, FskewedFashionMNIST
 from leaf.dataloader import get_LEAF_dataloader, get_LEAF_all_test_dataloader
 from leaf.pickle_dataset import PickleDataset
-from datasets import RotatedCIFAR10Partitioner, RotatedMNIST, BaseDataset, ShiftedMNISTPartitioner, HybridMNISTPartitioner
+from datasets import RotatedCIFAR10Partitioner, CIFAR100Dirichlet, RotatedMNIST, BaseDataset, ShiftedMNISTPartitioner, HybridMNISTPartitioner
 
 def dataset_representation(trainer, anchor, train_loader):
     # Psi(D) = Normalize(grad l(anchor; D)) of the paper: one gradient on the whole dataset, no training step
@@ -236,6 +236,8 @@ class RotatedMNISTTrainer(SerialTrainer):
             self.dataset = RotatedMNIST(root=args.root, save_dir=args.save_dir)
         if args.dataset == "cifar":
             self.dataset = RotatedCIFAR10Partitioner(root=args.root, save_dir=args.save_dir)
+        if args.dataset == "cifar100":
+            self.dataset = CIFAR100Dirichlet(root=args.root, save_dir=args.save_dir)
         
         self.client_num = args.n
         self.optimizer = torch.optim.SGD(self._model.parameters(), lr=self.args.lr)

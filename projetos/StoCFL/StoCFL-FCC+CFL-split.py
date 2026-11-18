@@ -22,9 +22,9 @@ import numpy as np
 import torch
 from fedlab.utils import SerializationTool, Aggregators, Logger
 
-from datasets import BaseDataset, RotatedMNIST, RotatedCIFAR10Partitioner
+from datasets import BaseDataset, RotatedMNIST, RotatedCIFAR10Partitioner, CIFAR100Dirichlet
 from functional import cluster_center, dt_matrix, parse_matrix, evaluate_recall, setup_seed
-from models.cnn import CNN_CIFAR10
+from models.cnn import CNN_CIFAR10, CNN_CIFAR100
 from models.linear import SimpleLinear
 from trainer import RotatedMNISTTrainer
 
@@ -121,6 +121,9 @@ class SplitServer(_base.StandaloneServer):
         availability_log = []
         client_accuracy_log = [] # per round: accuracy of each client's cluster model on its group, and of the global model per group
         norms_log = [] # per round: the CFL criterion inputs of each cluster with 2+ members
+        timeline = [] # per round: what StoCFL (observe + merge) and the CFL (candidates, criterion, split) did
+        n_clusters = lambda: len([m for m in self.find_cluster_content.values() if m])
+        clusters_before = 0
         for round in range(self.args.com_round):
             self.round = round
             if self.args.drop > 0:
@@ -148,10 +151,12 @@ class SplitServer(_base.StandaloneServer):
             cluster_movements = [cluster_center(self.psi, self.find_cluster_content[clu_id]) for clu_id in sampled_cluster]
             self.inter_cluster_union(sampled_cluster, cluster_movements)
             self.get_cluster()
+            after_stocfl = n_clusters()
             cluster_log.append(deepcopy(self.find_cluster_content))
             torch.save(cluster_log, "{}/cluster.pkl".format(self.args.dir))
 
-            # clustered federated optimization
+            # clustered federated optimization (the CFL step only runs after the training)
+            cfl = {"ran": False, "candidates": 0, "fired": 0, "accepted": 0, "rejected": 0, "reanchor": False}
             if self.args.train and not cid_this_round:
                 accuracy_log.append({"cluster": [], "global": [], "cluster_recall": [], "global_recall": []})
                 torch.save(accuracy_log, "{}/accuracy.pkl".format(self.args.dir))
@@ -199,7 +204,18 @@ class SplitServer(_base.StandaloneServer):
                 norms_log.append(norms)
                 torch.save(norms_log, "{}/norms.pkl".format(self.args.dir))
                 if self.args.split:
-                    self.split_step(round, norms, updates)
+                    cfl = self.split_step(round, norms, updates)
+            timeline.append({"round": round, "stocfl": {"ran": bool(cid_this_round), "clients": len(cid_this_round),
+                                                        "observed": len(unobserved), "clusters_before": clusters_before,
+                                                        "clusters_after": after_stocfl}, "cfl": cfl,
+                             "clusters_end": n_clusters()})
+            clusters_before = n_clusters()
+            torch.save(timeline, "{}/timeline.pkl".format(self.args.dir))
+            self.args.exp_logger.info("Round {}, timeline: StoCFL {} ({} -> {} clusters), CFL {}".format(
+                round, "ran" if cid_this_round else "idle", timeline[-1]["stocfl"]["clusters_before"], after_stocfl,
+                "split {} (candidates {}, fired {}, rejected {})".format(cfl["accepted"], cfl["candidates"], cfl["fired"], cfl["rejected"])
+                if cfl["accepted"] else "no split (candidates {}, fired {}, rejected {})".format(cfl["candidates"], cfl["fired"], cfl["rejected"])
+                if cfl["ran"] else "off"))
             torch.save(self.events, "{}/split_events.pkl".format(self.args.dir))
 
     def current(self, i):
@@ -270,11 +286,14 @@ class SplitServer(_base.StandaloneServer):
 
     def split_step(self, round, norms, updates):
         accepted = False
+        out = {"ran": True, "candidates": 0, "fired": 0, "accepted": 0, "rejected": 0, "reanchor": False}
         for entry in norms:
             if entry["psi_min"] > self.tau: # every pair of members would merge alone: nothing to check
                 continue
+            out["candidates"] += 1
             if not (entry["mean_norm"] < self.args.eps1 and entry["max_norm"] > self.args.eps2):
                 continue
+            out["fired"] += 1
             c, part = entry["cluster"], entry["members"]
             S = cosine_matrix([updates[i] for i in part])
             c1, c2 = bipartition(S)
@@ -285,6 +304,7 @@ class SplitServer(_base.StandaloneServer):
                                           "mean_norm": entry["mean_norm"], "max_norm": entry["max_norm"], "accepted": bool(ok)})
             self.args.exp_logger.info("Round {}, Cluster {} - CFL split {}: {} | {} (alpha_cross_max {:.4f})".format(
                 round, c, "accepted" if ok else "rejected", side1, side2, alpha))
+            out["accepted" if ok else "rejected"] += 1
             if ok:
                 self.split(c, side1, side2)
                 accepted = True
@@ -292,6 +312,8 @@ class SplitServer(_base.StandaloneServer):
             self.get_cluster()
             if self.args.after_split == "reanchor":
                 self.reanchor(round)
+                out["reanchor"] = True
+        return out
 
     def split(self, c, side1, side2):
         # the side with client c keeps the id c; the other gets its smallest client id, whose slot is empty (invariant 1)
@@ -377,10 +399,10 @@ if __name__ == "__main__":
 
     setup_seed(args.seed)
 
-    default_k = 4 if args.dataset == "mnist" else 2
+    default_k = {"mnist": 4, "cifar": 2, "cifar100": 1}[args.dataset]
     if args.k is None:
         args.k = default_k
-    assert args.dataset == "mnist" or args.k == 2, "cifar only supports k=2"
+    assert args.dataset in ("mnist", "cifar100") or args.k == 2, "cifar only supports k=2"
     assert args.n % args.k == 0, "n must be divisible by k"
     assert 0 <= args.drop < 1, "drop must be in [0, 1)"
     assert args.drop_rounds >= 1, "drop_rounds must be >= 1"
@@ -389,7 +411,8 @@ if __name__ == "__main__":
     assert not args.split or (args.eps1 is not None and args.eps2 is not None), "the split needs --eps1 and --eps2"
     assert not args.split or (args.num_per_round == args.n and args.drop == 0), "the split needs every client in every round"
     assert not args.label_groups or (args.dataset == "mnist" and args.k == len(LABEL_GROUPS)), "label_groups needs mnist and k = 4"
-    assert args.dirichlet_alpha is None or (args.dataset == "mnist" and args.k == 1 and args.dirichlet_alpha > 0), "dirichlet_alpha needs mnist, k=1 and alpha > 0"
+    assert args.dirichlet_alpha is None or (args.dataset in ("mnist", "cifar100") and args.k == 1 and args.dirichlet_alpha > 0), "dirichlet_alpha needs mnist or cifar100, k=1 and alpha > 0"
+    assert args.dataset != "cifar100" or (args.dirichlet_alpha is not None and not args.label_groups), "cifar100 needs --dirichlet_alpha"
     assert not args.gpu_server or torch.cuda.is_available(), "gpu_server needs a GPU"
     k_tag = "" if args.k == default_k else "_k{}".format(args.k)
     if args.dirichlet_alpha is not None:
@@ -402,7 +425,9 @@ if __name__ == "__main__":
 
     if args.process:
         print("Preprocessing datasets...")
-        if args.dirichlet_alpha is not None:
+        if args.dataset == "cifar100":
+            CIFAR100Dirichlet(args.root, args.save_dir).pre_process_dirichlet(args.n, args.dirichlet_alpha, args.seed)
+        elif args.dirichlet_alpha is not None:
             RotatedMNIST(args.root, args.save_dir).pre_process_dirichlet(args.n, args.dirichlet_alpha, args.seed)
         elif args.label_groups:
             pre_process_label_groups(args.root, args.save_dir, args.n, args.seed)
@@ -411,7 +436,7 @@ if __name__ == "__main__":
         if args.dataset == "cifar":
             RotatedCIFAR10Partitioner(args.root, args.save_dir).pre_process(shards=int(args.n/2))
 
-    model = SimpleLinear() if args.dataset == "mnist" else CNN_CIFAR10()
+    model = {"mnist": SimpleLinear, "cifar": CNN_CIFAR10, "cifar100": CNN_CIFAR100}[args.dataset]()
     trainer = (GPUServerTrainer if args.gpu_server else RotatedMNISTTrainer)(deepcopy(model), args, cuda=torch.cuda.is_available())
 
     # the folder has tau, the variant and the seconds: runs with different tau in the same minute do not mix
