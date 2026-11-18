@@ -1459,3 +1459,22 @@ Para cada decisão, a entrada segue este modelo:
   - Replicar a grade inteira: descartada pelo usuário (~1 dia).
   - Esperar a grade para começar também na 2070: descartada pelo usuário.
   - Mandar o OOM da 2070 para uma substituta: descartada por Claude, porque o job duplicaria um que a outra máquina já roda.
+
+## D-080: Raspberry Pi como orquestrador do cluster, com acesso por SSH
+
+- **Data:** 2026-11-18
+- **Decidido por:** o usuário pediu: "planejo usar o raspberry pi que tem o ip 10.126.1.98 como orquestrador desse cluster. Configure o ambiente para eu acessar esse dispositivo via ssh para gerenciar o projeto". Nas perguntas, escolheu entrar por senha, a partir da máquina 10.126.1.177 com o VSCodium, o alias `pi` e preparar já o Pi como orquestrador (acesso dele às máquinas de GPU). Claude decidiu o que está marcado como "Claude".
+- **Situação:** vigente. Os orquestradores ainda rodam na wingman; levá-los para o Pi fica para uma próxima tarefa.
+- **Contexto:** o Pi é um Raspberry Pi 5 (Cortex-A76, 4 núcleos, 8 GB, Debian 13 aarch64, Python 3.13.5, cartão SD de 58 GB), com o `openssh-server` 10.0 na configuração padrão (senha e encaminhamento TCP liberados), acesso à internet, `git`, `rsync` e `cron`. O login `luiz` funcionava por senha, guardada em `logs/orquestracao-dir/askpass-98.sh` (fora do git), e não havia `~/.ssh` no Pi. As máquinas de GPU entram por senha via `askpass` (D-076).
+- **Decisão:**
+  - **Acesso do usuário ao Pi (usuário):** por senha, sem chave. Pelo Remote-SSH do VSCodium, que precisa do encaminhamento TCP e baixa o servidor do GitHub, e o Pi tem os dois. Na wingman, `~/.ssh/config` ganhou o `Host pi` (`luiz@10.126.1.98`); na 10.126.1.177, o mesmo bloco fica para o usuário colar, porque a sessão não tem acesso a ela.
+  - **Acesso do Pi às máquinas de GPU (usuário):** por chave, para o `cron` do Pi funcionar sem senha (política 8). Uma chave ed25519 sem senha (`~/.ssh/id_ed25519` do Pi, comentário `luiz@raspberrypi-orquestrador`) foi acrescentada ao `authorized_keys` de `luiz@10.126.1.220`, `luiz@10.126.1.169` e `esdras@10.126.1.150`, sem mudar o resto. As simulações em andamento não foram tocadas.
+  - **`~/.ssh/config` do Pi (Claude):** aliases `wingman`, `gercomiot` e `gercom` (os nomes da página das máquinas), com `IdentitiesOnly`, `BatchMode` (falha em vez de pedir senha), `StrictHostKeyChecking yes`, conexão-mestra em `~/.ssh/cm/` com `ControlPersist 4h`, como nos orquestradores atuais, e `ServerAliveInterval 30`.
+  - **Chaves de host (Claude):** o `known_hosts` do Pi saiu de um `ssh-keyscan` feito no Pi, com as impressões digitais ed25519 conferidas contra as do `known_hosts` da wingman (e, para a própria wingman, contra `/etc/ssh/ssh_host_ed25519_key.pub`). As três bateram.
+  - **Locale (Claude):** o Pi tem `LC_ALL=pt_BR.UTF-8`, e o `ssh_config` do sistema envia `LC_*`. A wingman não tem esse locale e respondia com um aviso do bash em cada comando, o que sujaria a saída lida pelo orquestrador. Nos três aliases, `SetEnv LC_ALL=C.UTF-8` sobrepõe o valor enviado; `SendEnv -LC_*` não funcionou, porque o `ssh_config` do sistema é lido depois e volta a acrescentá-lo.
+  - **Página das máquinas (Claude):** ficha do Pi e seção "Acesso por SSH" em `docs/maquinas.html` e na página publicada.
+- **Alternativas consideradas:**
+  - Chave também para o acesso do usuário ao Pi: descartada pelo usuário.
+  - Só o acesso, sem preparar o Pi como orquestrador, ou o acesso com uma cópia do repositório no Pi: não escolhidas pelo usuário.
+  - Alias `orquestrador` ou `raspberrypi`: não escolhidos pelo usuário.
+  - Senha via `askpass` também no Pi, para as máquinas de GPU, como fazem os orquestradores da wingman: descartada, porque o usuário escolheu a chave e porque a senha das GPUs teria de ser copiada para o cartão SD do Pi.
