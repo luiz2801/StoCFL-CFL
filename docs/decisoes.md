@@ -1483,7 +1483,7 @@ Para cada decisão, a entrada segue este modelo:
 
 - **Data:** 2026-11-18
 - **Decidido por:** o usuário disse que vai passar a acessar o projeto pelo Pi e perguntou o que fazer para que um agente lá continue o trabalho. Depois, disse que o Pi "precisa apenas do contexto, não tem necessidade dele ter o dataset ou a rede neural", e que nele vai "ver resultados, mandar rodar simulações etc". Também mandou verificar os discos e autorizou o `sudo`. Claude decidiu o que está marcado como "Claude".
-- **Situação:** vigente. Complementa a D-080. Falta decidir como os commits do Pi chegam à wingman.
+- **Situação:** vigente. Complementa a D-080.
 - **Contexto:** o Pi tinha ~44 GB livres no cartão SD e recebeu um pendrive ext4 de 29 GB, vazio (montado só para leitura com `sudo` para conferir e desmontado em seguida). O repositório da wingman tem 95 MB de `.git`, 31 MB de arquivos versionados, 6,2 GB de `.venv`, 68 GB de `datasets/` e 18 GB de `logs/`. Os vigias da D-073 e da D-079 rodam no `cron` da wingman.
 - **Decisão:**
   - **Clone no Pi (Claude):** `~/cfl_stocfl`, copiado por `rsync` com o `.git` e as alterações não commitadas, sem `.venv`, `datasets/`, `logs/` e caches (226 MB). Mesmo HEAD e mesmo `git status` da wingman. O Pi ganhou o remoto git `wingman` (`wingman:/home/luiz/cfl_stocfl`), além do `origin`.
@@ -1491,7 +1491,10 @@ Para cada decisão, a entrada segue este modelo:
   - **Simulações e vigias ficam na wingman (Claude):** `orquestracao-dir/`, registros, relatórios e `askpass` não foram copiados. Uma cópia deles ficaria defasada, e as senhas das GPUs ficariam no cartão SD. O agente no Pi os consulta por `ssh wingman`. Mover os vigias para o Pi no meio da D-073 e da D-079 quebraria a retomada.
   - **Passagem (Claude):** a passagem fica na memória do Claude Code, que foi copiada para o Pi (`~/.claude/projects/-home-luiz-cfl-stocfl/memory/`, com o mesmo nome, porque o caminho do repositório é o mesmo). Uma memória nova, a primeira do índice, diz o que está em cada máquina e que o código e os logs das simulações estão na wingman.
   - **Pendrive:** sem uso definido, não montado.
+  - **Commits do Pi para a wingman (usuário):** o Pi empurra para uma branch separada da wingman, `git push wingman HEAD:refs/heads/do-pi`, que não é a branch em uso lá e por isso não mexe no working tree. Antes de rodar algo com o código novo, o agente incorpora na wingman, por ssh: `git merge --ff-only do-pi` na branch em uso. Se não for avanço rápido (houve commits na wingman, ou o merge esbarra em alterações locais), ele para e pergunta. Commits feitos na wingman chegam ao Pi com `git fetch wingman`. Testado em 2026-11-18 com o commit desta decisão.
 - **Alternativas consideradas:**
   - Nota de passagem versionada em `docs/`: não escolhida por Claude, porque o estado de cada simulação muda a cada dia e já fica nas memórias e no registro de decisões. Uma nota em `docs/` envelheceria.
   - Copiar `logs/` inteiro (18 GB) ou os `datasets/` (68 GB, que não cabem em nenhum dos dois discos): descartado, porque o usuário disse que o Pi só precisa do contexto.
   - Copiar `orquestracao-dir/` como referência: descartado, pelos motivos acima.
+  - Sincronizar pelo GitHub (`origin`): não escolhida pelo usuário. O push passaria a fazer parte do fluxo, e hoje ele é só a pedido.
+  - Pi como fonte única, com a wingman puxando do Pi: não escolhida pelo usuário. Exigiria uma chave da wingman no Pi.
