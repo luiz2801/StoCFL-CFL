@@ -86,9 +86,19 @@ Toda simulação, e todo teste que leve mais que alguns minutos, deve continuar,
 - **Monitores da sessão só como extra:** tarefas em segundo plano ou monitores da sessão podem acompanhar e avisar, mas não substituem o vigia do `cron`.
 - **Irreversível com o usuário:** apagar logs (política 7), commits (política 6) e mudanças na documentação continuam numa sessão com o usuário, e não no vigia.
 
+### 9. Manter as simulações em várias máquinas determinísticas
+
+Uma simulação distribuída por várias máquinas tem de dar o mesmo resultado quando é repetida (D-078). GPUs, drivers e versões do torch diferentes não dão resultados idênticos bit a bit, e a mesma configuração se separa entre máquinas depois de algumas rodadas (D-076). Por isso:
+
+- **Máquina fixa por job:** antes de rodar, cada job recebe uma máquina, por uma regra determinística (por exemplo, por seed ou por uma lista), e não pela ordem em que as máquinas ficam livres. A máquina é registrada com o resultado, no registro do orquestrador e no JSON (política 7).
+- **Repetir na mesma máquina:** para repetir ou retomar um job, rode-o na máquina registrada, com o mesmo ambiente.
+- **Substituta fixa:** se o job não couber na máquina, por exemplo por falta de memória, ele vai para uma máquina substituta também definida antes e registrada, sem novas tentativas na primeira.
+- **Ambiente registrado:** a GPU, o driver e as versões do Python e do torch de cada máquina ficam na página [Máquinas das simulações](https://claude.ai/artifact/VVMQLAijEnj9ekFLEXnvJJ), cuja fonte é [docs/maquinas.html](docs/maquinas.html). Atualize a página e a fonte quando uma máquina entrar, sair ou mudar de ambiente.
+
 ## Estrutura de referência
 
 - `docs/`: artigos (PDF) e o guia técnico `guia.md`.
+- `docs/maquinas.html`: fonte da página das máquinas das simulações (política 9).
 - `docs/resultados/`: resultados antigos das simulações em JSON compactado. Desde a D-054, os JSONs novos ficam só em `logs/` do subprojeto (política 7).
 - `projetos/clustered-federated-learning/`: CFL (notebook Jupyter).
 - `projetos/StoCFL/`: StoCFL (scripts CLI, FedLab).

@@ -1425,3 +1425,18 @@ Para cada decisão, a entrada segue este modelo:
   - Manter a tarefa em segundo plano da sessão: descartada pelo usuário.
   - Vigia que também atualiza a documentação e apaga os logs do teste: descartada por Claude, porque são passos que a política 8 deixa para uma sessão com o usuário.
   - `@reboot` no vigia do teste: descartado por Claude, porque o teste dura minutos e o vigia de 10 min já o retoma depois de um boot.
+
+## D-078: Simulações em várias máquinas determinísticas (política 9) e página das máquinas
+
+- **Data:** 2026-11-18
+- **Decidido por:** o usuário pediu: "simulações em múltiplas máquinas devem ser determinísticas também, crie um artefato que identifique as máquinas e seu hardware e adicione ao claude.md". Na pergunta, escolheu a máquina fixa por job. A redação da política e a página foram de Claude.
+- **Situação:** vigente. Complementa a D-076. A regra de OOM da D-076 passa a mandar o job para uma substituta fixa, e não para qualquer outra máquina.
+- **Contexto:** a D-076 mostrou que a mesma configuração dá resultados idênticos bit a bit numa máquina, mas não entre as três: as decisões se separam na rodada 5 no cenário conhecido. Os orquestradores da D-072 e da D-073 usam uma fila dinâmica, e cada job vai para a primeira máquina livre. Assim, a máquina de um job depende da ordem de término dos outros, e uma retomada pode mandá-lo para outra máquina.
+- **Decisão:**
+  - **Política 9 no `CLAUDE.md`:** cada job recebe uma máquina por uma regra determinística definida antes de rodar, registrada com o resultado. Repetir ou retomar é rodar na mesma máquina. A substituta para OOM é fixa e registrada. O ambiente de cada máquina fica na página das máquinas.
+  - **Página "Máquinas das simulações"** em <https://claude.ai/artifact/VVMQLAijEnj9ekFLEXnvJJ> (privada até ser compartilhada), com a fonte em `docs/maquinas.html` (Claude). Ela mostra uma ficha por máquina (GPU, driver, CPU, RAM, SO, Python, torch e cuDNN, ambiente e disco), o desempenho medido no CIFAR-100 e as regras de determinismo. As senhas não aparecem.
+  - **Grade da D-073 em andamento:** continua com a fila dinâmica, porque já começou assim. A máquina de cada execução está no registro `execucoes-eps-cifar100.json` (campo `maquina`), então cada uma pode ser repetida na mesma máquina.
+- **Alternativas consideradas:**
+  - Uma grade só em máquinas idênticas: descartada pelo usuário. Com o hardware atual, cada grade rodaria numa máquina só.
+  - Fila dinâmica com a máquina registrada: descartada pelo usuário, porque a atribuição dependeria da ordem em que as máquinas ficam livres.
+  - A lista das máquinas no `CLAUDE.md` ou no guia, sem página: descartada, porque o usuário pediu um artefato. O `CLAUDE.md` traz o link e a fonte fica no repositório.

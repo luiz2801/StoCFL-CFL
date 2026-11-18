@@ -1,0 +1,125 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Máquinas das simulações</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style>
+/* Layout: uma ficha técnica por máquina, lado a lado no desktop e empilhada no celular, com a tabela comparativa e as regras embaixo */
+:root {
+  --bg: #f5f6f3; --surface: #ffffff; --fg: #1d2420; --muted: #5d6862; --line: #d9ddd7;
+  --accent: #2f6b4f; --warn: #9a5b00; --warn-bg: #fff4e0;
+  --display: "Fraunces", Georgia, serif; --body: "IBM Plex Sans", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141816; --surface: #1c211e; --fg: #e3e8e4; --muted: #98a39c; --line: #2f3632;
+  --accent: #7cc4a0; --warn: #f0b45a; --warn-bg: #2e2412; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141816; --surface: #1c211e; --fg: #e3e8e4; --muted: #98a39c; --line: #2f3632;
+  --accent: #7cc4a0; --warn: #f0b45a; --warn-bg: #2e2412; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 36px; }
+h1 { font-family: var(--display); font-weight: 600; font-size: 2rem; margin: 0; text-wrap: balance; }
+h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 12px; text-wrap: balance; }
+.lead { color: var(--muted); max-width: 68ch; margin: 8px 0 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 18px 20px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.card header { display: grid; gap: 2px; }
+.role { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.name { font-family: var(--mono); font-size: 1.05rem; font-weight: 500; }
+.addr { font-family: var(--mono); font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+dl { margin: 0; display: grid; grid-template-columns: 7.5em 1fr; gap: 5px 12px; font-size: .9rem; }
+dt { color: var(--muted); }
+dd { margin: 0; font-family: var(--mono); font-size: .84rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.note { font-size: .85rem; background: var(--warn-bg); color: var(--fg); border-left: 3px solid var(--warn); padding: 8px 10px; border-radius: 0 4px 4px 0; }
+.tbl { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-weight: 600; color: var(--muted); font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; }
+td.n { text-align: right; font-family: var(--mono); }
+tr:last-child td { border-bottom: 0; }
+.rules { display: grid; gap: 10px; max-width: 76ch; padding-left: 1.2em; margin: 0; }
+.foot { color: var(--muted); font-size: .82rem; }
+code { font-family: var(--mono); font-size: .86em; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Máquinas das simulações</h1>
+    <p class="lead">As três máquinas que rodam o StoCFL e o CFL deste repositório, com o hardware, o ambiente e o desempenho medido. Cada job roda numa máquina fixa, definida antes de começar, porque GPUs diferentes não dão resultados idênticos bit a bit (D-076, D-078).</p>
+  </header>
+
+  <section class="cards" aria-label="Fichas das máquinas">
+    <article class="card">
+      <header><span class="role">Local · orquestrador</span><span class="name">wingman</span><span class="addr">10.126.1.220 · luiz</span></header>
+      <dl>
+        <dt>GPU</dt><dd>RTX A4000 · 16 GB · sm 8.6</dd>
+        <dt>Driver</dt><dd>580.178.04 (CUDA 13.0)</dd>
+        <dt>CPU</dt><dd>i9-12900KS · 24 threads</dd>
+        <dt>RAM</dt><dd>62 GB + 7 GB swap</dd>
+        <dt>SO</dt><dd>Ubuntu 24.04.5 · 6.8.0</dd>
+        <dt>Python</dt><dd>3.12.3</dd>
+        <dt>Torch</dt><dd>2.15.0+cu132 · cuDNN 9.26</dd>
+        <dt>Ambiente</dt><dd>~/cfl_stocfl/.venv</dd>
+        <dt>Disco</dt><dd>815 GB, 499 GB livres</dd>
+      </dl>
+    </article>
+    <article class="card">
+      <header><span class="role">Segunda máquina</span><span class="name">gercomiot-B650-GAMING-X</span><span class="addr">10.126.1.169 · luiz</span></header>
+      <dl>
+        <dt>GPU</dt><dd>RTX 5060 Ti · 16 GB · sm 12.0</dd>
+        <dt>Driver</dt><dd>595.99.02 (CUDA 13.2)</dd>
+        <dt>CPU</dt><dd>Ryzen 7 9700X · 16 threads</dd>
+        <dt>RAM</dt><dd>29 GB + 78 GB swap</dd>
+        <dt>SO</dt><dd>Ubuntu 26.04.1 · 7.0.0</dd>
+        <dt>Python</dt><dd>3.12.16</dd>
+        <dt>Torch</dt><dd>2.15.0+cu132 · cuDNN 9.26</dd>
+        <dt>Ambiente</dt><dd>~/stocfl-remoto/.venv</dd>
+        <dt>Disco</dt><dd>915 GB, 348 GB livres</dd>
+      </dl>
+    </article>
+    <article class="card">
+      <header><span class="role">Terceira máquina</span><span class="name">gercom</span><span class="addr">10.126.1.150 · esdras</span></header>
+      <dl>
+        <dt>GPU</dt><dd>RTX 2070 SUPER · 8 GB · sm 7.5</dd>
+        <dt>Driver</dt><dd>550.163.01 (CUDA 12.4)</dd>
+        <dt>CPU</dt><dd>Ryzen 7 3800X · 16 threads</dd>
+        <dt>RAM</dt><dd>15 GB, sem swap</dd>
+        <dt>SO</dt><dd>Debian 13 · 6.12.117</dd>
+        <dt>Python</dt><dd>3.13.5</dd>
+        <dt>Torch</dt><dd>2.14.1+cu126 · cuDNN 9.10</dd>
+        <dt>Ambiente</dt><dd>~/stocfl-remoto/.venv</dd>
+        <dt>Disco</dt><dd>168 GB, 138 GB livres</dd>
+      </dl>
+      <p class="note">Rode sempre com <code>PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True</code>. Sem isso, o CIFAR-100 com <code>cannot_link</code> estoura a VRAM na rodada 5. Se faltar memória, o job vai para a máquina substituta fixada para ele.</p>
+    </article>
+  </section>
+
+  <section>
+    <h2>Desempenho no CIFAR-100 (n = 240, <code>--gpu_server 1</code>, D-073)</h2>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Máquina</th><th>3 rodadas</th><th>50 rodadas</th><th>Pico de VRAM</th><th>Pico de RAM</th></tr></thead>
+        <tbody>
+          <tr><td>wingman (A4000)</td><td class="n">121 s</td><td class="n">~2.100 s</td><td class="n">11,2 GB</td><td class="n">3,4 GB</td></tr>
+          <tr><td>gercomiot (5060 Ti)</td><td class="n">79 s</td><td class="n">~1.430 s</td><td class="n">13,7 GB</td><td class="n">3,8 GB</td></tr>
+          <tr><td>gercom (2070 SUPER)</td><td class="n">116 s</td><td class="n">2.071 s</td><td class="n">7,95 GB</td><td class="n">3,3 GB</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="foot">O pico de VRAM é o do <code>nvidia-smi</code> e inclui o cache do PyTorch. Nas duas primeiras máquinas, ele foi medido durante a grade da D-073, e na terceira, no teste da D-076 (<code>cannot_link</code>, α = 0.5, τ = 0.4426, seed 0).</p>
+  </section>
+
+  <section>
+    <h2>Determinismo entre máquinas</h2>
+    <ol class="rules">
+      <li>Na mesma máquina, a mesma configuração repete bit a bit: <code>setup_seed</code> com <code>cudnn.deterministic</code>. Foi conferido na gercom em 3 e em 50 rodadas.</li>
+      <li>Entre máquinas, as decisões coincidem nas primeiras rodadas, e os números diferem em ponto flutuante. No teste de 50 rodadas, a gercom e a gercomiot se separaram na rodada 5 e terminaram com a nota diferindo em 0,0004.</li>
+      <li>Por isso, cada job tem uma máquina fixa, escolhida por uma regra definida antes de rodar e registrada com o resultado. Repetir um job é rodá-lo na mesma máquina. A máquina substituta para falta de memória também é fixa e registrada.</li>
+    </ol>
+  </section>
+
+  <p class="foot">Levantamento de 2026-11-18. As senhas ficam nos arquivos <code>askpass</code> de <code>projetos/StoCFL/logs/orquestracao-dir/</code>, fora do git, e não aparecem aqui. A fonte desta página é <code>docs/maquinas.html</code>.</p>
+</div>
