@@ -1440,3 +1440,22 @@ Para cada decisão, a entrada segue este modelo:
   - Uma grade só em máquinas idênticas: descartada pelo usuário. Com o hardware atual, cada grade rodaria numa máquina só.
   - Fila dinâmica com a máquina registrada: descartada pelo usuário, porque a atribuição dependeria da ordem em que as máquinas ficam livres.
   - A lista das máquinas no `CLAUDE.md` ou no guia, sem página: descartada, porque o usuário pediu um artefato. O `CLAUDE.md` traz o link e a fonte fica no repositório.
+
+## D-079: Teste cruzado entre as três máquinas
+
+- **Data:** 2026-11-18
+- **Decidido por:** o usuário pediu "um teste cruzado entre as máquinas para verificar a validade dos resultados". Nas perguntas, escolheu 3 seeds × 3 variantes e que a 2070 comece já, com a local e a remota depois da grade da D-073. Claude decidiu o que está marcado como "Claude".
+- **Situação:** em andamento desde 2026-11-18 12:30.
+- **Contexto:** a D-076 mostrou que as máquinas não dão resultados idênticos bit a bit e que, no cenário conhecido, a mesma configuração se separa na rodada 5. Falta saber se a diferença entre máquinas muda as conclusões, ou seja, se ela é pequena perto da diferença entre seeds e se a ordem das variantes se mantém.
+- **Decisão:**
+  - **Configurações:** `α = 0.5`, `τ = 0.4426`, seeds 0 a 2, `none`, `reanchor` e `cannot_link`, com os `ε` escolhidos na D-073 (0.4818 e 0.3377), 50 rodadas, `--gpu_server 1`, nas 3 máquinas: 27 combinações. Dez já existem (as 9 da D-073 e o `cannot_link` seed 0 da D-076 na 2070), então rodam 17: 5 na local, 4 na remota e 8 na 2070.
+  - **Máquina fixa (política 9):** o plano sai das combinações (configuração, máquina) que faltam, e cada máquina roda a sua lista em ordem. **OOM na 2070 (Claude):** o job fica como falha `oom`, sem nova tentativa e sem substituta, porque a mesma configuração já roda nas outras duas.
+  - **Fora da sessão (política 8, Claude):** `logs/orquestracao-dir/cruzado/orquestrar_cruzado.py`, lançado pelo `vigia-cruzado.sh` no `cron` (a cada 10 min e no `@reboot`, sob `flock`). O registro `registro-cruzado.json` é retomável, e o orquestrador adota as execuções que já estão rodando. As pastas das remotas voltam para `cruzado/pastas/<máquina>/`. No fim, o vigia roda o `relatorio_cruzado.py`, que grava `relatorio-cruzado.txt` e `metricas-cruzado.json`, e sai do `crontab`.
+  - **Relatório (Claude):** para cada execução, a nota da D-073 (acurácia ponderada do cluster menos a do global, rodadas 41 a 50), as duas acurácias, os clusters no fim, as divisões e as fusões bloqueadas. Para cada configuração, a primeira rodada em que a partição difere entre máquinas. O desvio médio entre máquinas (dentro de cada configuração) é comparado com o desvio médio entre seeds (dentro de cada máquina e variante). Também entram o viés de cada máquina e a ordem das variantes em cada máquina.
+  - **Dependência da limpeza da D-073:** as 9 pastas da D-073 com `α = 0.5` e `τ = 0.4426` são referência deste teste. Elas não podem ser apagadas antes do `relatorio-cruzado.txt`, nem a pasta `teste-esdras/` da D-076.
+  - **Correção no lançamento (Claude):** a 1ª versão esperava o ssh que lança o job, e a sessão não fechava por causa do processo em segundo plano (tempo esgotado em 120 s). Ela passou a usar `Popen` sem esperar, como o `orquestrar_eps_cifar100.py`, e foi reiniciada às 12:33. O job da 2070 seguiu rodando e foi adotado.
+- **Alternativas consideradas:**
+  - Só o cenário conhecido nas 3 máquinas: descartada pelo usuário, porque 3 pontos não permitem comparar com a variação entre seeds.
+  - Replicar a grade inteira: descartada pelo usuário (~1 dia).
+  - Esperar a grade para começar também na 2070: descartada pelo usuário.
+  - Mandar o OOM da 2070 para uma substituta: descartada por Claude, porque o job duplicaria um que a outra máquina já roda.
