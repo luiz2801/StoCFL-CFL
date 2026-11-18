@@ -1464,7 +1464,7 @@ Para cada decisão, a entrada segue este modelo:
 
 - **Data:** 2026-11-18
 - **Decidido por:** o usuário pediu: "planejo usar o raspberry pi que tem o ip 10.126.1.98 como orquestrador desse cluster. Configure o ambiente para eu acessar esse dispositivo via ssh para gerenciar o projeto". Nas perguntas, escolheu entrar por senha, a partir da máquina 10.126.1.177 com o VSCodium, o alias `pi` e preparar já o Pi como orquestrador (acesso dele às máquinas de GPU). Claude decidiu o que está marcado como "Claude".
-- **Situação:** vigente. Os orquestradores ainda rodam na wingman; levá-los para o Pi fica para uma próxima tarefa.
+- **Situação:** substituída pela D-082.
 - **Contexto:** o Pi é um Raspberry Pi 5 (Cortex-A76, 4 núcleos, 8 GB, Debian 13 aarch64, Python 3.13.5, cartão SD de 58 GB), com o `openssh-server` 10.0 na configuração padrão (senha e encaminhamento TCP liberados), acesso à internet, `git`, `rsync` e `cron`. O login `luiz` funcionava por senha, guardada em `logs/orquestracao-dir/askpass-98.sh` (fora do git), e não havia `~/.ssh` no Pi. As máquinas de GPU entram por senha via `askpass` (D-076).
 - **Decisão:**
   - **Acesso do usuário ao Pi (usuário):** por senha, sem chave. Pelo Remote-SSH do VSCodium, que precisa do encaminhamento TCP e baixa o servidor do GitHub, e o Pi tem os dois. Na wingman, `~/.ssh/config` ganhou o `Host pi` (`luiz@10.126.1.98`); na 10.126.1.177, o mesmo bloco fica para o usuário colar, porque a sessão não tem acesso a ela.
@@ -1483,7 +1483,7 @@ Para cada decisão, a entrada segue este modelo:
 
 - **Data:** 2026-11-18
 - **Decidido por:** o usuário disse que vai passar a acessar o projeto pelo Pi e perguntou o que fazer para que um agente lá continue o trabalho. Depois, disse que o Pi "precisa apenas do contexto, não tem necessidade dele ter o dataset ou a rede neural", e que nele vai "ver resultados, mandar rodar simulações etc". Também mandou verificar os discos e autorizou o `sudo`. Claude decidiu o que está marcado como "Claude".
-- **Situação:** vigente. Complementa a D-080.
+- **Situação:** substituída pela D-082.
 - **Contexto:** o Pi tinha ~44 GB livres no cartão SD e recebeu um pendrive ext4 de 29 GB, vazio (montado só para leitura com `sudo` para conferir e desmontado em seguida). O repositório da wingman tem 95 MB de `.git`, 31 MB de arquivos versionados, 6,2 GB de `.venv`, 68 GB de `datasets/` e 18 GB de `logs/`. Os vigias da D-073 e da D-079 rodam no `cron` da wingman.
 - **Decisão:**
   - **Clone no Pi (Claude):** `~/cfl_stocfl`, copiado por `rsync` com o `.git` e as alterações não commitadas, sem `.venv`, `datasets/`, `logs/` e caches (226 MB). Mesmo HEAD e mesmo `git status` da wingman. O Pi ganhou o remoto git `wingman` (`wingman:/home/luiz/cfl_stocfl`), além do `origin`.
@@ -1498,3 +1498,17 @@ Para cada decisão, a entrada segue este modelo:
   - Copiar `orquestracao-dir/` como referência: descartado, pelos motivos acima.
   - Sincronizar pelo GitHub (`origin`): não escolhida pelo usuário. O push passaria a fazer parte do fluxo, e hoje ele é só a pedido.
   - Pi como fonte única, com a wingman puxando do Pi: não escolhida pelo usuário. Exigiria uma chave da wingman no Pi.
+
+## D-082: Raspberry Pi desvinculado do projeto
+
+- **Data:** 2026-11-18
+- **Decidido por:** o usuário, depois de eu ter testado o acesso ao Pi (`luiz@10.126.1.98`) e ele dizer "mudei de ideia desvincula esse raspberry do projeto". Nas perguntas, escolheu desvincular só a documentação e republicar a página das máquinas sem o Pi.
+- **Situação:** vigente. Substitui a D-080 e a D-081.
+- **Contexto:** a D-080 e a D-081 tinham feito do Pi o orquestrador e o ponto de acesso ao projeto. Na sessão, por não ter lido o registro, Claude tratou o Pi como máquina nova. Também removeu da wingman o `askpass-98.sh` que criou (a senha já constava no registro) e a entrada do Pi no `known_hosts`, e depois restaurou o `known_hosts` a partir do `known_hosts.old`.
+- **Decisão:**
+  - **Documentação (usuário):** o Pi saiu do guia, de `docs/maquinas.html` e da página publicada. A D-080 e a D-081 ficam no registro, marcadas como substituídas.
+  - **Memória (Claude):** as memórias do Pi (passagem e orquestrador) foram removidas, porque deixaram de valer.
+  - **O que não foi tocado (usuário):** o próprio Pi (clone `~/cfl_stocfl`, memória copiada, `~/.ssh/config` e chave), o `Host pi` do `~/.ssh/config` da wingman e a chave do Pi no `authorized_keys` das três máquinas de GPU continuam como estavam. Só deixam de fazer parte do projeto.
+- **Alternativas consideradas:**
+  - Também limpar o Pi (clone, memória, chave nas máquinas de GPU): não escolhida pelo usuário.
+  - Também remover o `Host pi` e o `known_hosts` da wingman: não escolhida pelo usuário.

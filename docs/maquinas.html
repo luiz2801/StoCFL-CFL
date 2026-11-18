@@ -48,7 +48,7 @@ code { font-family: var(--mono); font-size: .86em; }
 <div class="wrap">
   <header>
     <h1>Máquinas das simulações</h1>
-    <p class="lead">As três máquinas que rodam o StoCFL e o CFL deste repositório, com o hardware, o ambiente e o desempenho medido, e o Raspberry Pi que vai orquestrá-las (D-080). Cada job roda numa máquina fixa, definida antes de começar, porque GPUs diferentes não dão resultados idênticos bit a bit (D-076, D-078).</p>
+    <p class="lead">As três máquinas que rodam o StoCFL e o CFL deste repositório, com o hardware, o ambiente e o desempenho medido. Cada job roda numa máquina fixa, definida antes de começar, porque GPUs diferentes não dão resultados idênticos bit a bit (D-076, D-078).</p>
   </header>
 
   <section class="cards" aria-label="Fichas das máquinas">
@@ -95,28 +95,6 @@ code { font-family: var(--mono); font-size: .86em; }
       </dl>
       <p class="note">Rode sempre com <code>PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True</code>. Sem isso, o CIFAR-100 com <code>cannot_link</code> estoura a VRAM na rodada 5. Se faltar memória, o job vai para a máquina substituta fixada para ele.</p>
     </article>
-    <article class="card">
-      <header><span class="role">Orquestrador · sem GPU</span><span class="name">raspberrypi</span><span class="addr">10.126.1.98 · luiz</span></header>
-      <dl>
-        <dt>Modelo</dt><dd>Raspberry Pi 5 Model B</dd>
-        <dt>CPU</dt><dd>Cortex-A76 · 4 núcleos · aarch64</dd>
-        <dt>RAM</dt><dd>8 GB + 2 GB swap</dd>
-        <dt>SO</dt><dd>Debian 13 · 6.18.60</dd>
-        <dt>Python</dt><dd>3.13.5</dd>
-        <dt>Ambiente</dt><dd>~/cfl_stocfl, sem .venv, datasets e logs</dd>
-        <dt>Disco</dt><dd>cartão SD, 58 GB, 44 GB livres; pendrive de 29 GB, vazio</dd>
-      </dl>
-      <p class="note">Não roda jobs. Vai lançar e acompanhar os jobs nas três máquinas de GPU, mas os orquestradores ainda rodam na wingman.</p>
-    </article>
-  </section>
-
-  <section>
-    <h2>Acesso por SSH</h2>
-    <ol class="rules">
-      <li>O usuário entra no Pi por senha, como <code>ssh pi</code> (alias para <code>luiz@10.126.1.98</code>), pela 10.126.1.177 com o Remote-SSH do VSCodium ou pela wingman.</li>
-      <li>O Pi entra nas máquinas de GPU por chave (<code>~/.ssh/id_ed25519</code> do Pi, sem senha, para o <code>cron</code> funcionar), com os aliases <code>wingman</code>, <code>gercomiot</code> e <code>gercom</code> do <code>~/.ssh/config</code> dele, conexão-mestra e <code>StrictHostKeyChecking yes</code>.</li>
-      <li>As chaves de host das três máquinas no <code>known_hosts</code> do Pi foram conferidas pela impressão digital contra as da wingman.</li>
-    </ol>
   </section>
 
   <section>
