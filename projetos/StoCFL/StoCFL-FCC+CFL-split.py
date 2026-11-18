@@ -175,30 +175,36 @@ class SplitServer(_base.StandaloneServer):
                 # update cluster models
                 g_test, g_recall = [], []
                 accuracy = {"cluster":[], "global": None, "cluster_recall": [], "global_recall": None}
+                # each model is tested once per test set in the round: (cluster, group) and ("global", group) -> (loss,
+                # acc, recall), reused by evaluate_clients; same models and same batches, so the same results (D-074)
+                evals = {}
                 sampled_cluster, updates_bucket = self.bucket(cid_this_round, updated_cmodels)
                 for cluster, cluster_updates in zip(sampled_cluster, updates_bucket):
                     self.cluster_parameters[cluster] = Aggregators.fedavg_aggregate(cluster_updates, self.ones(len(cluster_updates)))
                     SerializationTool.deserialize_model(self._model, self.cluster_parameters[cluster])
 
                     cluster_content = self.find_cluster_content[cluster]
-                    test_loader = self.client_trainer.get_test_dataloader(int(cluster_content[0]*self.args.k/self.args.n))
-                    loss, acc, recall = evaluate_recall(self._model, torch.nn.CrossEntropyLoss(), test_loader)
+                    group = int(cluster_content[0]*self.args.k/self.args.n)
+                    test_loader = self.client_trainer.get_test_dataloader(group)
+                    loss, acc, recall = evals[(cluster, group)] = evaluate_recall(self._model, torch.nn.CrossEntropyLoss(), test_loader)
                     self.args.exp_logger.info("Round {}, Cluster {} - Global Test loss: {:.4f}, acc: {:.4f}".format(round, cluster, loss, acc))
                     accuracy["cluster"].append(acc)
                     accuracy["cluster_recall"].append(recall)
 
-                    # global test
-                    SerializationTool.deserialize_model(self._model, self.gmodel)
-                    _, acc, recall = evaluate_recall(self._model, torch.nn.CrossEntropyLoss(), test_loader)
+                    # global test (gmodel does not change in this loop: once per group)
+                    if ("global", group) not in evals:
+                        SerializationTool.deserialize_model(self._model, self.gmodel)
+                        evals[("global", group)] = evaluate_recall(self._model, torch.nn.CrossEntropyLoss(), test_loader)
+                    _, acc, recall = evals[("global", group)]
                     g_test.append(acc)
-                    g_recall.append(recall)
+                    g_recall.append(list(recall)) # a copy per cluster, as when each one had its own evaluation
                 accuracy["global"] = g_test
                 accuracy["global_recall"] = g_recall
                 accuracy_log.append(accuracy)
                 torch.save(accuracy_log, "{}/accuracy.pkl".format(self.args.dir))
                 self.args.exp_logger.info("Round {}, Global acc: {}".format(round, g_test))
 
-                client_accuracy_log.append(self.evaluate_clients())
+                client_accuracy_log.append(self.evaluate_clients(evals))
                 torch.save(client_accuracy_log, "{}/accuracy_clients.pkl".format(self.args.dir))
                 norms = self.cluster_norms(updates)
                 norms_log.append(norms)
@@ -342,9 +348,11 @@ class SplitServer(_base.StandaloneServer):
         self.events["reanchors"].append({"round": round})
         self.args.exp_logger.info("Round {}, reanchor: Psi of {} clients computed again at the global model".format(round, len(ids)))
 
-    def evaluate_clients(self):
+    def evaluate_clients(self, evals=None):
         # accuracy of each client's cluster model on the test set of the client's group (a cluster that mixes groups is
-        # tested on each of them), and of the global model on each group
+        # tested on each of them), and of the global model on each group; evals has the tests main already made in
+        # this round, with the same models (D-074), and only the missing ones run here
+        evals = {} if evals is None else evals
         group = lambda cid: int(cid * self.args.k / self.args.n)
         crit = torch.nn.CrossEntropyLoss()
         cluster_acc = [None] * self.client_num
@@ -352,14 +360,19 @@ class SplitServer(_base.StandaloneServer):
         for c, members in self.find_cluster_content.items():
             if not members or c not in self.cluster_parameters.keys():
                 continue
-            SerializationTool.deserialize_model(self._model, self.cluster_parameters[c])
             for g in sorted({group(i) for i in members}):
-                _, acc, recall = evaluate_recall(self._model, crit, self.client_trainer.get_test_dataloader(g))
+                if (c, g) not in evals:
+                    SerializationTool.deserialize_model(self._model, self.cluster_parameters[c])
+                    evals[(c, g)] = evaluate_recall(self._model, crit, self.client_trainer.get_test_dataloader(g))
+                _, acc, recall = evals[(c, g)]
                 for i in members:
                     if group(i) == g:
                         cluster_acc[i], cluster_recall[i] = acc, recall
         SerializationTool.deserialize_model(self._model, self.gmodel)
-        global_eval = [evaluate_recall(self._model, crit, self.client_trainer.get_test_dataloader(g)) for g in range(self.args.k)]
+        for g in range(self.args.k):
+            if ("global", g) not in evals:
+                evals[("global", g)] = evaluate_recall(self._model, crit, self.client_trainer.get_test_dataloader(g))
+        global_eval = [evals[("global", g)] for g in range(self.args.k)]
         return {"cluster": cluster_acc, "global": [e[1] for e in global_eval],
                 "cluster_recall": cluster_recall, "global_recall": [e[2] for e in global_eval]}
 
