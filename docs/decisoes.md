@@ -1445,7 +1445,7 @@ Para cada decisão, a entrada segue este modelo:
 
 - **Data:** 2026-11-18
 - **Decidido por:** o usuário pediu "um teste cruzado entre as máquinas para verificar a validade dos resultados". Nas perguntas, escolheu 3 seeds × 3 variantes e que a 2070 comece já, com a local e a remota depois da grade da D-073. Claude decidiu o que está marcado como "Claude".
-- **Situação:** em andamento desde 2026-11-18 12:30.
+- **Situação:** concluída em 2026-11-18 19:10 (resultado abaixo).
 - **Contexto:** a D-076 mostrou que as máquinas não dão resultados idênticos bit a bit e que, no cenário conhecido, a mesma configuração se separa na rodada 5. Falta saber se a diferença entre máquinas muda as conclusões, ou seja, se ela é pequena perto da diferença entre seeds e se a ordem das variantes se mantém.
 - **Decisão:**
   - **Configurações:** `α = 0.5`, `τ = 0.4426`, seeds 0 a 2, `none`, `reanchor` e `cannot_link`, com os `ε` escolhidos na D-073 (0.4818 e 0.3377), 50 rodadas, `--gpu_server 1`, nas 3 máquinas: 27 combinações. Dez já existem (as 9 da D-073 e o `cannot_link` seed 0 da D-076 na 2070), então rodam 17: 5 na local, 4 na remota e 8 na 2070.
@@ -1459,6 +1459,8 @@ Para cada decisão, a entrada segue este modelo:
   - Replicar a grade inteira: descartada pelo usuário (~1 dia).
   - Esperar a grade para começar também na 2070: descartada pelo usuário.
   - Mandar o OOM da 2070 para uma substituta: descartada por Claude, porque o job duplicaria um que a outra máquina já roda.
+- **Resultado (2026-11-19):** as 27 execuções terminaram sem falha e sem OOM. A diferença entre máquinas não muda as conclusões. O desvio médio entre máquinas na mesma configuração é uma fração do desvio entre seeds: 0,18 na nota (0,0005 contra 0,0027), 0,12 na acurácia do cluster, 0,13 na do global, 0,20 nos clusters do fim e 0,07 nas divisões. Nenhuma máquina tem viés: −0,0004 ± 0,0004 na A4000, +0,0004 ± 0,0007 na 5060 Ti e 0,0000 ± 0,0006 na 2070 SUPER. A ordem das variantes é a mesma nas 3 máquinas, reanchor > none > cannot_link (médias ≈ −0,011, −0,013 e −0,015). As partições se separam cedo, entre as rodadas 1 e 5 com reanchor e cannot_link e entre as 16 e 38 com none, mas as métricas finais ficam próximas.
+- **JSON e limpeza (Claude, 2026-11-19):** `logs/resultados-cruzado-cifar100.json.gz` (35 MB), gerado por `cruzado/json_cruzado.py` no formato do JSON da D-073, com a máquina, a origem e a duração de cada execução, o relatório e as métricas. Com `--conferir`, as métricas recalculadas do JSON batem com `metricas-cruzado.json` (diferença máxima 2·10⁻⁷, do arredondamento). Foram apagadas as 17 pastas novas desta decisão e as saídas padrão (`cruzado/saidas/`, só o log repetido e barras de progresso), ~1,5 GB. As 9 pastas da D-073 e as da D-076 (`teste-esdras/`) ficam para a limpeza das suas decisões, e as cópias nas máquinas remotas não foram tocadas.
 
 ## D-080: Raspberry Pi como orquestrador do cluster, com acesso por SSH
 
