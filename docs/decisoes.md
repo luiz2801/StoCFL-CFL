@@ -1514,3 +1514,21 @@ Para cada decisão, a entrada segue este modelo:
 - **Alternativas consideradas:**
   - Também limpar o Pi (clone, memória, chave nas máquinas de GPU): não escolhida pelo usuário.
   - Também remover o `Host pi` e o `known_hosts` da wingman: não escolhida pelo usuário.
+
+## D-083: Seeds 3 e 4 da grade do CIFAR-100, como a grade do MNIST
+
+- **Data:** 2026-11-19
+- **Decidido por:** o usuário pediu "uma simulação do cifar-100 com os valores achados" e, nas perguntas, respondeu: "rode os 4 cenários que foram rodados no mnist", "a mesma quantidade [de rodadas] do mnist", "as mesmas [seeds] do mnist", "nas três, caso a 2070 não consiga rodar por falta de memória, ela encerra a execução presente e o cenário encerrado vai para o pipeline de outra máquina". Escolheu rodar só as seeds 3 e 4 e, para a máquina substituta, "a máquina com menos processos". Claude decidiu o que está marcado como "Claude".
+- **Situação:** preparada em 2026-11-19, aguardando o lançamento.
+- **Contexto:** a grade do MNIST (D-064) teve 4 cenários (2 `α` × 2 `τ`), as 4 variantes (`nosplit`, `none`, `reanchor`, `cannot_link`), seeds 0 a 4 e 50 rodadas. No CIFAR-100, a grade da D-073 tem os mesmos 4 cenários (`α` 0.5 e 1.0 × `τ` 0.4426 e 0.5847), as 3 variantes com divisão e seeds 0 a 2, com os `ε` escolhidos (0.4818 e 0.3377), e o `nosplit` das seeds 0 a 2 está na D-072. O `τ` 0.7269 ficou fora na D-073 por não ter candidatos.
+- **Decisão:**
+  - **Grade:** as seeds 3 e 4 dos 4 cenários e das 4 variantes, com o treino da D-072 (`n = 240`, 50 rodadas, `lr = 0.04259`, 3 épocas, batch 32, `--gpu_server 1`), os `ε` da D-073 e `γ_max = 0.5`: 32 execuções. As seeds 0 a 2 vêm dos JSONs da D-072 e da D-073.
+  - **Partições (Claude):** geradas pelo `gen_cifar100.py` em cada máquina. O hash dos rótulos de cada partição deu igual nas 3 máquinas.
+  - **Máquina fixa (política 9, Claude):** na ordem seed, `α`, `τ`, variante, cada job vai para a máquina com o menor fim estimado, pelas durações médias do teste cruzado (local 2.086 s, remota 1.472 s, 2070 2.069 s). O plano fica em `plano.json`, gravado na primeira chamada: 9 jobs na local, 14 na remota e 9 na 2070, ~5,7 h.
+  - **OOM na 2070 (usuário):** a execução termina (o torch sai com erro), e o job vai para o fim da fila da local ou da remota, a que tiver menos jobs pendentes (na fila e em execução) naquele momento; no empate, a local (Claude). É uma exceção à regra da substituta definida antes (política 9), pedida pelo usuário. Para manter a repetição possível, a substituta fica no registro, e o job é repetido nela. O teste cruzado (D-079) mostrou que a troca de máquina muda os resultados em 7% a 20% do que muda a troca de seed.
+  - **Fora da sessão (política 8, Claude):** `logs/orquestracao-dir/seeds34/orquestrar_seeds34.py`, lançado pelo `vigia-seeds34.sh` no `cron` (a cada 10 min e no `@reboot`, sob `flock`), retomável pelo `registro-seeds34.json` e adotando as execuções que já estão rodando, como na D-079. As pastas das remotas voltam para `seeds34/pastas/<máquina>/`. No fim, o vigia roda o `relatorio_seeds34.py`, que grava `relatorio-seeds34.txt` (a nota da D-073 por cenário e variante nas seeds 0–2, 3–4 e 0–4) e `logs/resultados-seeds34-cifar100.json.gz` (política 7), e sai do `crontab`.
+- **Alternativas consideradas:**
+  - Rodar a grade inteira do zero (80 execuções, ~15 h): descartada pelo usuário.
+  - Seeds 3 e 4 e também o `nosplit` das seeds 0 a 2, com a avaliação da D-074: descartada pelo usuário (a D-074 deu os mesmos resultados).
+  - Substituta fixa (sempre a remota, ou pela paridade da seed): descartada pelo usuário, que preferiu a máquina com menos processos.
+  - Incluir o `τ` 0.7269: descartada por Claude, porque não teve candidatos na D-072 e ficou fora da D-073.
