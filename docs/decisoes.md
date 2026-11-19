@@ -1542,3 +1542,23 @@ Para cada decisão, a entrada segue este modelo:
 - **Alternativas consideradas:**
   - Parametrizar o `teste-divisao-cfl.ipynb` por conjunto de dados: descartada pelo usuário (risco de quebrar o modo com logs do MNIST).
   - Só figuras num HTML local, sem notebook: descartada pelo usuário.
+
+## D-085: Notebooks do StoCFL organizados em `notebooks/`, por tema
+
+- **Data:** 2026-11-19
+- **Decidido por:** o usuário pediu "organiza esses notebooks, ta mt bagunçado" e, nas perguntas, escolheu: uma pasta `notebooks/` por tema, padronizar o nome das cópias executadas, limpar as saídas de todos os notebooks versionados e trazer para ela o notebook de `docs/`. Claude decidiu o que está marcado como "Claude".
+- **Contexto:** os 7 notebooks do StoCFL ficavam soltos na raiz do subprojeto, junto dos scripts, com nomes sem padrão (`teste-divisao-cfl.ipynb` era só do MNIST, enquanto o do CIFAR-100 dizia o conjunto de dados). As cópias executadas em `logs/` tinham nomes diferentes entre si, e alguns notebooks estavam versionados com saídas (o `teste-fracao-clientes.ipynb` com 336 KB) e outros não. O `teste-divisao-cfl.ipynb` tinha, sem commit, a saída de uma execução que deu erro. O `taaqui.txt`, sem versionar, só apontava para uma das cópias executadas.
+- **Decisão:**
+  - **Pastas e nomes (usuário):** `projetos/StoCFL/notebooks/`, com `divisao-cfl/grade-mnist.ipynb` (era `teste-divisao-cfl.ipynb`), `divisao-cfl/grade-cifar100.ipynb` (`teste-divisao-cfl-cifar100.ipynb`), `divisao-cfl/centro-atrai.ipynb` (`teste-centro-atrai.ipynb`), `dropout/clusterizacao.ipynb` (`teste-dropout.ipynb`), `dropout/treino.ipynb` (`teste-dropout-treino.ipynb`), `fracao-clientes.ipynb` (`teste-fracao-clientes.ipynb`), `varredura-tau-dirichlet.ipynb` (mesmo nome) e `clusterizacao-ao-longo-do-tempo.ipynb` (era `docs/clusterizacao-ao-longo-do-tempo.ipynb`). Os arquivos foram movidos com `git mv`, e o índice fica em `notebooks/README.md`.
+  - **Pasta de trabalho (Claude):** cada notebook acha a pasta do StoCFL subindo a partir da pasta de trabalho (`Path.cwd()` e os pais dela, e `projetos/StoCFL` a partir da raiz) e passa a trabalhar nela. Os caminhos `logs/` e `datasets/` e as chamadas aos scripts continuam os mesmos. Antes, quatro notebooks exigiam ser abertos de `projetos/StoCFL/` (`PROJETO = Path.cwd()`), e três tinham cada um a sua lista de caminhos.
+  - **Links (Claude):** os links relativos dentro dos notebooks e na documentação foram recalculados para os caminhos novos. As decisões antigas deste registro ficam com os nomes da época, e esta decisão traz a correspondência acima. As listas históricas dos planos de dropout ("alterações que não são deste plano", do commit `4c153d5`) também ficam com os nomes antigos.
+  - **Saídas (usuário):** todos os notebooks versionados ficam sem saídas. Isso descarta a saída com erro não commitada do `teste-divisao-cfl.ipynb`. As saídas do `fracao-clientes.ipynb`, de onde saíram os números do [relatório de m, k e τ](relatorio-m-k-tau.md), ficam no histórico do git até o commit `d81ff10`.
+  - **Cópias executadas (usuário):** em `logs/notebooks-executados/<estudo>-<nome>-executado.ipynb`, fora do git. As 3 que havia (`teste-divisao-cfl-dirichlet-executado.ipynb`, `teste-centro-atrai-executado.ipynb` e `teste-divisao-cfl-cifar100.ipynb`) foram regeneradas a partir dos notebooks já nas pastas novas, em modo JSON, e as tabelas e textos ficaram iguais aos das antigas (só mudou o endereço de memória de um objeto). O `taaqui.txt` foi apagado.
+  - **Verificação (Claude):** os 7 notebooks com modo JSON ou sem dados rodaram do começo ao fim a partir das pastas novas, sem erro e sem rodar nenhuma simulação.
+- **Alternativas consideradas:**
+  - Pasta `notebooks/` plana, com o tema como prefixo no nome: não escolhida pelo usuário.
+  - Só renomear os notebooks, sem mudar de pasta: não escolhida pelo usuário.
+  - Apagar as cópias executadas, ou deixá-las como estavam: não escolhidas pelo usuário.
+  - Manter as saídas versionadas: não escolhida pelo usuário.
+  - Deixar o notebook de `docs/` onde estava: não escolhida pelo usuário.
+  - Atualizar os links das decisões antigas: descartada por Claude, para não reescrever o registro.

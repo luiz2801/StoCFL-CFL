@@ -84,7 +84,7 @@ Para um cliente sozinho, `ρ = 1`; à medida que os membros se espalham, `ρ` ca
 2. **Pior que a proposta: nenhum par precisa passar de `τ`.** Com `τ = 0.5`, `cos(A,B) = 0,55` e `cos(A,C) = cos(B,C) = 0,49`: `cos({A,B}, C) = 0,49 / √0,775 = 0,557 > τ`. C entra no cluster sem ter cosseno acima de `τ` com nenhum membro.
 3. **Efeito bola de neve.** Quanto mais espalhado o cluster, menor o limiar efetivo `τ·√ρ_C` para quem chega. No gigante do Dirichlet (`ρ = 0,095`), basta um cosseno médio de 0,25 com os membros para passar de `τ = 0.8`.
 
-**Verificação determinística.** O [notebook do mini cenário](../projetos/StoCFL/teste-centro-atrai.ipynb) confirma os três pontos acima com matrizes de cossenos escritas à mão e a fusão do código real (D-070): no exemplo 1, C entra com 0,821 (A e C têm 0,7); no exemplo 2, com 0,557, sem nenhum par acima de `τ`; e um cluster de 12 clientes encadeados (`ρ = 0,281`, limiar efetivo 0,265 com `τ = 0.5`) aceita um cliente com cosseno 0,30 com todos os membros. Num controle (cosseno 0,6 com `τ = 0.8`), a amplificação dá 0,616 e o cliente não entra: o mecanismo tem limite.
+**Verificação determinística.** O [notebook do mini cenário](../projetos/StoCFL/notebooks/divisao-cfl/centro-atrai.ipynb) confirma os três pontos acima com matrizes de cossenos escritas à mão e a fusão do código real (D-070): no exemplo 1, C entra com 0,821 (A e C têm 0,7); no exemplo 2, com 0,557, sem nenhum par acima de `τ`; e um cluster de 12 clientes encadeados (`ρ = 0,281`, limiar efetivo 0,265 com `τ = 0.5`) aceita um cliente com cosseno 0,30 com todos os membros. Num controle (cosseno 0,6 com `τ = 0.8`), a amplificação dá 0,616 e o cliente não entra: o mecanismo tem limite.
 
 ### 3.4 O que os dados mostram (resumo da seção 6)
 
@@ -233,7 +233,7 @@ Nada disso impede a implementação, mas entra no custo (seção 10).
   - Rotated MNIST com `k` = 4, 8 e 16, só a seed 0 (`projetos/StoCFL/logs/resultados-fracao-clientes.json`, campo `cossenos_clientes_rodada_0`).
 
   Os sorteios são os do script (`random.seed(seed)`), sem dropout, com `m` = 100% e 50% e 50 rodadas.
-- **Simulador:** o do [varredura-tau-dirichlet.ipynb](../projetos/StoCFL/varredura-tau-dirichlet.ipynb) (D-046), reimplementado fora do repositório. Ele reproduz, rodada a rodada:
+- **Simulador:** o do [notebooks/varredura-tau-dirichlet.ipynb](../projetos/StoCFL/notebooks/varredura-tau-dirichlet.ipynb) (D-046), reimplementado fora do repositório. Ele reproduz, rodada a rodada:
   - as 9 execuções reais guardadas do Dirichlet;
   - 112 das 114 execuções de `n = 240` do teste de `m` e da busca de `τ`. Nas 2 restantes (`k = 8`, `τ = 0.9688`), um cosseno fica a 1,5e-5 de `τ`, o caso de precisão já descrito na D-046, e o nº final de clusters é o mesmo.
 - **Variantes** (todas sobre o `Ψ`, ou seja, testam a H1):
@@ -464,7 +464,7 @@ Rodados em 2026-11-12 com o [StoCFL-FCC+CFL-split.py](../projetos/StoCFL/StoCFL-
 
 ### 13.2 Resultados
 
-Os gráficos, inclusive a evolução dos clusters de cada execução (clientes agrupados pelo StoCFL e separados pelo CFL), estavam no notebook `teste-divisao-cfl.ipynb` até a D-067, que o passou para a grade Dirichlet da seção 15. A versão dos smoke tests está no histórico do git, e as cópias executadas foram apagadas (D-068); os dados continuam nos JSONs de `logs/` ([D-060](decisoes.md)).
+Os gráficos, inclusive a evolução dos clusters de cada execução (clientes agrupados pelo StoCFL e separados pelo CFL), estavam no notebook `notebooks/divisao-cfl/grade-mnist.ipynb` até a D-067, que o passou para a grade Dirichlet da seção 15. A versão dos smoke tests está no histórico do git, e as cópias executadas foram apagadas (D-068); os dados continuam nos JSONs de `logs/` ([D-060](decisoes.md)).
 
 Acurácia = a do modelo do cluster de cada cliente no teste da rotação dele, média dos 40 clientes na última rodada (39), seed 0 / seed 1. Os resultados estão em `projetos/StoCFL/logs/resultados-divisao-cfl-smoke.json.gz` ([D-059](decisoes.md)).
 
@@ -538,7 +538,7 @@ Recalcular o `Ψ` no modelo global treinado **inverteu o sinal dos cossenos entr
 
 A explicação de cada cenário, nas duas partições, está em [cenarios-divisao-cfl.md](cenarios-divisao-cfl.md).
 
-Desde a [D-061](decisoes.md), o conjunto padrão de testes é o MNIST sem rotação com clientes non-IID, e os grupos vêm da distribuição de dados. Os smoke tests da seção 13 foram repetidos nesse conjunto, com o mesmo método e o notebook [teste-divisao-cfl.ipynb](../projetos/StoCFL/teste-divisao-cfl.ipynb) (`PARTICAO = "classes"`).
+Desde a [D-061](decisoes.md), o conjunto padrão de testes é o MNIST sem rotação com clientes non-IID, e os grupos vêm da distribuição de dados. Os smoke tests da seção 13 foram repetidos nesse conjunto, com o mesmo método e o notebook [notebooks/divisao-cfl/grade-mnist.ipynb](../projetos/StoCFL/notebooks/divisao-cfl/grade-mnist.ipynb) (`PARTICAO = "classes"`).
 
 ### 14.1 Montagem
 
@@ -577,7 +577,7 @@ Acurácia do modelo do cluster de cada cliente no teste do grupo dele, na rodada
 
 ## 15. Grade no MNIST com rótulos Dirichlet
 
-Executada de 2026-11-13 a 14 (D-064 a D-067): MNIST sem rotação com rótulos Dirichlet, `α` ∈ {0.5, 1.0}, `n = 240`, todos os clientes em toda rodada, `τ` ∈ {0.8, 0.84683}, seeds 0 a 4, 50 rodadas, as 4 variantes, `ε1 = 0.09`, `ε2 = 0.238` e `γ_max = 0.5`: 80 execuções. Aqui não há grupos reais: a referência é o gabarito Ward das proporções de classes (D-046), fraco (silhueta de 0,16 a 0,24, com 10 a 40 grupos). As métricas são a acurácia ponderada pela distribuição de rótulos do cluster (D-047) e o ARI contra esse gabarito, ambas na média das rodadas 40 a 49. Os gráficos estão no [teste-divisao-cfl.ipynb](../projetos/StoCFL/teste-divisao-cfl.ipynb), e os resultados em `projetos/StoCFL/logs/resultados-divisao-cfl-dirichlet.json.gz` (fora do git).
+Executada de 2026-11-13 a 14 (D-064 a D-067): MNIST sem rotação com rótulos Dirichlet, `α` ∈ {0.5, 1.0}, `n = 240`, todos os clientes em toda rodada, `τ` ∈ {0.8, 0.84683}, seeds 0 a 4, 50 rodadas, as 4 variantes, `ε1 = 0.09`, `ε2 = 0.238` e `γ_max = 0.5`: 80 execuções. Aqui não há grupos reais: a referência é o gabarito Ward das proporções de classes (D-046), fraco (silhueta de 0,16 a 0,24, com 10 a 40 grupos). As métricas são a acurácia ponderada pela distribuição de rótulos do cluster (D-047) e o ARI contra esse gabarito, ambas na média das rodadas 40 a 49. Os gráficos estão no [notebooks/divisao-cfl/grade-mnist.ipynb](../projetos/StoCFL/notebooks/divisao-cfl/grade-mnist.ipynb), e os resultados em `projetos/StoCFL/logs/resultados-divisao-cfl-dirichlet.json.gz` (fora do git).
 
 Médias das 5 seeds. Entre parênteses, a diferença para o `nosplit` e em quantas seeds a variante ficou acima:
 

@@ -101,7 +101,7 @@ Uma simulação distribuída por várias máquinas tem de dar o mesmo resultado 
 - `docs/maquinas.html`: fonte da página das máquinas das simulações (política 9).
 - `docs/resultados/`: resultados antigos das simulações em JSON compactado. Desde a D-054, os JSONs novos ficam só em `logs/` do subprojeto (política 7).
 - `projetos/clustered-federated-learning/`: CFL (notebook Jupyter).
-- `projetos/StoCFL/`: StoCFL (scripts CLI, FedLab).
+- `projetos/StoCFL/`: StoCFL (scripts CLI, FedLab). Os notebooks dos estudos ficam em `projetos/StoCFL/notebooks/`, por tema, e as cópias executadas em `projetos/StoCFL/logs/notebooks-executados/` (D-085).
 - `projetos/ISODATA-python/`: ISODATA em linha de comando.
 
 O repositório git é **um só, na raiz** (`cfl_stocfl/`). Os subprojetos não têm `.git` próprio: o histórico original deles foi removido (D-008 em [docs/decisoes.md](docs/decisoes.md)). Commits e `git status` valem para o repositório inteiro, inclusive `docs/` e `projetos/`. A branch é `main` e não há remote configurado.
