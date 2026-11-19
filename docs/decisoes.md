@@ -1519,7 +1519,7 @@ Para cada decisão, a entrada segue este modelo:
 
 - **Data:** 2026-11-19
 - **Decidido por:** o usuário pediu "uma simulação do cifar-100 com os valores achados" e, nas perguntas, respondeu: "rode os 4 cenários que foram rodados no mnist", "a mesma quantidade [de rodadas] do mnist", "as mesmas [seeds] do mnist", "nas três, caso a 2070 não consiga rodar por falta de memória, ela encerra a execução presente e o cenário encerrado vai para o pipeline de outra máquina". Escolheu rodar só as seeds 3 e 4 e, para a máquina substituta, "a máquina com menos processos". Claude decidiu o que está marcado como "Claude".
-- **Situação:** preparada em 2026-11-19, aguardando o lançamento.
+- **Situação:** em execução desde 2026-11-19 06:46 (vigia no `cron`).
 - **Contexto:** a grade do MNIST (D-064) teve 4 cenários (2 `α` × 2 `τ`), as 4 variantes (`nosplit`, `none`, `reanchor`, `cannot_link`), seeds 0 a 4 e 50 rodadas. No CIFAR-100, a grade da D-073 tem os mesmos 4 cenários (`α` 0.5 e 1.0 × `τ` 0.4426 e 0.5847), as 3 variantes com divisão e seeds 0 a 2, com os `ε` escolhidos (0.4818 e 0.3377), e o `nosplit` das seeds 0 a 2 está na D-072. O `τ` 0.7269 ficou fora na D-073 por não ter candidatos.
 - **Decisão:**
   - **Grade:** as seeds 3 e 4 dos 4 cenários e das 4 variantes, com o treino da D-072 (`n = 240`, 50 rodadas, `lr = 0.04259`, 3 épocas, batch 32, `--gpu_server 1`), os `ε` da D-073 e `γ_max = 0.5`: 32 execuções. As seeds 0 a 2 vêm dos JSONs da D-072 e da D-073.
