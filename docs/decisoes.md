@@ -1568,13 +1568,13 @@ Para cada decisão, a entrada segue este modelo:
 
 - **Data:** 2026-11-19
 - **Decidido por:** o usuário perguntou por que a acurácia global do CIFAR-100 era tão baixa (~0,15). A resposta foi que o modelo global ainda sobe quase em linha reta na rodada 50. O usuário pediu então "outro pipeline de treinamento com 100 rounds e 5 épocas apenas do approach reanchor" e uma estimativa do tempo. Nas perguntas, escolheu "os mesmos cenários desse notebook, apenas para ver quando o modelo vai convergir e depois irei fazer o treinamento rodar para todos os cenários", as mesmas seeds, a nota nas rodadas 41 a 50 e 91 a 100, e os demais parâmetros iguais aos da D-083. Claude decidiu o que está marcado como "Claude".
-- **Situação:** em execução desde 2026-11-19 15:37 (vigia no `cron`).
+- **Situação:** em execução desde 2026-11-19 15:37 (vigia no `cron`); reduzida à seed 0 pela D-087 às 15:42.
 - **Contexto:** na grade do CIFAR-100 (D-072, D-073, D-083), a acurácia ponderada do global vai de 0,011 na rodada 1 a 0,160 na 50, ganhando ~3 pontos a cada 10 rodadas, sem platô. Com ~208 imagens por cliente, batch 32 e 3 épocas, cada cliente dá ~20 passos por rodada, uns 1.000 passos de SGD em 50 rodadas. Assim, a nota (cluster − global, rodadas 41 a 50) compara dois modelos que ainda não convergiram.
 - **Decisão:**
-  - **Grade:** só o `reanchor`, nos 4 cenários (`α` 0.5 e 1.0 × `τ` 0.4426 e 0.5847), seeds 0 a 4, com 100 rodadas e 5 épocas. O resto fica como na D-083: `n = 240`, `lr = 0.04259`, batch 32, `μ = 0.05`, `ε` 0.4818 e 0.3377, `γ_max = 0.5`, `--gpu_server 1`. São 20 execuções. A comparação é com o `reanchor` de 50 rodadas e 3 épocas dos JSONs da D-073 (seeds 0 a 2) e da D-083 (seeds 3 e 4).
+  - **Grade** (seeds substituídas pela [D-087](#d-087-convergência-no-cifar-100-só-com-a-seed-0)): só o `reanchor`, nos 4 cenários (`α` 0.5 e 1.0 × `τ` 0.4426 e 0.5847), seeds 0 a 4, com 100 rodadas e 5 épocas. O resto fica como na D-083: `n = 240`, `lr = 0.04259`, batch 32, `μ = 0.05`, `ε` 0.4818 e 0.3377, `γ_max = 0.5`, `--gpu_server 1`. São 20 execuções. A comparação é com o `reanchor` de 50 rodadas e 3 épocas dos JSONs da D-073 (seeds 0 a 2) e da D-083 (seeds 3 e 4).
   - **Nota (usuário):** a da D-073, em duas janelas, rodadas 41 a 50 e 91 a 100.
   - **Estimativa de tempo (Claude):** nas saídas padrão da D-083, as barras do tqdm separam o treino do resto da rodada. Com 100 rodadas e 5 épocas, a duração estimada é 2 × (resto + treino × 5/3): ~65 min na remota, ~90 min na local e ~100 min na 2070 por execução.
-  - **Máquina fixa (política 9, Claude):** a regra da D-083. Na ordem seed, `α`, `τ`, cada job vai para a máquina com o menor fim estimado, pelas durações acima, e o plano fica em `plano.json`. A 2070 não tem as partições de `α = 1.0` das seeds 0 a 2 e fica fora desses 3 jobs. O plano tem 6 jobs na local, 9 na remota e 5 na 2070, e termina em ~9,75 h, por volta de 01:30 de 2026-11-20.
+  - **Máquina fixa (política 9, Claude):** a regra da D-083. Na ordem seed, `α`, `τ`, cada job vai para a máquina com o menor fim estimado, pelas durações acima, e o plano fica em `plano.json`. A 2070 não tem as partições de `α = 1.0` das seeds 0 a 2 e fica fora desses 3 jobs. O plano tem 6 jobs na local, 9 na remota e 5 na 2070, e termina em ~9,75 h, por volta de 01:30 de 2026-11-20 (substituído pela D-087).
   - **OOM na 2070:** a regra da D-083. O job vai para o fim da fila da local ou da remota, a que tiver menos jobs pendentes, e a substituta fica no registro.
   - **Fora da sessão (política 8, Claude):** `logs/orquestracao-dir/conv100/orquestrar_conv100.py`, derivado do orquestrador da D-083, é lançado pelo `vigia-conv100.sh` no `cron` (a cada 10 min e no `@reboot`, sob `flock`) e é retomável pelo `registro-conv100.json`. No fim, o vigia roda o `relatorio_conv100.py`, que grava `relatorio-conv100.txt` e `logs/resultados-conv100-cifar100.json.gz` (política 7), e sai do `crontab`. O relatório traz a nota nas duas janelas, a do `reanchor` de 50 rodadas, o global nas rodadas 41 a 50 e 91 a 100, e as curvas do global e do cluster de 10 em 10 rodadas. Também traz a diferença entre as rodadas 91 a 100 e 81 a 90, que mostra se o modelo ainda sobe. O JSON segue o formato da D-083 e acrescenta as métricas da janela 91 a 100 e o recall dos clusters dessa janela. O gerador foi testado com 2 pastas da D-083, e o `--conferir` deu uma diferença máxima de 5e-7 contra os logs.
 - **Alternativas consideradas:**
@@ -1582,3 +1582,18 @@ Para cada decisão, a entrada segue este modelo:
   - Incluir o `nosplit` e as outras variantes: descartada pelo usuário, que quer primeiro ver a convergência só com o `reanchor`. A nota não precisa do `nosplit`, porque cada execução treina o próprio global.
   - Copiar para a 2070 as 3 partições que faltam: descartada por Claude. Tirar a 2070 desses jobs não muda nada na máquina e tem o mesmo efeito no plano.
   - Momentum, GroupNorm ou outro `lr`: não pedidos. O usuário manteve os parâmetros da D-083.
+
+## D-087: Convergência no CIFAR-100 só com a seed 0
+
+- **Data:** 2026-11-19
+- **Decidido por:** o usuário, 5 minutos depois do lançamento da D-086. Pediu primeiro "roda pra 3 seeds só" e, antes de a mudança ser feita, "roda pra uma seed só". Claude escolheu a seed 0 e o modo de aplicar a mudança.
+- **Situação:** em execução; substitui a lista de seeds e o plano da D-086.
+- **Contexto:** a D-086 tinha 20 execuções (4 cenários × seeds 0 a 4) e terminaria em ~9,75 h. Às 15:42 estavam rodando o α 0.5/τ 0.5847/seed 0 na local, o α 0.5/τ 0.4426/seed 0 na remota e o α 0.5/τ 0.4426/seed 1 na 2070.
+- **Decisão:**
+  - **Seed (Claude):** só a seed 0, a do Monte Carlo da D-073, que também está nas grades da D-072 e da D-073. São 4 execuções.
+  - **Plano (Claude):** o `plano.json` mantém só os jobs da seed 0, e a versão anterior ficou em `plano-5seeds.json`. Como o plano é guloso na ordem seed, `α`, `τ`, isso dá o mesmo resultado que gerá-lo de novo com a seed 0, e as máquinas da D-086 ficam: 2 jobs na remota (`τ` 0.4426) e 2 na local (`τ` 0.5847). A 2070 fica sem jobs. O fim previsto é ~18:40 (2 × ~90 min na local).
+  - **Troca sem perder o que já rodava (Claude):** `SEEDS = [0]` no orquestrador, que foi parado (só o processo dele) e relançado pelo vigia. Ele adotou os 2 jobs da seed 0 já em execução. O job da seed 1 na 2070 foi interrompido, e a pasta parcial dele (`runs-split-...-seed1-...-a0.5-tau0.4426-split-reanchor-time-11-19-15:37:19`, na 2070) ficou lá, para ser apagada junto com os outros logs desta simulação.
+- **Alternativas consideradas:**
+  - Seeds 0 a 2: pedida e depois trocada pelo usuário por uma seed só.
+  - Gerar o plano de novo, balanceando as 3 máquinas (por exemplo, um job na 2070): descartada por Claude. A política 9 fixa a máquina antes, e os 2 jobs que já rodavam ficariam fora do plano.
+  - Parar tudo e relançar do zero: descartada por Claude, porque perderia ~5 min dos 2 jobs da seed 0.
