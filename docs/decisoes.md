@@ -1532,3 +1532,13 @@ Para cada decisão, a entrada segue este modelo:
   - Seeds 3 e 4 e também o `nosplit` das seeds 0 a 2, com a avaliação da D-074: descartada pelo usuário (a D-074 deu os mesmos resultados).
   - Substituta fixa (sempre a remota, ou pela paridade da seed): descartada pelo usuário, que preferiu a máquina com menos processos.
   - Incluir o `τ` 0.7269: descartada por Claude, porque não teve candidatos na D-072 e ficou fora da D-073.
+
+## D-084: Notebook da grade do CIFAR-100 com as 5 seeds, só a partir dos JSONs
+
+- **Data:** 2026-11-19
+- **Decidido por:** o usuário pediu "plota o notebook pra eu ver" e, na pergunta, escolheu "Novo notebook". Claude decidiu o que está marcado como "Claude".
+- **Contexto:** não havia notebook do CIFAR-100. O [teste-divisao-cfl.ipynb](../projetos/StoCFL/teste-divisao-cfl.ipynb) só lê a grade do MNIST (D-064), e os resultados do CIFAR-100 estão em três JSONs: o `nosplit` das seeds 0 a 2 na D-072, as outras variantes das seeds 0 a 2 na D-073 e as seeds 3 e 4 na D-083.
+- **Decisão:** um notebook novo, [teste-divisao-cfl-cifar100.ipynb](../projetos/StoCFL/teste-divisao-cfl-cifar100.ipynb), que só lê os três JSONs (não roda nada nem grava JSON, porque cada simulação já gravou o seu) e tem as seções do notebook do MNIST que os dados permitem: resumo da nota da D-073 por cenário e variante (5 seeds, e separado em seeds 0–2 e 3–4), evolução por rodada, valores finais por seed e divisões, voltas e bloqueios. Escolhas de Claude: na D-073, só as execuções com o par `ε` escolhido (a do sorteio do Monte Carlo que coincide com a grade entra uma vez); o ARI contra o gabarito e o critério do CFL do notebook do MNIST ficaram de fora, porque o gabarito do CIFAR-100 não está nos JSONs. O resumo reproduz o `relatorio-seeds34.txt` nas 16 células. A cópia executada fica em `logs/teste-divisao-cfl-cifar100.ipynb` (fora do git).
+- **Alternativas consideradas:**
+  - Parametrizar o `teste-divisao-cfl.ipynb` por conjunto de dados: descartada pelo usuário (risco de quebrar o modo com logs do MNIST).
+  - Só figuras num HTML local, sem notebook: descartada pelo usuário.
