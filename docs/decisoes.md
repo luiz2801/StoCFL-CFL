@@ -1568,7 +1568,7 @@ Para cada decisão, a entrada segue este modelo:
 
 - **Data:** 2026-11-19
 - **Decidido por:** o usuário perguntou por que a acurácia global do CIFAR-100 era tão baixa (~0,15). A resposta foi que o modelo global ainda sobe quase em linha reta na rodada 50. O usuário pediu então "outro pipeline de treinamento com 100 rounds e 5 épocas apenas do approach reanchor" e uma estimativa do tempo. Nas perguntas, escolheu "os mesmos cenários desse notebook, apenas para ver quando o modelo vai convergir e depois irei fazer o treinamento rodar para todos os cenários", as mesmas seeds, a nota nas rodadas 41 a 50 e 91 a 100, e os demais parâmetros iguais aos da D-083. Claude decidiu o que está marcado como "Claude".
-- **Situação:** em execução desde 2026-11-19 15:37 (vigia no `cron`); reduzida à seed 0 pela D-087 às 15:42.
+- **Situação:** reduzida à seed 0 pela D-087 às 15:42. Encerrada às 18:04 e substituída pela [D-088](#d-088-convergência-no-cifar-100-com-3-épocas-para-manter-os-ε), porque com 5 épocas o treino divergiu.
 - **Contexto:** na grade do CIFAR-100 (D-072, D-073, D-083), a acurácia ponderada do global vai de 0,011 na rodada 1 a 0,160 na 50, ganhando ~3 pontos a cada 10 rodadas, sem platô. Com ~208 imagens por cliente, batch 32 e 3 épocas, cada cliente dá ~20 passos por rodada, uns 1.000 passos de SGD em 50 rodadas. Assim, a nota (cluster − global, rodadas 41 a 50) compara dois modelos que ainda não convergiram.
 - **Decisão:**
   - **Grade** (seeds substituídas pela [D-087](#d-087-convergência-no-cifar-100-só-com-a-seed-0)): só o `reanchor`, nos 4 cenários (`α` 0.5 e 1.0 × `τ` 0.4426 e 0.5847), seeds 0 a 4, com 100 rodadas e 5 épocas. O resto fica como na D-083: `n = 240`, `lr = 0.04259`, batch 32, `μ = 0.05`, `ε` 0.4818 e 0.3377, `γ_max = 0.5`, `--gpu_server 1`. São 20 execuções. A comparação é com o `reanchor` de 50 rodadas e 3 épocas dos JSONs da D-073 (seeds 0 a 2) e da D-083 (seeds 3 e 4).
@@ -1587,7 +1587,7 @@ Para cada decisão, a entrada segue este modelo:
 
 - **Data:** 2026-11-19
 - **Decidido por:** o usuário, 5 minutos depois do lançamento da D-086. Pediu primeiro "roda pra 3 seeds só" e, antes de a mudança ser feita, "roda pra uma seed só". Claude escolheu a seed 0 e o modo de aplicar a mudança.
-- **Situação:** em execução; substitui a lista de seeds e o plano da D-086.
+- **Situação:** substitui a lista de seeds e o plano da D-086. Encerrada às 18:04 e substituída pela D-088. Os 4 jobs divergiram, 3 terminaram e o último foi interrompido.
 - **Contexto:** a D-086 tinha 20 execuções (4 cenários × seeds 0 a 4) e terminaria em ~9,75 h. Às 15:42 estavam rodando o α 0.5/τ 0.5847/seed 0 na local, o α 0.5/τ 0.4426/seed 0 na remota e o α 0.5/τ 0.4426/seed 1 na 2070.
 - **Decisão:**
   - **Seed (Claude):** só a seed 0, a do Monte Carlo da D-073, que também está nas grades da D-072 e da D-073. São 4 execuções.
@@ -1597,3 +1597,20 @@ Para cada decisão, a entrada segue este modelo:
   - Seeds 0 a 2: pedida e depois trocada pelo usuário por uma seed só.
   - Gerar o plano de novo, balanceando as 3 máquinas (por exemplo, um job na 2070): descartada por Claude. A política 9 fixa a máquina antes, e os 2 jobs que já rodavam ficariam fora do plano.
   - Parar tudo e relançar do zero: descartada por Claude, porque perderia ~5 min dos 2 jobs da seed 0.
+
+## D-088: Convergência no CIFAR-100 com 3 épocas, para manter os `ε`
+
+- **Data:** 2026-11-19
+- **Decidido por:** o usuário. Viu que o treino com 5 épocas divergiu e comparou três saídas: recortar o gradiente pela norma, reduzir o lr ou voltar a 3 épocas. Escolheu "reduzir as épocas para que os valores de epsilon antes definidos sejam mantidos". Claude decidiu o que está marcado como "Claude".
+- **Situação:** em execução desde 2026-11-19 18:05 (vigia no `cron`).
+- **Contexto:** os 4 jobs da D-087 (`reanchor`, seed 0, 100 rodadas, 5 épocas, lr 0,04259) **divergiram**. A loss virou NaN, e as acurácias do global e dos clusters caíram para ~0,0099, o acaso em 100 classes. O global divergiu nas rodadas 62 (`α` 0.5, `τ` 0.4426), 54 (`α` 0.5, `τ` 0.5847), 89 (`α` 1.0, `τ` 0.4426) e 42 (`α` 1.0, `τ` 0.5847). Neste último, a primeira loss NaN de um modelo de cluster apareceu na rodada 28. Antes de divergir, o global chegou a 0,18 na rodada 50 (contra ~0,15 com 3 épocas) e a 0,19–0,21 depois. Nas rodadas 41 a 50, a nota de `α` 0.5 ficou positiva (+0,006 e +0,004, contra −0,011 e −0,015 com 3 épocas), e a de `α` 1.0 ficou em −0,042. A rede não tem BatchNorm nem recorte de gradiente, e com 5 épocas são ~33 passos de SGD por cliente e rodada.
+- **Decisão:**
+  - **Grade:** a da D-087 com `--epochs 3`: o `reanchor`, os 4 cenários, a seed 0 e 100 rodadas, com o resto da D-083. São 4 execuções. Com 3 épocas e esse lr, o tamanho das atualizações ΔW é o mesmo sobre o qual o `ε1` e o `ε2` da D-073 foram calibrados. As 80 execuções da grade de 50 rodadas não divergiram.
+  - **Encerramento da D-087 (Claude):** o último job (`α` 1.0, `τ` 0.5847, na local), já divergido, foi interrompido na rodada 58. O orquestrador foi parado e o vigia dela saiu do `crontab` antes, para não relançar o job. O registro ganhou a falha e a pasta parcial, e o `conv100.fim` fechou a simulação. O `relatorio_conv100.py` gerou o `relatorio-conv100.txt` e o `logs/resultados-conv100-cifar100.json.gz` com os 3 jobs completos. Nas reancoragens depois da divergência, os cossenos dos Ψ são NaN e vão para o JSON como `null` (Claude, para o JSON continuar estrito). A pasta parcial do job interrompido e a do job da seed 1 na 2070 (D-087) ficam para a limpeza dos logs.
+  - **Máquina fixa (política 9, Claude):** a regra da D-083, com a duração estimada igual ao dobro da média do `reanchor` na D-083 (local 4.330 s, remota 3.130 s, 2070 4.060 s). O plano tem 1 job na local (`α` 1.0, `τ` 0.4426), 2 na remota (`α` 0.5, `τ` 0.4426 e `α` 1.0, `τ` 0.5847) e 1 na 2070 (`α` 0.5, `τ` 0.5847), e termina em ~1h45, por volta de 19:50.
+  - **Fora da sessão (política 8, Claude):** `logs/orquestracao-dir/conv100e3/`, com `orquestrar_conv100e3.py`, `vigia-conv100e3.sh` e `relatorio_conv100e3.py`, cópias dos da D-086 com 3 épocas e nomes próprios. No fim saem o `relatorio-conv100e3.txt` e o `logs/resultados-conv100e3-cifar100.json.gz`.
+- **Alternativas consideradas:**
+  - Recortar o gradiente pela norma L2 (`clip_grad_norm_`, por exemplo com limite 5), mantendo 5 épocas: não escolhida pelo usuário. Exigiria uma flag nova no treino, uma medição prévia da norma para escolher o limite, e muda o ΔW nos passos recortados.
+  - Weight decay: não escolhida. Não limita o tamanho do passo, e o treino dos clusters já tem o termo prox, que também é L2, e mesmo assim divergiu.
+  - Reduzir o lr com 5 épocas: não escolhida pelo usuário. Muda o tamanho do ΔW, e os `ε` teriam de ser recalibrados. Com lr 0,02, o deslocamento por rodada ficaria menor que o de 3 épocas com o lr atual.
+  - Deixar o último job da D-087 terminar: descartada por Claude, porque já tinha divergido e ocuparia a local por mais ~40 min.
