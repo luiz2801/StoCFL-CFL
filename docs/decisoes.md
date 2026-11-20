@@ -1620,7 +1620,7 @@ Para cada decisão, a entrada segue este modelo:
 
 - **Data:** 2026-11-19
 - **Decidido por:** o usuário. Em 100 rodadas (D-088), o global ainda subia, e ele pediu "roda 200 rodadas e ao fim gera um notebook só pra esse smoke test". Nas perguntas, escolheu que o notebook mostre as 200 rodadas e as duas de 100 (D-086/D-087 e D-088), que a nota seja calculada de 10 em 10 rodadas e que o notebook fique em `notebooks/divisao-cfl/`. Claude decidiu o que está marcado como "Claude".
-- **Situação:** em execução desde 2026-11-19 22:57 (vigia no `cron`), com fim previsto por volta de 02:35 de 2026-11-20 e o notebook executado até ~02:50.
+- **Situação:** concluída em 2026-11-20 03:03, com 4 de 4 jobs e sem falhas. O vigia gerou o relatório e o JSON, conferiu o JSON contra os logs, executou o notebook e saiu do `crontab`. Os logs ainda não foram apagados (falta a leitura no notebook, numa sessão com o usuário).
 - **Contexto:** na D-088 (`reanchor`, 4 cenários, seed 0, 3 épocas), o global chegou a 0,210–0,216 na rodada 100 e ainda subia ~0,8 ponto a cada 10 rodadas, e com `α` 0.5 o cluster alcançou o global nas rodadas 91 a 100.
 - **Decisão:**
   - **Grade:** a da D-088 com `--com_round 200`: o `reanchor`, os 4 cenários (`α` 0.5 e 1.0 × `τ` 0.4426 e 0.5847), a seed 0, 3 épocas e o resto da D-083. São 4 execuções.
@@ -1635,3 +1635,4 @@ Para cada decisão, a entrada segue este modelo:
   - Gerar o plano de novo pela regra gulosa: descartada por Claude (deixaria a 2070 parada e não repetiria as máquinas da D-088).
   - Gerar na 2070 as partições de `α` 1.0 da seed 0: descartada por Claude. Repetir o plano da D-088 já ocupa as 3 máquinas.
   - Continuar a D-088 a partir da rodada 100: impossível sem mudar o script, que não grava os modelos para retomar o treino.
+- **Resultado (2026-11-20):** as 100 primeiras rodadas repetem as da D-088 (5e-7) e o JSON (`logs/resultados-conv200-cifar100.json.gz`) bate com os logs (5e-7). O global chega a 0,245–0,263 na rodada 200 e ainda sobe ~0,3 ponto a cada 10 rodadas. A nota fica positiva depois da rodada ~100 com `α` 0.5 (+0,056 e +0,049 nas rodadas 191 a 200) e depois da ~160 com `α` 1.0 (+0,009 e +0,013), mas o cenário `α` 0.5, `τ` 0.5847 não teve nenhuma divisão nem reancoragem e subiu quase igual: a subida vem da especialização dos clientes sozinhos, não da divisão. O critério do CFL para de disparar no fim, porque as normas máximas dos candidatos caem abaixo do `ε2` (mediana de 0,14 nas rodadas 181 a 200 com `α` 0.5, `τ` 0.4426), e com `α` 1.0, `τ` 0.4426 não há candidatos depois da rodada 80. O cluster 122 de `α` 0.5, `τ` 0.5847 tem norma NaN desde a rodada 150. Detalhes no guia (4.11).
