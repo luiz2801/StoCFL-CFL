@@ -38,24 +38,43 @@ _spec.loader.exec_module(_base)
 LABEL_GROUPS = [[0, 1, 2], [3, 4], [5, 6], [7, 8, 9]] # the pathological label skew of the StoCFL paper
 
 
-def pre_process_label_groups(root, save_dir, n, seed):
+def mixed_shards(groups_idx, n, mix, rng):
+    # training samples of each client (D-093): the k groups have n // k clients each; group g's samples are shuffled, a
+    # fraction 1 - mix goes in IID shards to g's own clients and the rest is spread evenly over all n clients, so each sample
+    # is used once, a client gets ~1 - mix of its samples from its own group plus a share mix of the whole dataset, mix = 0
+    # gives disjoint groups and mix = 1 gives IID clients. With mix = 0 the shards are those of D-061/D-092, bit for bit.
+    k = len(groups_idx)
+    shards = [[] for _ in range(n)]
+    for g, idx in enumerate(groups_idx):
+        idx = np.array(idx)
+        rng.shuffle(idx)
+        own = int(round((1 - mix) * len(idx)))
+        for j, part in enumerate(np.array_split(idx[:own], n // k)):
+            shards[g * (n // k) + j].extend(part.tolist())
+        if mix > 0: # clients in a random order per group: the remainder of the split does not always go to the same clients
+            for c, part in zip(rng.permutation(n), np.array_split(idx[own:], n)):
+                shards[c].extend(part.tolist())
+    if mix > 0:
+        for shard in shards: # own samples first otherwise: mix the order for the (unshuffled) training batches
+            rng.shuffle(shard)
+    return shards
+
+
+def pre_process_label_groups(root, save_dir, n, seed, mix=0.0):
     # MNIST without rotation; client cid belongs to group cid * k // n and gets an IID shard of the training samples of
-    # that group's classes; test set g = the MNIST test samples of group g's classes (same file layout as RotatedMNIST)
+    # that group's classes (and, with mix > 0, a share of the whole dataset: mixed_shards); test set g = the MNIST test
+    # samples of group g's classes (same file layout as RotatedMNIST)
     from torchvision import datasets, transforms
-    k = len(LABEL_GROUPS)
     rng = np.random.RandomState(seed)
     to_tensor = transforms.ToTensor()
     for split in ("train", "test"):
         os.makedirs(os.path.join(save_dir, split), exist_ok=True)
     mnist = datasets.MNIST(root, train=True, download=True)
     targets = mnist.targets.numpy()
-    for g, classes in enumerate(LABEL_GROUPS):
-        idx = np.where(np.isin(targets, classes))[0]
-        rng.shuffle(idx)
-        for j, part in enumerate(np.array_split(idx, n // k)):
-            data = [to_tensor(mnist[i][0]) for i in part]
-            torch.save(BaseDataset(data, [int(targets[i]) for i in part]),
-                       os.path.join(save_dir, "train", "data{}.pkl".format(g * (n // k) + j)))
+    shards = mixed_shards([np.where(np.isin(targets, classes))[0] for classes in LABEL_GROUPS], n, mix, rng)
+    for cid, part in enumerate(shards):
+        torch.save(BaseDataset([to_tensor(mnist[i][0]) for i in part], [int(targets[i]) for i in part]),
+                   os.path.join(save_dir, "train", "data{}.pkl".format(cid)))
     mnist_test = datasets.MNIST(root, train=False)
     test_targets = mnist_test.targets.numpy()
     for g, classes in enumerate(LABEL_GROUPS):
@@ -64,10 +83,11 @@ def pre_process_label_groups(root, save_dir, n, seed):
                    os.path.join(save_dir, "test", "data{}.pkl".format(g)))
 
 
-def pre_process_superclass_groups(root, save_dir, n, k, seed):
+def pre_process_superclass_groups(root, save_dir, n, k, seed, mix=0.0):
     # CIFAR-100 by groups of superclasses (D-092), the CIFAR-100 analogue of pre_process_label_groups: the 20 superclasses
     # (coarse labels) are split into k contiguous blocks of 20 // k; client cid belongs to group cid * k // n and gets an
-    # IID shard of the training samples of that group's classes; test set g = the CIFAR-100 test samples of group g
+    # IID shard of the training samples of that group's classes (and, with mix > 0, a share of the whole dataset:
+    # mixed_shards); test set g = the CIFAR-100 test samples of group g
     import pickle
     from torchvision import datasets, transforms
     norm = transforms.Compose([transforms.ToTensor(), transforms.Normalize((0.5, 0.5, 0.5), (0.5, 0.5, 0.5))])
@@ -79,14 +99,13 @@ def pre_process_superclass_groups(root, save_dir, n, k, seed):
         with open(os.path.join(root, "cifar-100-python", split), "rb") as f:
             coarse = np.array(pickle.load(f, encoding="latin1")["coarse_labels"]) # same order as data.targets
         group = coarse // (20 // k)
-        for g in range(k):
-            idx = np.where(group == g)[0]
-            if train:
-                rng.shuffle(idx)
-                for j, part in enumerate(np.array_split(idx, n // k)):
-                    torch.save(BaseDataset([norm(data[i][0]) for i in part], [int(data.targets[i]) for i in part]),
-                               os.path.join(save_dir, "train", "data{}.pkl".format(g * (n // k) + j)))
-            else:
+        if train:
+            for cid, part in enumerate(mixed_shards([np.where(group == g)[0] for g in range(k)], n, mix, rng)):
+                torch.save(BaseDataset([norm(data[i][0]) for i in part], [int(data.targets[i]) for i in part]),
+                           os.path.join(save_dir, "train", "data{}.pkl".format(cid)))
+        else:
+            for g in range(k):
+                idx = np.where(group == g)[0]
                 torch.save(BaseDataset([norm(data[i][0]) for i in idx], [int(data.targets[i]) for i in idx]),
                            os.path.join(save_dir, "test", "data{}.pkl".format(g)))
 
@@ -425,6 +444,8 @@ if __name__ == "__main__":
     parser.add_argument("--process", type=int, default=0)
     # label skew by groups of classes: MNIST without rotation (LABEL_GROUPS; k = 4), or CIFAR-100 by k groups of superclasses
     parser.add_argument("--label_groups", type=int, default=0)
+    # with --label_groups: fraction of each client's samples taken from the whole dataset (0 = disjoint groups, 1 = IID)
+    parser.add_argument("--mix", type=float, default=0.0)
     # MNIST without rotation, Dirichlet(alpha) labels over the clients, as in StoCFL-FCC+CFL.py (needs k = 1)
     parser.add_argument("--dirichlet_alpha", type=float, default=None)
     # split
@@ -453,12 +474,15 @@ if __name__ == "__main__":
     assert not args.label_groups or (args.dataset == "mnist" and args.k == len(LABEL_GROUPS)) or (args.dataset == "cifar100" and 20 % args.k == 0 and args.dirichlet_alpha is None), "label_groups needs mnist and k = 4, or cifar100 and k dividing 20"
     assert args.dirichlet_alpha is None or (args.dataset in ("mnist", "cifar100") and args.k == 1 and args.dirichlet_alpha > 0), "dirichlet_alpha needs mnist or cifar100, k=1 and alpha > 0"
     assert args.dataset != "cifar100" or (args.dirichlet_alpha is not None) != bool(args.label_groups), "cifar100 needs --dirichlet_alpha or --label_groups"
+    assert args.mix == 0 or (args.label_groups and 0 < args.mix <= 1), "mix needs --label_groups and 0 < mix <= 1"
     assert not args.gpu_server or torch.cuda.is_available(), "gpu_server needs a GPU"
     k_tag = "" if args.k == default_k else "_k{}".format(args.k)
     if args.dirichlet_alpha is not None:
         k_tag += "_a{}".format(args.dirichlet_alpha)
     if args.label_groups:
         k_tag += "_lg"
+    if args.mix > 0:
+        k_tag += "_m{}".format(args.mix)
 
     args.root = "./datasets/{}/".format(args.dataset)
     args.save_dir = "./datasets/rotated_{}_{}_{}{}/".format(args.dataset, args.n, args.seed, k_tag)
@@ -466,13 +490,13 @@ if __name__ == "__main__":
     if args.process:
         print("Preprocessing datasets...")
         if args.dataset == "cifar100" and args.label_groups:
-            pre_process_superclass_groups(args.root, args.save_dir, args.n, args.k, args.seed)
+            pre_process_superclass_groups(args.root, args.save_dir, args.n, args.k, args.seed, args.mix)
         elif args.dataset == "cifar100":
             CIFAR100Dirichlet(args.root, args.save_dir).pre_process_dirichlet(args.n, args.dirichlet_alpha, args.seed)
         elif args.dirichlet_alpha is not None:
             RotatedMNIST(args.root, args.save_dir).pre_process_dirichlet(args.n, args.dirichlet_alpha, args.seed)
         elif args.label_groups:
-            pre_process_label_groups(args.root, args.save_dir, args.n, args.seed)
+            pre_process_label_groups(args.root, args.save_dir, args.n, args.seed, args.mix)
         elif args.dataset == "mnist":
             RotatedMNIST(args.root, args.save_dir).pre_process(thetas=[360 * i / args.k for i in range(args.k)], shards=args.n // args.k)
         if args.dataset == "cifar":
