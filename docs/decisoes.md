@@ -1734,3 +1734,19 @@ Para cada decisão, a entrada segue este modelo:
   - Deixar terminar na local, por volta das 6h10: não escolhida pelo usuário.
   - Dividir job a job, e não por grupo: descartada por Claude, porque os `τ` de um grupo passariam a usar `Ψ` de máquinas diferentes.
   - Mandar o MNIST inteiro para a remota: descartada por Claude. A regra gulosa equilibra melhor, e a local já tinha começado grupos do MNIST.
+
+## D-095: Varredura do gabarito no CIFAR-10, depois da D-093
+
+- **Data:** 2026-11-21
+- **Decidido por:** o usuário, que só volta às 9h, pediu algo que ficasse rodando até lá "para me guiar melhor", sugerindo o CIFAR-10. Nas perguntas, escolheu o CIFAR-10 com gabarito e a mistura `q` e os mesmos 4 grupos de classes do MNIST. Não escolheu a curva sem gabarito nos Dirichlet nem a varredura com mais imagens por cliente. Claude decidiu o que está marcado como "Claude".
+- **Situação:** preparada em 2026-11-21 00:55. Cada máquina começa quando termina a varredura da D-093 (vigia no `cron`), e o fim previsto é ~3h50. O relatório e o JSON ficam prontos ~4h15.
+- **Contexto:** a D-093 mede a clusterização contra o gabarito no MNIST e no CIFAR-100 e termina por volta das 3h55. O CIFAR-10 fica entre os dois em dificuldade e, com os grupos do MNIST, permite comparar os três datasets com `k = 4`.
+- **Decisão:**
+  - **Partição (usuário: os grupos do MNIST):** `--dataset cifar --k 4 --label_groups 1`, com a função nova `pre_process_cifar10_label_groups` no `StoCFL-FCC+CFL-split.py`. Grupos {0,1,2}, {3,4}, {5,6} e {7,8,9}, com a mistura `q` da D-093 (`mixed_shards`), a normalização do `RotatedCIFAR10Partitioner`, o modelo `CNN_CIFAR10` e o teste do grupo `g` com as classes dele. O `k = 2` padrão continua sendo o Rotated CIFAR-10. **Correção junto (Claude):** o ramo do MNIST com grupos passou a exigir `--dataset mnist`, porque, com `--dataset cifar --label_groups 1`, ele também rodaria e gravaria o MNIST na pasta do CIFAR-10.
+  - **Dados (Claude):** o CIFAR-10 foi baixado na local pelo `torchvision`, com o download retomado pelo `curl` e o md5 oficial conferido (`c58f30108f718f92721af3b95e74349a`), e copiado para as remotas.
+  - **Grade (Claude):** a da D-093: `q` de 0 a 1 de 0,1 em 0,1, seeds 0 a 4, `τ` de −0,5 a 0,95, `n = 240`, 20 rodadas, sem treino. São 1.650 execuções.
+  - **Máquinas (política 9, Claude):** cada grupo (`q`, seed) roda inteiro numa máquina, pelo `plano.json` gravado antes, com a regra gulosa da D-094 partindo do fim estimado da D-093 em cada máquina (às 00:52: local em 108 min, remota em 180 e 2070 em 132). Ficaram 46 grupos na local, 9 na 2070 e nenhum na remota. Reserva de 4,5 GB de GPU por job, como no CIFAR-100, porque a local estava ocupada e não deu para medir sozinho. O modelo do CIFAR-10 é menor.
+  - **Fora da sessão (política 8, Claude):** `logs/orquestracao-dir/gabarito-cifar10/`, com cópias adaptadas dos scripts da D-094 e o próprio vigia no `cron`. Cada orquestrador espera o `gabarito-<máquina>.fim` da D-093. No fim saem `relatorio-gabarito.txt` e `logs/resultados-gabarito-cifar10.json.gz`, com a conferência contra os logs e do hash das partições das remotas. No vigia da D-093, a remoção do `crontab` e a cópia das pastas foram restritas à pasta e aos datasets dela, para não pegarem o vigia e as pastas do CIFAR-10.
+- **Alternativas consideradas:**
+  - Curva por `τ` sem gabarito nas partições Dirichlet (~600 execuções) e varredura do CIFAR-100 com `n = 100` (500 imagens por cliente): oferecidas e não escolhidas.
+  - 5 pares de classes (`k = 5`) ou veículos × animais (`k = 2`): não escolhidos.

@@ -110,6 +110,29 @@ def pre_process_superclass_groups(root, save_dir, n, k, seed, mix=0.0):
                            os.path.join(save_dir, "test", "data{}.pkl".format(g)))
 
 
+def pre_process_cifar10_label_groups(root, save_dir, n, seed, mix=0.0):
+    # CIFAR-10 without rotation by the groups of classes of the MNIST (LABEL_GROUPS; k = 4; D-095): client cid belongs to group
+    # cid * k // n and gets an IID shard of the training samples of that group's classes (and, with mix > 0, a share of the
+    # whole dataset: mixed_shards); test set g = the CIFAR-10 test samples of group g; normalization of RotatedCIFAR10Partitioner
+    from torchvision import datasets, transforms
+    norm = transforms.Compose([transforms.ToTensor(), transforms.Normalize((0.5, 0.5, 0.5), (0.5, 0.5, 0.5))])
+    rng = np.random.RandomState(seed)
+    for split in ("train", "test"):
+        os.makedirs(os.path.join(save_dir, split), exist_ok=True)
+    train = datasets.CIFAR10(root, train=True, download=True)
+    targets = np.array(train.targets)
+    shards = mixed_shards([np.where(np.isin(targets, classes))[0] for classes in LABEL_GROUPS], n, mix, rng)
+    for cid, part in enumerate(shards):
+        torch.save(BaseDataset([norm(train[i][0]) for i in part], [int(targets[i]) for i in part]),
+                   os.path.join(save_dir, "train", "data{}.pkl".format(cid)))
+    test = datasets.CIFAR10(root, train=False)
+    test_targets = np.array(test.targets)
+    for g, classes in enumerate(LABEL_GROUPS):
+        idx = np.where(np.isin(test_targets, classes))[0]
+        torch.save(BaseDataset([norm(test[i][0]) for i in idx], [int(test_targets[i]) for i in idx]),
+                   os.path.join(save_dir, "test", "data{}.pkl".format(g)))
+
+
 def bipartition(S):
     # Algorithm 1 of the CFL paper, as Server.cluster_clients in clustered-federated-learning/fl_devices.py:
     # merge along the most similar pairs until two clusters remain; c1 and c2 are positions in S
@@ -442,7 +465,7 @@ if __name__ == "__main__":
     parser.add_argument("--drop", type=float, default=0.0)
     parser.add_argument("--drop_rounds", type=int, default=1)
     parser.add_argument("--process", type=int, default=0)
-    # label skew by groups of classes: MNIST without rotation (LABEL_GROUPS; k = 4), or CIFAR-100 by k groups of superclasses
+    # label skew by groups of classes: MNIST or CIFAR-10 without rotation (LABEL_GROUPS; k = 4), or CIFAR-100 by k groups of superclasses
     parser.add_argument("--label_groups", type=int, default=0)
     # with --label_groups: fraction of each client's samples taken from the whole dataset (0 = disjoint groups, 1 = IID)
     parser.add_argument("--mix", type=float, default=0.0)
@@ -463,7 +486,7 @@ if __name__ == "__main__":
     default_k = {"mnist": 4, "cifar": 2, "cifar100": 1}[args.dataset]
     if args.k is None:
         args.k = default_k
-    assert args.dataset in ("mnist", "cifar100") or args.k == 2, "cifar only supports k=2"
+    assert args.dataset in ("mnist", "cifar100") or args.k == 2 or (args.label_groups and args.k == len(LABEL_GROUPS)), "cifar only supports k=2 (or k = 4 with --label_groups)"
     assert args.n % args.k == 0, "n must be divisible by k"
     assert 0 <= args.drop < 1, "drop must be in [0, 1)"
     assert args.drop_rounds >= 1, "drop_rounds must be >= 1"
@@ -471,7 +494,7 @@ if __name__ == "__main__":
     assert args.train or not args.split, "the split needs --train 1 (the CFL signal is the update of the cluster model)"
     assert not args.split or (args.eps1 is not None and args.eps2 is not None), "the split needs --eps1 and --eps2"
     assert not args.split or (args.num_per_round == args.n and args.drop == 0), "the split needs every client in every round"
-    assert not args.label_groups or (args.dataset == "mnist" and args.k == len(LABEL_GROUPS)) or (args.dataset == "cifar100" and 20 % args.k == 0 and args.dirichlet_alpha is None), "label_groups needs mnist and k = 4, or cifar100 and k dividing 20"
+    assert not args.label_groups or (args.dataset in ("mnist", "cifar") and args.k == len(LABEL_GROUPS)) or (args.dataset == "cifar100" and 20 % args.k == 0 and args.dirichlet_alpha is None), "label_groups needs mnist or cifar and k = 4, or cifar100 and k dividing 20"
     assert args.dirichlet_alpha is None or (args.dataset in ("mnist", "cifar100") and args.k == 1 and args.dirichlet_alpha > 0), "dirichlet_alpha needs mnist or cifar100, k=1 and alpha > 0"
     assert args.dataset != "cifar100" or (args.dirichlet_alpha is not None) != bool(args.label_groups), "cifar100 needs --dirichlet_alpha or --label_groups"
     assert args.mix == 0 or (args.label_groups and 0 < args.mix <= 1), "mix needs --label_groups and 0 < mix <= 1"
@@ -495,11 +518,13 @@ if __name__ == "__main__":
             CIFAR100Dirichlet(args.root, args.save_dir).pre_process_dirichlet(args.n, args.dirichlet_alpha, args.seed)
         elif args.dirichlet_alpha is not None:
             RotatedMNIST(args.root, args.save_dir).pre_process_dirichlet(args.n, args.dirichlet_alpha, args.seed)
-        elif args.label_groups:
+        elif args.label_groups and args.dataset == "mnist":
             pre_process_label_groups(args.root, args.save_dir, args.n, args.seed, args.mix)
         elif args.dataset == "mnist":
             RotatedMNIST(args.root, args.save_dir).pre_process(thetas=[360 * i / args.k for i in range(args.k)], shards=args.n // args.k)
-        if args.dataset == "cifar":
+        if args.dataset == "cifar" and args.label_groups:
+            pre_process_cifar10_label_groups(args.root, args.save_dir, args.n, args.seed, args.mix)
+        elif args.dataset == "cifar":
             RotatedCIFAR10Partitioner(args.root, args.save_dir).pre_process(shards=int(args.n/2))
 
     model = {"mnist": SimpleLinear, "cifar": CNN_CIFAR10, "cifar100": CNN_CIFAR100}[args.dataset]()
