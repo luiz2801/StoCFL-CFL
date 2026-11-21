@@ -64,6 +64,33 @@ def pre_process_label_groups(root, save_dir, n, seed):
                    os.path.join(save_dir, "test", "data{}.pkl".format(g)))
 
 
+def pre_process_superclass_groups(root, save_dir, n, k, seed):
+    # CIFAR-100 by groups of superclasses (D-092), the CIFAR-100 analogue of pre_process_label_groups: the 20 superclasses
+    # (coarse labels) are split into k contiguous blocks of 20 // k; client cid belongs to group cid * k // n and gets an
+    # IID shard of the training samples of that group's classes; test set g = the CIFAR-100 test samples of group g
+    import pickle
+    from torchvision import datasets, transforms
+    norm = transforms.Compose([transforms.ToTensor(), transforms.Normalize((0.5, 0.5, 0.5), (0.5, 0.5, 0.5))])
+    rng = np.random.RandomState(seed)
+    for split in ("train", "test"):
+        os.makedirs(os.path.join(save_dir, split), exist_ok=True)
+    for split, train in (("train", True), ("test", False)):
+        data = datasets.CIFAR100(root, train=train, download=True)
+        with open(os.path.join(root, "cifar-100-python", split), "rb") as f:
+            coarse = np.array(pickle.load(f, encoding="latin1")["coarse_labels"]) # same order as data.targets
+        group = coarse // (20 // k)
+        for g in range(k):
+            idx = np.where(group == g)[0]
+            if train:
+                rng.shuffle(idx)
+                for j, part in enumerate(np.array_split(idx, n // k)):
+                    torch.save(BaseDataset([norm(data[i][0]) for i in part], [int(data.targets[i]) for i in part]),
+                               os.path.join(save_dir, "train", "data{}.pkl".format(g * (n // k) + j)))
+            else:
+                torch.save(BaseDataset([norm(data[i][0]) for i in idx], [int(data.targets[i]) for i in idx]),
+                           os.path.join(save_dir, "test", "data{}.pkl".format(g)))
+
+
 def bipartition(S):
     # Algorithm 1 of the CFL paper, as Server.cluster_clients in clustered-federated-learning/fl_devices.py:
     # merge along the most similar pairs until two clusters remain; c1 and c2 are positions in S
@@ -396,7 +423,7 @@ if __name__ == "__main__":
     parser.add_argument("--drop", type=float, default=0.0)
     parser.add_argument("--drop_rounds", type=int, default=1)
     parser.add_argument("--process", type=int, default=0)
-    # MNIST without rotation, label skew by groups of classes (LABEL_GROUPS; k = 4)
+    # label skew by groups of classes: MNIST without rotation (LABEL_GROUPS; k = 4), or CIFAR-100 by k groups of superclasses
     parser.add_argument("--label_groups", type=int, default=0)
     # MNIST without rotation, Dirichlet(alpha) labels over the clients, as in StoCFL-FCC+CFL.py (needs k = 1)
     parser.add_argument("--dirichlet_alpha", type=float, default=None)
@@ -423,9 +450,9 @@ if __name__ == "__main__":
     assert args.train or not args.split, "the split needs --train 1 (the CFL signal is the update of the cluster model)"
     assert not args.split or (args.eps1 is not None and args.eps2 is not None), "the split needs --eps1 and --eps2"
     assert not args.split or (args.num_per_round == args.n and args.drop == 0), "the split needs every client in every round"
-    assert not args.label_groups or (args.dataset == "mnist" and args.k == len(LABEL_GROUPS)), "label_groups needs mnist and k = 4"
+    assert not args.label_groups or (args.dataset == "mnist" and args.k == len(LABEL_GROUPS)) or (args.dataset == "cifar100" and 20 % args.k == 0 and args.dirichlet_alpha is None), "label_groups needs mnist and k = 4, or cifar100 and k dividing 20"
     assert args.dirichlet_alpha is None or (args.dataset in ("mnist", "cifar100") and args.k == 1 and args.dirichlet_alpha > 0), "dirichlet_alpha needs mnist or cifar100, k=1 and alpha > 0"
-    assert args.dataset != "cifar100" or (args.dirichlet_alpha is not None and not args.label_groups), "cifar100 needs --dirichlet_alpha"
+    assert args.dataset != "cifar100" or (args.dirichlet_alpha is not None) != bool(args.label_groups), "cifar100 needs --dirichlet_alpha or --label_groups"
     assert not args.gpu_server or torch.cuda.is_available(), "gpu_server needs a GPU"
     k_tag = "" if args.k == default_k else "_k{}".format(args.k)
     if args.dirichlet_alpha is not None:
@@ -438,7 +465,9 @@ if __name__ == "__main__":
 
     if args.process:
         print("Preprocessing datasets...")
-        if args.dataset == "cifar100":
+        if args.dataset == "cifar100" and args.label_groups:
+            pre_process_superclass_groups(args.root, args.save_dir, args.n, args.k, args.seed)
+        elif args.dataset == "cifar100":
             CIFAR100Dirichlet(args.root, args.save_dir).pre_process_dirichlet(args.n, args.dirichlet_alpha, args.seed)
         elif args.dirichlet_alpha is not None:
             RotatedMNIST(args.root, args.save_dir).pre_process_dirichlet(args.n, args.dirichlet_alpha, args.seed)
