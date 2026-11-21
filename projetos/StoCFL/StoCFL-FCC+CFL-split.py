@@ -10,6 +10,8 @@ come from StoCFL-FCC+CFL.py, which is not changed. After the bi-level training o
     computed again (reanchor), or a cannot-link between the clients of the two sides (cannot_link).
 With --split 0 the clustering and the training are those of StoCFL-FCC+CFL.py; the extra logs are used to calibrate
 eps1 and eps2. The split needs every client in every round (num_per_round = n, no --drop).
+With --stocfl 0 (D-097) it is the CFL alone: every client starts in one cluster in round 0, StoCFL never merges, and every
+cluster with 2+ members is a CFL candidate (tau is not used); the criterion, the split and the training do not change.
 """
 import argparse
 import importlib.util
@@ -215,10 +217,14 @@ class SplitServer(_base.StandaloneServer):
             if unobserved:
                 self.update_psi_cos(round, "observe")
 
-            # cluster
-            sampled_cluster = sorted({self.find_client_cluster[i] for i in cid_this_round})
-            cluster_movements = [cluster_center(self.psi, self.find_cluster_content[clu_id]) for clu_id in sampled_cluster]
-            self.inter_cluster_union(sampled_cluster, cluster_movements)
+            # cluster (with --stocfl 0, the CFL alone: one cluster with every client in round 0 and no merge afterwards)
+            if self.args.stocfl:
+                sampled_cluster = sorted({self.find_client_cluster[i] for i in cid_this_round})
+                cluster_movements = [cluster_center(self.psi, self.find_cluster_content[clu_id]) for clu_id in sampled_cluster]
+                self.inter_cluster_union(sampled_cluster, cluster_movements)
+            elif round == 0:
+                for i in self.client_id[1:]:
+                    self.unite(self.client_id[0], i)
             self.get_cluster()
             after_stocfl = n_clusters()
             cluster_log.append(deepcopy(self.find_cluster_content))
@@ -363,7 +369,7 @@ class SplitServer(_base.StandaloneServer):
         accepted = False
         out = {"ran": True, "candidates": 0, "fired": 0, "accepted": 0, "rejected": 0, "reanchor": False}
         for entry in norms:
-            if entry["psi_min"] > self.tau: # every pair of members would merge alone: nothing to check
+            if self.args.stocfl and entry["psi_min"] > self.tau: # every pair of members would merge alone: nothing to check
                 continue
             out["candidates"] += 1
             if not (entry["mean_norm"] < self.args.eps1 and entry["max_norm"] > self.args.eps2):
@@ -474,6 +480,8 @@ if __name__ == "__main__":
     # split
     parser.add_argument("--split", type=int, default=1) # 0 = no split (StoCFL-FCC+CFL.py plus the extra logs)
     parser.add_argument("--after_split", type=str, default="none", choices=["none", "reanchor", "cannot_link"])
+    # 0 = the CFL alone (D-097): one cluster with every client in round 0, no StoCFL merge, every cluster of 2+ is a candidate
+    parser.add_argument("--stocfl", type=int, default=1)
     parser.add_argument("--eps1", type=float, default=None) # CFL: split only if ||mean dW|| < eps1
     parser.add_argument("--eps2", type=float, default=None) # CFL: and max ||dW_i|| > eps2
     parser.add_argument("--gamma_max", type=float, default=0.5) # CFL: accept if gamma_max < sqrt((1 - alpha_cross_max) / 2)
@@ -494,6 +502,7 @@ if __name__ == "__main__":
     assert args.train or not args.split, "the split needs --train 1 (the CFL signal is the update of the cluster model)"
     assert not args.split or (args.eps1 is not None and args.eps2 is not None), "the split needs --eps1 and --eps2"
     assert not args.split or (args.num_per_round == args.n and args.drop == 0), "the split needs every client in every round"
+    assert args.stocfl or (args.split and args.after_split == "none"), "--stocfl 0 (the CFL alone) needs --split 1 and --after_split none"
     assert not args.label_groups or (args.dataset in ("mnist", "cifar") and args.k == len(LABEL_GROUPS)) or (args.dataset == "cifar100" and 20 % args.k == 0 and args.dirichlet_alpha is None), "label_groups needs mnist or cifar and k = 4, or cifar100 and k dividing 20"
     assert args.dirichlet_alpha is None or (args.dataset in ("mnist", "cifar100") and args.k == 1 and args.dirichlet_alpha > 0), "dirichlet_alpha needs mnist or cifar100, k=1 and alpha > 0"
     assert args.dataset != "cifar100" or (args.dirichlet_alpha is not None) != bool(args.label_groups), "cifar100 needs --dirichlet_alpha or --label_groups"
@@ -533,7 +542,7 @@ if __name__ == "__main__":
     # the folder has tau, the variant and the seconds: runs with different tau in the same minute do not mix
     args.time_stamp = time.strftime('%m-%d-%H:%M:%S', time.localtime())
     drop_tag = "-drop{}-r{}".format(args.drop, args.drop_rounds) if args.drop > 0 else ""
-    split_tag = "-split-{}".format(args.after_split) if args.split else "-nosplit"
+    split_tag = ("-split-{}".format(args.after_split) if args.split else "-nosplit") if args.stocfl else "-cflonly"
     dir = "./logs/runs-split-rotated-{}-n{}-p{}-seed{}-lambda{}{}{}-tau{}{}-time-{}".format(
         args.dataset, args.n, args.num_per_round, args.seed, args.mu, k_tag.replace("_", "-"), drop_tag, args.tau, split_tag, args.time_stamp)
     os.makedirs(dir, exist_ok=True)

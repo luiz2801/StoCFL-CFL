@@ -1775,3 +1775,21 @@ Para cada decisão, a entrada segue este modelo:
   - Os `ε` da D-073 sem calibrar ou um Monte Carlo novo de `ε`: descartados pelo usuário. Os da D-073 foram escolhidos no CIFAR-100 Dirichlet, sem grupos.
   - 5 seeds (240 execuções) ou só o `τ` fundido (72): oferecidas e não escolhidas.
   - 20 rodadas: oferecida e não escolhida, porque o CFL teria poucas rodadas depois de os clusters se formarem.
+
+## D-097: CFL isolado contra o gabarito, para comparar com a combinação
+
+- **Data:** 2026-11-21
+- **Decidido por:** o usuário pediu "após a simulação faça um novo notebook comparando essa combinação com os algoritmos isolados StoCFL e CFL". Nas perguntas, escolheu uma flag nova no mesmo script e o notebook em `notebooks/clusterizacao/`. Depois disse: "rode o cfl apenas após terminar o combinado". Claude decidiu o que está marcado como "Claude".
+- **Situação:** preparada em 2026-11-21. Começa quando terminar a D-096 (vigia no `cron`). O notebook é feito depois, com os JSONs.
+- **Contexto:** na D-096, o StoCFL isolado é o `nosplit`, e a combinação é o `reanchor`. Não havia CFL isolado: no `StoCFL-FCC+CFL-split.py`, o StoCFL sempre funde primeiro, e o CFL só divide os clusters encadeados.
+- **Decisão:**
+  - **Flag `--stocfl 0` (usuário; detalhes de Claude):** na rodada 0, todos os clientes vão para um cluster (`unite`), e o `inter_cluster_union` não roda mais. O `split_step` considera candidato todo cluster de 2+ membros, sem o filtro de `τ`. O critério `ε1`/`ε2`, o Algoritmo 1, o `γ_max`, o treino e a avaliação são os mesmos. Exige `--split 1` e `--after_split none`, porque sem fusões o `reanchor` e o `cannot_link` não mudam a partição. A pasta termina em `-cflonly`. Com `--stocfl 1` (padrão), o código faz o mesmo de antes. Um teste de 3 rodadas na CPU (MNIST, `q = 0`) começou com 1 cluster e dividiu nas fronteiras dos grupos (clientes 120 e 180). O script foi copiado para as duas remotas, com o md5 conferido e a versão anterior guardada como `StoCFL-FCC+CFL-split.py.antes-d097`.
+  - **Grade (Claude):** as montagens, `q`, seeds, treino e 50 rodadas da D-096, com os `ε` calibrados nela (`eps-gabarito-cfl.json`). Assim, só o algoritmo muda entre as três. Sem `τ`, são 36 execuções.
+  - **Quando (usuário):** depois do fim da D-096. O orquestrador (`logs/orquestracao-dir/gabarito-cflonly/orquestrar_cflonly.py`) espera o `gabarito-cfl.fim`.
+  - **Máquinas e execução (políticas 8 e 9, Claude):** reaproveita o orquestrador da D-096, com os jobs, os argumentos e o plano trocados, a mesma regra gulosa (o MNIST fora da 2070) e a mesma regra de OOM. O `plano.json` foi gravado antes: 11 jobs na local, 16 na remota e 9 na 2070. As 5 partições que a 2070 não tinha foram geradas nela em `stocfl-remoto/gabarito-cflonly/`. No fim, o vigia gera o `relatorio-cflonly.txt` e o `logs/resultados-gabarito-cflonly.json.gz`, no formato do JSON da D-096, confere os dois contra os logs e sai do `crontab`. O campo `origem` do registro deixou de ser fixo no orquestrador da D-096 e passou a vir de uma variável.
+  - **Notebook (usuário: `notebooks/clusterizacao/`):** depois das duas simulações, lendo só os JSONs da D-093, da D-096 e desta decisão.
+- **Alternativas consideradas:**
+  - Adaptar o notebook original do CFL (Sattler) a estas partições: não escolhida pelo usuário. A comparação misturaria o algoritmo com outro modelo, outro treino e outra agregação.
+  - Usar o `reanchor` no `τ` fundido como aproximação, sem execuções novas: não escolhida pelo usuário. O StoCFL continua fundindo depois de cada divisão.
+  - Notebook em `notebooks/divisao-cfl/`: não escolhido pelo usuário.
+  - Calibrar `ε` próprios para o CFL isolado: descartado por Claude, porque exigiria rodá-lo antes sem divisão (é o `nosplit` num cluster só) e porque, com os mesmos `ε`, só o algoritmo muda.
