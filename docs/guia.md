@@ -955,6 +955,9 @@ O CIFAR-100, na configuração do Monte Carlo, também deu igual. Ele rodou em 2
 
 **StoCFL com a divisão pelo CFL contra o gabarito (D-096), desde 2026-11-21.** A varredura da D-093 roda sem treino e por isso só mede o StoCFL. O CFL divide pelas normas dos updates, então precisa do treino, e como só divide, só pode ajudar onde o StoCFL junta grupos diferentes (abaixo da faixa boa de `τ`). São 144 execuções com treino e 50 rodadas, nas 3 montagens, com `q` 0, 0,5, 0,8 e 0,9, seeds 0 a 2 e dois `τ` tirados da D-093: o fundido, em que o StoCFL junta tudo, e o ótimo. Primeiro rodam as `nosplit`, depois os `ε` são calibrados nelas por montagem (método da D-064) e, por fim, rodam as `reanchor`. O orquestrador, o vigia e o relatório estão em `logs/orquestracao-dir/gabarito-cfl/`, e o JSON sai em `logs/resultados-gabarito-cfl.json.gz`.
 
+Na D-096, o StoCFL e o CFL ligam o `expandable_segments` do PyTorch nas 3 máquinas. O MNIST com os 240 clientes num cluster só passou de 15 GB na 5060 Ti por fragmentação, já na rodada 6. A opção só muda como a memória é reservada, e não os números (D-076).
+
+
 **Mini cenário do centro que atrai (hipótese 3.3).** O notebook [notebooks/divisao-cfl/centro-atrai.ipynb](StoCFL/notebooks/divisao-cfl/centro-atrai.ipynb) mostra, sem treino e de forma determinística, que a fusão por centros junta um cliente sem nenhum par de membros acima de `τ` (D-070). Os `ψ` vêm de matrizes de cossenos escritas à mão (Cholesky), e a fusão roda no `inter_cluster_union` real. A explicação do mecanismo está na [hipótese](hipotese-stocfl-divisao-cfl.md), seção 3.3, e a descrição do notebook no README do StoCFL.
 
 ### 4.12 Bugs e limitações conhecidos (StoCFL)
