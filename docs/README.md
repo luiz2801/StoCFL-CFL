@@ -21,7 +21,7 @@ Material de referência do repositório: os artigos dos dois algoritmos de apren
 | [resultados/](resultados/README.md) | Resultados antigos das execuções do StoCFL em JSON compactado (desde a D-054 os novos ficam só em `logs/`, fora do git): a grade do teste de dropout, o teste de `m` e da busca de `τ` e o Monte Carlo sobre `τ` com rótulos Dirichlet, guardados depois que os logs foram apagados (D-040, D-041). |
 | [decisoes.md](decisoes.md) | Registro das decisões tomadas sobre o repositório, com as alternativas consideradas e o motivo de cada escolha. |
 | [maquinas.html](maquinas.html) | Fonte da página [Máquinas das simulações](https://claude.ai/artifact/VVMQLAijEnj9ekFLEXnvJJ): hardware, ambiente e desempenho de cada máquina, e a regra de determinismo entre máquinas (D-078). |
-| [backlog.md](backlog.md) | Trabalho aprovado para mais tarde: recursos que os artigos descrevem e o código ainda não tem. |
+| [backlog.md](backlog.md) | Trabalho aprovado para mais tarde: recursos que os artigos descrevem e o código ainda não tem, e a organização geral do projeto. |
 
 ## Por onde começar
 

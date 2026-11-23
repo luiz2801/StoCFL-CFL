@@ -1827,3 +1827,13 @@ Para cada decisão, a entrada segue este modelo:
   - Recalibrar o `ε2` no cluster único sem Monte Carlo: oferecida e não escolhida.
   - Reaproveitar o `nosplit` da D-096 ou rodar só o `τ` ótimo: oferecidas e não escolhidas.
   - Completar as 27 `reanchor` da D-096 antes (~3,5 h): oferecida e não escolhida, porque a D-098 a substitui.
+
+## D-099: Anotar no backlog a organização do projeto
+
+- **Data:** 2026-11-23
+- **Decidido por:** o usuário pediu a anotação, com uma simulação (D-098) em andamento e antes de lançar a próxima. Claude escolheu só onde registrar (trivial e reversível).
+- **Contexto:** o usuário avalia que o projeto está confuso demais para qualquer pessoa entendê-lo.
+- **Decisão:** registrar o trabalho como item "Organizar o projeto inteiro" em [backlog.md](backlog.md), sem mexer em código, pastas ou arquivos agora, para não atrapalhar a simulação.
+- **Alternativas consideradas:**
+  - Começar a organizar já: descartada, porque o usuário pediu só a anotação e a simulação usa caminhos fixos.
+  - Anotar só na memória do Claude ou no guia: descartadas, porque o backlog é o lugar do trabalho aprovado para mais tarde e fica no repositório.
