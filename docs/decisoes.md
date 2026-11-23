@@ -1758,7 +1758,7 @@ Para cada decisão, a entrada segue este modelo:
 
 - **Data:** 2026-11-21
 - **Decidido por:** o usuário, depois do resultado da D-093: "quero saber como o StoCFL combinado com o CFL age. Não apenas o StoCFL". Nas perguntas, escolheu as 3 montagens com `q` 0, 0,5, 0,8 e 0,9, o `nosplit` e o `reanchor`, os `τ` tirados da varredura da D-093 ("pode aproveitar o monte carlo?"), sem Monte Carlo novo de `ε` e 3 seeds. Claude decidiu o que está marcado como "Claude".
-- **Situação:** em execução desde 2026-11-21 (vigia no `cron`).
+- **Situação:** concluída em 2026-11-21 22:59, **incompleta**: 117 de 144 execuções (as 72 `nosplit` e 45 das 72 `reanchor`), por um erro do orquestrador (abaixo). O JSON (`logs/resultados-gabarito-cfl.json.gz`, 18 MB) foi conferido contra os logs.
 - **Contexto:** a D-093 rodou sem treino, e o CFL precisa do treino, porque divide pelas normas dos updates. O CFL só divide e nunca junta, então só pode ajudar onde o StoCFL junta grupos diferentes: abaixo da faixa boa de `τ`, onde o ARI cai para 0. Nesses `τ`, a seed 0 da D-093 tem um cluster só com os 240 clientes (com `q = 0,9` no CIFAR-100, 198 e 203 clientes) e com pares de `Ψ` de cosseno abaixo de `τ`. Ou seja, o cluster é encadeado, e o CFL tem candidato. Para chegar ao gabarito, o CFL precisa de pelo menos 3 divisões com `k = 4` e de 19 com `k = 20`.
 - **Decisão:**
   - **Grade (usuário):** MNIST `k = 4` e CIFAR-100 `k = 4` e `k = 20`, `q` 0, 0,5, 0,8 e 0,9, seeds 0 a 2, `nosplit` e `reanchor`, 2 `τ` por montagem e `q`, com treino e 50 rodadas: 144 execuções.
@@ -1775,12 +1775,18 @@ Para cada decisão, a entrada segue este modelo:
   - Os `ε` da D-073 sem calibrar ou um Monte Carlo novo de `ε`: descartados pelo usuário. Os da D-073 foram escolhidos no CIFAR-100 Dirichlet, sem grupos.
   - 5 seeds (240 execuções) ou só o `τ` fundido (72): oferecidas e não escolhidas.
   - 20 rodadas: oferecida e não escolhida, porque o CFL teria poucas rodadas depois de os clusters se formarem.
+- **Erro do orquestrador (Claude, 2026-11-22):** o padrão do `pgrep` que confere se um job remoto começou (`processo`) punha o `--after_split` logo depois do `--mix`, mas na linha de comando o `--split 1` fica entre os dois. Na fase `reanchor`, o padrão nunca achava o processo: o orquestrador dava o job como "não começou" (46 vezes) e o lançava de novo, e duas execuções iguais disputavam a mesma GPU (62 OOMs). Na 2070, esses OOMs mandaram 17 jobs para a local ou a remota, sem falta de memória de verdade, e na remota 27 jobs esgotaram as 3 tentativas. Na fase `nosplit` e na D-097, o padrão achava o processo. As 117 execuções com resultado estão completas e conferidas.
+- **Resultado (2026-11-22; ARI da rodada 50, média das seeds com resultado):**
+  - **`τ` ótimo:** o `nosplit` reproduz a D-093 (ARI 1 até `q = 0,8`, exceto o CIFAR-100 `k = 4` com `q = 0,8`, 0,954). O `reanchor` dá o mesmo ARI e a mesma acurácia, porque quase não divide (0 divisões, exceto o MNIST com `q = 0,8`: 15,5 divisões, 6 clusters, ARI 0,989).
+  - **`τ` fundido, MNIST:** o `nosplit` fica num cluster (ARI 0), e o `reanchor` recupera parte dos grupos: ARI 0,497 com `q = 0` (2 clusters; a acurácia do cluster vai de 0,864 a 0,937) e 0,667 ± 0,577 com `q = 0,5`. Com `q` 0,8 e 0,9, ARI 0, com 2 e 32 clusters.
+  - **CIFAR-100:** o CFL não divide nenhuma vez, nem no `τ` fundido. Os `ε2` calibrados (2,564 com `k = 4` e 1,323 com `k = 20`) ficam acima da maior norma do cluster de 240 clientes, que não passa de ~1,45 (na D-097). Eles saíram dos clusters não encadeados do `τ` ótimo, que têm normas maiores (até 4,35). Então a D-096 não diz se o CFL separaria os grupos do CIFAR-100.
+  - **Acurácia:** no CIFAR-100, clusterizar certo é o que dá acurácia. Com `k = 20` e `q = 0`, o modelo do cluster acerta 0,567 com os 20 grupos e 0,076 com um cluster só.
 
 ## D-097: CFL isolado contra o gabarito, para comparar com a combinação
 
 - **Data:** 2026-11-21
 - **Decidido por:** o usuário pediu "após a simulação faça um novo notebook comparando essa combinação com os algoritmos isolados StoCFL e CFL". Nas perguntas, escolheu uma flag nova no mesmo script e o notebook em `notebooks/clusterizacao/`. Depois disse: "rode o cfl apenas após terminar o combinado". Claude decidiu o que está marcado como "Claude".
-- **Situação:** preparada em 2026-11-21. Começa quando terminar a D-096 (vigia no `cron`). O notebook é feito depois, com os JSONs.
+- **Situação:** concluída em 2026-11-22 01:32, 36 de 36 execuções, sem falhas, com o JSON (`logs/resultados-gabarito-cflonly.json.gz`, 2,4 MB) conferido contra os logs.
 - **Contexto:** na D-096, o StoCFL isolado é o `nosplit`, e a combinação é o `reanchor`. Não havia CFL isolado: no `StoCFL-FCC+CFL-split.py`, o StoCFL sempre funde primeiro, e o CFL só divide os clusters encadeados.
 - **Decisão:**
   - **Flag `--stocfl 0` (usuário; detalhes de Claude):** na rodada 0, todos os clientes vão para um cluster (`unite`), e o `inter_cluster_union` não roda mais. O `split_step` considera candidato todo cluster de 2+ membros, sem o filtro de `τ`. O critério `ε1`/`ε2`, o Algoritmo 1, o `γ_max`, o treino e a avaliação são os mesmos. Exige `--split 1` e `--after_split none`, porque sem fusões o `reanchor` e o `cannot_link` não mudam a partição. A pasta termina em `-cflonly`. Com `--stocfl 1` (padrão), o código faz o mesmo de antes. Um teste de 3 rodadas na CPU (MNIST, `q = 0`) começou com 1 cluster e dividiu nas fronteiras dos grupos (clientes 120 e 180). O script foi copiado para as duas remotas, com o md5 conferido e a versão anterior guardada como `StoCFL-FCC+CFL-split.py.antes-d097`.
@@ -1793,3 +1799,4 @@ Para cada decisão, a entrada segue este modelo:
   - Usar o `reanchor` no `τ` fundido como aproximação, sem execuções novas: não escolhida pelo usuário. O StoCFL continua fundindo depois de cada divisão.
   - Notebook em `notebooks/divisao-cfl/`: não escolhido pelo usuário.
   - Calibrar `ε` próprios para o CFL isolado: descartado por Claude, porque exigiria rodá-lo antes sem divisão (é o `nosplit` num cluster só) e porque, com os mesmos `ε`, só o algoritmo muda.
+- **Resultado (2026-11-22; ARI da rodada 50, média das 3 seeds):** no MNIST, 0,497 com `q = 0` (2 clusters), 0,941 ± 0,057 com `q = 0,5` (12 clusters; duas seeds chegam a ARI 1 na rodada 24), e 0 com `q` 0,8 e 0,9, com 15 e 30 clusters que não seguem os grupos. No CIFAR-100, ARI 0 em todos os `q`: o critério quase não dispara (no máximo 3,3 divisões, com `k = 20` e `q = 0,8`), porque a maior norma do cluster de 240 (0,15 a 1,45) fica abaixo do `ε2`. O mesmo problema da D-096 (veja o resultado dela).
