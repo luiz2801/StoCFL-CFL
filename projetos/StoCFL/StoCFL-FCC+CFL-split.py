@@ -12,6 +12,8 @@ With --split 0 the clustering and the training are those of StoCFL-FCC+CFL.py; t
 eps1 and eps2. The split needs every client in every round (num_per_round = n, no --drop).
 With --stocfl 0 (D-097) it is the CFL alone: every client starts in one cluster in round 0, StoCFL never merges, and every
 cluster with 2+ members is a CFL candidate (tau is not used); the criterion, the split and the training do not change.
+With --split_from R (D-098, the late CFL) StoCFL clusters alone in rounds 0 to R - 1 and the CFL may split from round R on;
+the norms are logged from round 0 as before.
 """
 import argparse
 import importlib.util
@@ -284,7 +286,7 @@ class SplitServer(_base.StandaloneServer):
                 norms = self.cluster_norms(updates)
                 norms_log.append(norms)
                 torch.save(norms_log, "{}/norms.pkl".format(self.args.dir))
-                if self.args.split:
+                if self.args.split and round >= self.args.split_from:
                     cfl = self.split_step(round, norms, updates)
             timeline.append({"round": round, "stocfl": {"ran": bool(cid_this_round), "clients": len(cid_this_round),
                                                         "observed": len(unobserved), "clusters_before": clusters_before,
@@ -485,6 +487,7 @@ if __name__ == "__main__":
     parser.add_argument("--eps1", type=float, default=None) # CFL: split only if ||mean dW|| < eps1
     parser.add_argument("--eps2", type=float, default=None) # CFL: and max ||dW_i|| > eps2
     parser.add_argument("--gamma_max", type=float, default=0.5) # CFL: accept if gamma_max < sqrt((1 - alpha_cross_max) / 2)
+    parser.add_argument("--split_from", type=int, default=0) # the late CFL (D-098): no split before this round (0-based)
     # 1 = the server's vectors (Psi, models, dW, aggregations, cosines) on the GPU; not bit-identical to 0
     parser.add_argument("--gpu_server", type=int, default=0)
     args = parser.parse_args()
@@ -503,6 +506,7 @@ if __name__ == "__main__":
     assert not args.split or (args.eps1 is not None and args.eps2 is not None), "the split needs --eps1 and --eps2"
     assert not args.split or (args.num_per_round == args.n and args.drop == 0), "the split needs every client in every round"
     assert args.stocfl or (args.split and args.after_split == "none"), "--stocfl 0 (the CFL alone) needs --split 1 and --after_split none"
+    assert args.split_from == 0 or (args.split and args.stocfl and 0 < args.split_from < args.com_round), "--split_from needs --split 1, --stocfl 1 and 0 < R < com_round"
     assert not args.label_groups or (args.dataset in ("mnist", "cifar") and args.k == len(LABEL_GROUPS)) or (args.dataset == "cifar100" and 20 % args.k == 0 and args.dirichlet_alpha is None), "label_groups needs mnist or cifar and k = 4, or cifar100 and k dividing 20"
     assert args.dirichlet_alpha is None or (args.dataset in ("mnist", "cifar100") and args.k == 1 and args.dirichlet_alpha > 0), "dirichlet_alpha needs mnist or cifar100, k=1 and alpha > 0"
     assert args.dataset != "cifar100" or (args.dirichlet_alpha is not None) != bool(args.label_groups), "cifar100 needs --dirichlet_alpha or --label_groups"
@@ -543,6 +547,8 @@ if __name__ == "__main__":
     args.time_stamp = time.strftime('%m-%d-%H:%M:%S', time.localtime())
     drop_tag = "-drop{}-r{}".format(args.drop, args.drop_rounds) if args.drop > 0 else ""
     split_tag = ("-split-{}".format(args.after_split) if args.split else "-nosplit") if args.stocfl else "-cflonly"
+    if args.split_from:
+        split_tag += "-from{}".format(args.split_from)
     dir = "./logs/runs-split-rotated-{}-n{}-p{}-seed{}-lambda{}{}{}-tau{}{}-time-{}".format(
         args.dataset, args.n, args.num_per_round, args.seed, args.mu, k_tag.replace("_", "-"), drop_tag, args.tau, split_tag, args.time_stamp)
     os.makedirs(dir, exist_ok=True)

@@ -59,7 +59,7 @@ Os passos 3 a 11 formam uma **rodada**. Só o passo 7, em verde, altera os grupo
 
 O script `StoCFL-FCC+CFL-split.py` testa uma [hipótese](../../docs/hipotese-stocfl-divisao-cfl.md): como o StoCFL só une, uma união errada fica para sempre. Nessa versão, depois do treino, os grupos em que os clientes parecem divergir passam pelo teste do CFL (passo 6 do [diagrama simples do CFL](../clustered-federated-learning/diagrama-simples-cfl.md)) e podem ser divididos de volta. O restante do fluxo é igual ao acima.
 
-O mesmo script também roda **só o CFL**, sem o StoCFL, para comparar: todos os clientes começam num grupo único, nenhum grupo é unido, e o teste do CFL decide sozinho quando dividir.
+O mesmo script também roda **só o CFL**, sem o StoCFL, para comparar: todos os clientes começam num grupo único, nenhum grupo é unido, e o teste do CFL decide sozinho quando dividir. E roda o **CFL tardio**: o StoCFL agrupa sozinho nas primeiras rodadas (20, na D-098), e só depois os grupos em que os clientes parecem divergir passam pelo teste do CFL.
 
 ## Palavras que aparecem nos diagramas técnicos
 
