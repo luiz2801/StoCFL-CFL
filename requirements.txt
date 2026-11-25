@@ -1,4 +1,4 @@
-# Ambiente único do repositório (.venv da raiz): roda CFL, StoCFL e ISODATA.
+# Ambiente único do repositório (.venv da raiz): roda o CFL, o StoCFL e os notebooks.
 # Os requirements.txt dos subprojetos continuam como estavam.
 
 # StoCFL
@@ -16,9 +16,6 @@ pandas
 matplotlib
 plotly
 nbformat
-
-# ISODATA
-Pillow
 
 # Jupyter (kernel do .venv)
 ipykernel

@@ -9,11 +9,10 @@ Instruções para o Claude Code neste repositório. Valem para a raiz e para tod
 Antes de editar qualquer arquivo de código, configuração ou documentação, leia a documentação relevante:
 
 - O `README.md` da raiz e o `README.md` do subprojeto afetado.
-- O [guia técnico](docs/guia.md), nas seções que descrevem a função, o módulo ou o fluxo que será alterado. Os bugs conhecidos (seções 3.7 e 4.12) devem ser lidos antes de mexer no CFL ou no StoCFL. Para o ISODATA, consulte o [guia técnico do ISODATA](docs/implementar/guia-tecnico-isodata.md).
+- O [guia técnico](docs/guia.md), nas seções que descrevem a função, o módulo ou o fluxo que será alterado. Os bugs conhecidos (seções 3.7 e 4.12) devem ser lidos antes de mexer no CFL ou no StoCFL.
 - Os diagramas do algoritmo afetado. Cada algoritmo do CFL e do StoCFL tem dois tipos: o **técnico** (atividades e sequência), que descreve o fluxo e a troca de mensagens do código, com funções e argumentos, e o **simples**, que mostra só os passos do processo para quem não conhece o código (D-069):
   - CFL: [diagrama-atividades-cfl.md](projetos/clustered-federated-learning/diagrama-atividades-cfl.md), [diagrama-sequencia-cfl.md](projetos/clustered-federated-learning/diagrama-sequencia-cfl.md) e o simples, [diagrama-simples-cfl.md](projetos/clustered-federated-learning/diagrama-simples-cfl.md)
   - StoCFL: [diagrama-atividades-stocfl.md](projetos/StoCFL/diagrama-atividades-stocfl.md), [diagrama-sequencia-stocfl.md](projetos/StoCFL/diagrama-sequencia-stocfl.md) e o simples, [diagrama-simples-stocfl.md](projetos/StoCFL/diagrama-simples-stocfl.md)
-  - ISODATA: [diagrama-atividades-isodata.md](projetos/ISODATA-python/diagrama-atividades-isodata.md) e [diagrama-sequencia-isodata.md](projetos/ISODATA-python/diagrama-sequencia-isodata.md)
 - O README de [docs/](docs/README.md) e de [projetos/](projetos/README.md), quando a mudança afetar a organização do repositório.
 
 Se o código e um diagrama divergirem, a divergência deve ser apontada antes de qualquer alteração.
@@ -102,6 +101,5 @@ Uma simulação distribuída por várias máquinas tem de dar o mesmo resultado 
 - `docs/resultados/`: resultados antigos das simulações em JSON compactado. Desde a D-054, os JSONs novos ficam só em `logs/` do subprojeto (política 7).
 - `projetos/clustered-federated-learning/`: CFL (notebook Jupyter).
 - `projetos/StoCFL/`: StoCFL (scripts CLI, FedLab). Os notebooks dos estudos ficam em `projetos/StoCFL/notebooks/`, por tema, e as cópias executadas em `projetos/StoCFL/logs/notebooks-executados/` (D-085).
-- `projetos/ISODATA-python/`: ISODATA em linha de comando.
 
 O repositório git é **um só, na raiz** (`cfl_stocfl/`). Os subprojetos não têm `.git` próprio: o histórico original deles foi removido (D-008 em [docs/decisoes.md](docs/decisoes.md)). Commits e `git status` valem para o repositório inteiro, inclusive `docs/` e `projetos/`. A branch é `main` e não há remote configurado.
