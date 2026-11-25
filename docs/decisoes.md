@@ -1849,3 +1849,11 @@ Para cada decisão, a entrada segue este modelo:
   - Repetir no remoto sem liberar a GPU: descartada, porque a falha é determinística.
   - Esperar o usuário fechar os `mpv`: descartada depois que ele autorizou matar qualquer processo.
 - **Consequência a conferir:** os `ε` da D-098 (`eps-escolhidos.json`) foram escolhidos sem as 9 execuções `mc-mnist` que faltavam. O arquivo não foi apagado, então os `ε` e os jobs `tardio` ficam como estavam; se os 9 jobs mudarem a escolha, será preciso decidir se refaz a fase 2. Os `mpv` não foram reabertos.
+
+## D-101: Guardar no JSON da D-098 as rodadas lidas do log principal (hora, clientes sorteados e perda de teste por cluster)
+
+- **Data:** 2026-11-25
+- **Decidido por:** o usuário pediu que os JSONs ficassem com todas as informações relevantes dos logs, e que o Claude listasse as dúvidas. Claude escolheu o formato (campo `rodadas` por execução), por ser trivial e reversível.
+- **Contexto:** antes de apagar os logs da D-096, D-097 e D-098 (política 7), o JSON tinha as partições, `norms`, eventos, acurácias, `timeline` e o triângulo dos cossenos da rodada 0, mas não tinha a hora de cada rodada, os clientes sorteados e a perda de teste de cada cluster, que só estão em `rotated_*.log`.
+- **Decisão:** acrescentar a cada execução o campo `rodadas`, com `hora`, `sorteados` ("todos" ou a lista) e `[cluster, perda, acurácia]` de teste. Os dois JSONs foram regravados (`resultados-gabarito-cenarios.json.gz`, 62,7 MB, e `resultados-gabarito-mc-eps.json.gz`, 47,4 MB). A conferência passou nas 880 execuções, e agora também compara as rodadas com o log e a acurácia por cluster com o `accuracy.pkl`. Nenhuma execução tem sorteio diferente de todos os 240 clientes.
+- **Alternativas consideradas:** guardar também o `cluster_recall` e o `global_recall`, os cossenos por rodada e a saída padrão: deixadas para o usuário decidir (dúvidas), pelo tamanho ou por não terem informação nova.
