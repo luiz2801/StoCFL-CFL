@@ -125,6 +125,8 @@ python StoCFL-FCC+CFL-split.py --n 40 \
 
 Os notebooks ficam em [notebooks/](notebooks/README.md), por tema, com um índice do que cada um faz, de onde lê os resultados e as decisões de cada um (D-085). Eles rodam abertos da própria pasta, e as cópias executadas ficam em `logs/notebooks-executados/`.
 
+O notebook [notebooks/clusterizacao/cenarios-gabarito.ipynb](notebooks/clusterizacao/cenarios-gabarito.ipynb) mostra os resultados da D-098 (o CFL, o StoCFL e o StoCFL + CFL tardio contra o gabarito, no MNIST, no CIFAR-10 e no CIFAR-100), lidos só de `logs/resultados-gabarito-mc-eps.json.gz` e `logs/resultados-gabarito-cenarios.json.gz`, em gráficos do Plotly (D-102).
+
 ### Módulo de disponibilidade (`--drop`)
 
 Os testes unitários do [availability.py](availability.py) rodam sem GPU, a partir desta pasta e com o `.venv` da raiz:

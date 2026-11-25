@@ -1859,3 +1859,11 @@ Para cada decisão, a entrada segue este modelo:
 - **Complemento (mesmo dia):** o usuário mandou salvar o recall e os cossenos. Entraram: `cluster_recall` e `global_recall` de `accuracy.pkl` e de `accuracy_clients.pkl` (4 casas) e, em cada execução, `cos_clusters`: por rodada ≥ 1, os ids dos clusters sorteados e o triângulo superior dos cossenos entre os centros (6 casas), lidos da saída padrão, porque o log da pasta guarda só a última rodada. A rodada 0 não foi repetida (os clientes já estão em `psi_cos`; a conferência mostrou diferença máxima de 5e-5, o arredondamento). Os JSONs ficaram com 92,5 MB (cenários) e 82,6 MB (Monte Carlo), e a conferência passou nas 880 execuções, comparando recall, cossenos e `rodadas` com os logs.
 - **Saída padrão:** o usuário não viu necessidade de guardá-la. Ela é o log da pasta mais as barras de progresso do `tqdm` e o aviso do `pynvml`, e o único dado que só existia nela, os cossenos por rodada, agora está no JSON.
 - **Alternativas consideradas:** guardar a saída padrão inteira (864 MB): descartada, por não ter informação além dos cossenos.
+
+## D-102: Notebook dos três cenários da D-098, só com os JSONs
+
+- **Data:** 2026-11-25
+- **Decidido por:** o usuário pediu o notebook com as informações dos JSONs e, nas perguntas, escolheu os quatro grupos de gráficos (Monte Carlo de `ε`, grade por `q`, acurácia, divisões e cossenos) e o modo que só lê o JSON. Claude escolheu o nome, `notebooks/clusterizacao/cenarios-gabarito.ipynb`, que a D-098 já previa, e os detalhes de cada gráfico (trivial e reversível).
+- **Contexto:** os logs da D-096, D-097 e D-098 vão ser apagados (política 7), e o JSON passa a ser a única cópia dos resultados.
+- **Decisão:** um notebook em Plotly, sem saídas no git, que lê `resultados-gabarito-mc-eps.json.gz` e `resultados-gabarito-cenarios.json.gz`, confere a grade (640 + 240 execuções) e que o par `ε` escolhido, refeito dos dados brutos, é o da grade. A cópia executada fica em `logs/notebooks-executados/clusterizacao-cenarios-gabarito-executado.ipynb`, fora do git (D-085).
+- **Alternativas consideradas:** ler os JSONs ou os logs com `DADOS_JSON`: descartada, porque os logs serão apagados e o modo duplicaria código.
