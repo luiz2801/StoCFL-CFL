@@ -1837,3 +1837,15 @@ Para cada decisão, a entrada segue este modelo:
 - **Alternativas consideradas:**
   - Começar a organizar já: descartada, porque o usuário pediu só a anotação e a simulação usa caminhos fixos.
   - Anotar só na memória do Claude ou no guia: descartadas, porque o backlog é o lugar do trabalho aprovado para mais tarde e fica no repositório.
+
+## D-100: Repetir no remoto os 13 jobs da D-098 que estouraram a memória, liberando a GPU
+
+- **Data:** 2026-11-25
+- **Decidido por:** o usuário, em resposta a perguntas do Claude (máquina: "remoto, liberando a GPU antes"; depois: "pode matar qualquer processo, dê prioridade à simulação"). Claude escolheu só como relançar (tirar o `cenarios.fim` e deixar o orquestrador retomar do registro), por ser trivial e reversível.
+- **Contexto:** a D-098 terminou em 2026-11-24 22:51 com 867 de 880 execuções. As 13 que faltavam, todas de MNIST k = 4 no remoto (9 `mc`, 3 `tardio` com seed 2 e 1 `cflonly`), esgotaram as 3 tentativas com OOM. O erro lido no remoto mostrou falta de memória de verdade: o job tinha 10,9 GB e pedia mais ~2,9 GB, com 2,6 a 3,0 GB livres numa GPU de 15,48 GB, porque 3 processos `mpv` (papel de parede de vídeo, ~1 GB juntos) ocupavam a GPU. Além disso, o relatório automático quebrava com `KeyError: ('cifar', 4, 0.9, 0)`, porque `conferir_particoes` não lia `gabarito-cifar10/gerar_particoes-esdras-na-local.stdout`, que tem as referências de `('cifar', 4, 0.9, 0)` e `('cifar', 4, 0.8, 1)`.
+- **Decisão:** matar os 3 `mpv` no remoto (a GPU foi de 1.800 para 383 MiB), tirar o `cenarios.fim` (guardado como `cenarios.fim.anterior`) e relançar o vigia, que retoma do registro e roda só os 13 jobs, no remoto (a máquina registrada, política 9). Incluir o arquivo `esdras-na-local` na referência do relatório; com ele, as 574 partições do plano batem com os hashes das remotas.
+- **Alternativas consideradas:**
+  - Rodar na local (A4000) como substituta: oferecida, não escolhida; os resultados poderiam divergir bit a bit dos demais jobs do remoto (D-076).
+  - Repetir no remoto sem liberar a GPU: descartada, porque a falha é determinística.
+  - Esperar o usuário fechar os `mpv`: descartada depois que ele autorizou matar qualquer processo.
+- **Consequência a conferir:** os `ε` da D-098 (`eps-escolhidos.json`) foram escolhidos sem as 9 execuções `mc-mnist` que faltavam. O arquivo não foi apagado, então os `ε` e os jobs `tardio` ficam como estavam; se os 9 jobs mudarem a escolha, será preciso decidir se refaz a fase 2. Os `mpv` não foram reabertos.
