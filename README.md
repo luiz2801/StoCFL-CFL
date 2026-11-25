@@ -10,8 +10,9 @@ Para a explicação detalhada dos algoritmos, das funções, dos bugs conhecidos
 cfl_stocfl/
 ├── docs/                               # artigos, guia técnico, decisões, relatórios e planos
 ├── projetos/                           # um subprojeto por algoritmo/implementação
-│   ├── clustered-federated-learning/   # CFL (notebook Jupyter)
-│   └── StoCFL/                         # StoCFL (scripts CLI, FedLab)
+│   ├── clustered-federated-learning/   # CFL original de Sattler et al. (notebook Jupyter)
+│   ├── clusterizacao-fl/               # StoCFL, CFL e StoCFL + CFL tardio num pacote só, com um pipeline (FedLab)
+│   └── StoCFL/                         # dados (datasets/), logs e notebooks dos estudos, sem código
 ├── apresentações/                      # slides em LaTeX (Beamer) do CFL e do StoCFL
 ├── requirements.txt                    # dependências do ambiente único (.venv)
 └── .venv/                              # ambiente virtual Python 3.12 único, com tudo para rodar os projetos
@@ -22,7 +23,8 @@ cfl_stocfl/
 | Projeto | Algoritmo | Como executar | Situação |
 |---|---|---|---|
 | [clustered-federated-learning](projetos/clustered-federated-learning/) | CFL, divisivo, com PyTorch | Notebook `clustered_federated_learning.ipynb` | Funciona; algoritmo corrigido para seguir o artigo (ver guia, seção 3.10) |
-| [StoCFL](projetos/StoCFL/) | StoCFL, aglomerativo, com FedLab 1.2.1 | `StoCFL-FCC+CFL.py` (principal) | Os três scripts rodam, e o algoritmo foi corrigido para seguir o artigo (ver guia, seção 4.16); `StoCFL-FCC.py` só com `--train 0`. O `StoCFL-FCC+CFL.py` tem dropout com retorno opcional (`--drop`, branch `dropout-stocfl`; guia, seção 4.1) e rótulos non-IID por Dirichlet opcionais (`--dirichlet_alpha`; guia, seção 4.7); o efeito do dropout, sem e com treino, foi medido (guia, seção 4.11; [relatório do dropout](docs/relatorio-dropout.md)). O `StoCFL-FCC+CFL-split.py` é experimental: testa a [hipótese da divisão pelo CFL](docs/hipotese-stocfl-divisao-cfl.md) |
+| [clusterizacao-fl](projetos/clusterizacao-fl/) | StoCFL (aglomerativo, com FedLab 1.2.1), CFL isolado e StoCFL + CFL tardio, sobre o mesmo servidor | `python pipelines/executar_pipeline.py --cenario stocfl \| cfl \| stocfl_cfl_tardio` | Os três cenários rodam, e o algoritmo foi corrigido para seguir o artigo (ver guia, seção 4.16). Tem dropout com retorno opcional (`--drop`; guia, seção 4.1), rótulos non-IID por Dirichlet (`--dirichlet_alpha`) ou por grupos de classes com gabarito (`--label_groups`), e a divisão pelo CFL (D-058, D-097, D-098). O efeito do dropout foi medido (guia, seção 4.11; [relatório do dropout](docs/relatorio-dropout.md)). Reorganizado em pacote, com nomes em português, na D-103: o resultado é idêntico bit a bit ao dos scripts antigos (guia, seção 4.11) |
+| [StoCFL](projetos/StoCFL/) | Dados, logs e notebooks dos estudos | Notebooks em `projetos/StoCFL/notebooks/` | Sem código desde a D-103; os notebooks leem os logs de `logs/` ou os JSONs de resultados (política 7) |
 
 ## Ambiente
 
@@ -33,8 +35,8 @@ cfl_stocfl/
   .venv/bin/pip install -r requirements.txt
   ```
 
-- O [requirements.txt](requirements.txt) da raiz reúne as dependências dos projetos (`fedlab==1.2.1`, `torch`, `torchvision`, `scikit-learn`, `cvxopt`, `spacy`, `pandas`, `matplotlib`, `Pillow` e outros). Os `requirements.txt` dos subprojetos continuam como estavam.
-- Instalado em 2026-11-05: Python 3.12.3, torch 2.15.0 (build `cu132`, com CUDA; os scripts usam a GPU se houver), torchvision 0.29.2, `fedlab` 1.2.1, scikit-learn 1.9.1, numpy 2.5.4, pandas 3.1.1, matplotlib 3.11.2, plotly 7.1.0, nbformat 5.11.1, spacy 3.8.18, cvxopt 1.3.3 e Pillow 13.0.0. O guia (seção 4.11) registra que o StoCFL já tinha sido testado antes com torch 2.15 em CPU.
+- O [requirements.txt](requirements.txt) da raiz reúne as dependências dos projetos (`fedlab==1.2.1`, `torch`, `torchvision`, `scikit-learn`, `pandas`, `matplotlib`, `plotly` e outros; o `cvxopt` e o `spacy`, que só o código removido na D-103 usava, saíram, embora ainda estejam instalados no `.venv`).
+- Instalado em 2026-11-05: Python 3.12.3, torch 2.15.0 (build `cu132`, com CUDA; o pipeline usa a GPU se houver), torchvision 0.29.2, `fedlab` 1.2.1, scikit-learn 1.9.1, numpy 2.5.4, pandas 3.1.1, matplotlib 3.11.2, plotly 7.1.0, nbformat 5.11.1, spacy 3.8.18, cvxopt 1.3.3 e Pillow 13.0.0. O guia (seção 4.11) registra que o StoCFL já tinha sido testado antes com torch 2.15 em CPU.
 - A raiz é o único repositório git (branch `main`, sem remote). Os subprojetos não têm `.git` próprio; o histórico original deles foi removido, e a autoria está nos créditos abaixo.
 
 ## Créditos
@@ -44,18 +46,19 @@ Este repositório parte de trabalhos de outros autores, que aqui são estudados 
 | Projeto | Autoria original | Origem | Licença |
 |---|---|---|---|
 | `projetos/clustered-federated-learning/` (CFL) | Felix Sattler (Fraunhofer HHI; commits também como `felisat`), com Klaus-Robert Müller e Wojciech Samek, autores do artigo *Clustered Federated Learning: Model-Agnostic Distributed Multi-Task Optimization under Privacy Constraints* ([arXiv:1910.01991](https://arxiv.org/abs/1910.01991)) | Repositório [felisat/clustered-federated-learning](https://github.com/felisat/clustered-federated-learning), de 2020 | MIT, segundo o mantenedor deste repositório. **A origem dessa informação precisa ser confirmada:** o repositório original não tem arquivo de licença, e o README dele não menciona licença (verificado em 2026-11-04). Sem o texto, o aviso de copyright não pode ser acrescentado aqui. |
-| `projetos/StoCFL/` | Dun Zeng, Xiangjing Hu, Shiyu Liu, Yue Yu, Qifan Wang e Zenglin Xu, autores do artigo *StoCFL* ([arXiv:2303.00897](https://arxiv.org/abs/2303.00897)). Os commits originais são de Dun Zeng e de `Zed`/`zed`. | Código publicado pelos autores (URL não registrado) | MIT, Copyright (c) 2023 Dun Zeng ([LICENSE](projetos/StoCFL/LICENSE)) |
+| `projetos/clusterizacao-fl/` (StoCFL; antes `projetos/StoCFL/`) | Dun Zeng, Xiangjing Hu, Shiyu Liu, Yue Yu, Qifan Wang e Zenglin Xu, autores do artigo *StoCFL* ([arXiv:2303.00897](https://arxiv.org/abs/2303.00897)). Os commits originais são de Dun Zeng e de `Zed`/`zed`. | Código publicado pelos autores (URL não registrado) | MIT, Copyright (c) 2023 Dun Zeng ([LICENSE](projetos/clusterizacao-fl/LICENSE)) |
 
-- **Código de terceiros** incluído em `StoCFL/`: FedScale, LEAF (com o adaptador do FedLab) e o Faster R-CNN adaptado por Jianwei Yang. Os créditos e as licenças originais estão nos READMEs e cabeçalhos de cada pasta.
-- **Modificações neste repositório** (feitas por `luiz2801`, a partir de 2026-11-04): documentação em `docs/`, diagramas Mermaid de cada algoritmo, `CLAUDE.md`, as correções do CFL e do StoCFL para seguir o texto dos artigos (D-014 em [docs/decisoes.md](docs/decisoes.md)) e as mudanças que vierem nos algoritmos. O que não está listado aqui continua sendo obra dos autores originais.
+- **Código de terceiros:** o StoCFL original trazia o FedScale, o LEAF (com o adaptador do FedLab) e o Faster R-CNN adaptado por Jianwei Yang, que **foram removidos na D-103** (nenhum cenário os usava); continuam no histórico do git, com as licenças originais.
+- **Modificações neste repositório** (feitas por `luiz2801`, a partir de 2026-11-04): documentação em `docs/`, diagramas Mermaid de cada algoritmo, `CLAUDE.md`, as correções do CFL e do StoCFL para seguir o texto dos artigos (D-014 em [docs/decisoes.md](docs/decisoes.md)), o dropout com retorno, a divisão pelo CFL no StoCFL, a reorganização do StoCFL em pacote com um pipeline (D-103) e as mudanças que vierem nos algoritmos. O que não está listado aqui continua sendo obra dos autores originais.
 
 ## Licença
 
 Este repositório usa a licença **MIT** ([LICENSE](LICENSE)), Copyright (c) 2026 luiz2801. O texto do copyright pode ser ajustado pelo mantenedor, por exemplo para o nome completo.
 
-Os subprojetos são MIT e mantêm o aviso de copyright dos autores originais: `StoCFL` (Dun Zeng) tem arquivo `LICENSE` próprio. O CFL (Felix Sattler) é MIT segundo o mantenedor, mas não tem arquivo `LICENSE` aqui nem no repositório original (ver a tabela de créditos). Os arquivos de terceiros (`StoCFL/fedscale/`, `StoCFL/leaf/`, `StoCFL/fedscale/core/utils/rcnn/`) mantêm as licenças originais. A MIT exige manter o aviso de copyright nas cópias e modificações, então não remova os arquivos `LICENSE`.
+Os subprojetos são MIT e mantêm o aviso de copyright dos autores originais: `clusterizacao-fl` (código de Dun Zeng) tem arquivo `LICENSE` próprio. O CFL (Felix Sattler) é MIT segundo o mantenedor, mas não tem arquivo `LICENSE` aqui nem no repositório original (ver a tabela de créditos). A MIT exige manter o aviso de copyright nas cópias e modificações, então não remova os arquivos `LICENSE`.
 
 ## Documentação por diretório
 
 - [docs/](docs/README.md): artigos e guia técnico
 - [projetos/](projetos/README.md): visão dos projetos
+- [projetos/clusterizacao-fl/](projetos/clusterizacao-fl/README.md): como rodar os três cenários, a estrutura do pacote e o mapa dos nomes antigos

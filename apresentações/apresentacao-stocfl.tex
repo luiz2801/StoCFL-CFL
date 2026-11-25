@@ -224,11 +224,11 @@
 \begin{frame}{Cenários do repositório}
   \begin{tabular}{@{}lll@{}}
     \toprule
-    Script & Cenário & Procedimento \\
+    \texttt{--cenario} & Procedimento & Dados \\
     \midrule
-    \texttt{StoCFL-FCC.py} & Rotated, shifted, label skew, feature skew & só FCC (\texttt{--train 0}) \\
-    \texttt{StoCFL-FCC+CFL.py} & Rotated MNIST e CIFAR-10 & FCC + Bi-CFL \\
-    \texttt{StoCFL-FEMNIST.py} & FEMNIST (LEAF) & FCC + Bi-CFL \\
+    \texttt{stocfl} & StoCFL: FCC + Bi-CFL (só FCC com \texttt{--train 0}) & Rotated MNIST e CIFAR-10, rótulos Dirichlet, grupos de rótulos \\
+    \texttt{cfl} & CFL isolado, no mesmo pipeline & os mesmos \\
+    \texttt{stocfl\_cfl\_tardio} & StoCFL; o CFL divide clusters a partir da rodada $R$ & os mesmos \\
     \bottomrule
   \end{tabular}
   \vspace{0.8em}
@@ -268,11 +268,11 @@
 
 \begin{frame}{Limitações conhecidas}
   \begin{itemize}
-    \item Fusões são irreversíveis, e não há divisão de clusters.
+    \item No cenário \texttt{stocfl}, fusões são irreversíveis; só o CFL (cenários \texttt{cfl} e \texttt{stocfl\_cfl\_tardio}) divide clusters.
     \item Cada cliente sorteado treina duas vezes por rodada: no cluster e no global.
     \item Inferência para clientes novos não está implementada.
     \item Não há análise teórica: só evidência empírica.
-    \item No \texttt{StoCFL-FCC.py}, o caminho \texttt{--train 1} não funciona para todos os cenários.
+    \item Shifted, Hybrid e FEMNIST do artigo não são reproduzíveis neste repositório (removidos na D-103).
   \end{itemize}
   \vspace{0.4em}
   \small Lista completa: \texttt{docs/guia.md}, seção 4.12.

@@ -1,5 +1,7 @@
 # Relatório: efeito do dropout com retorno no StoCFL
 
+> **Nomes antigos (D-103).** Os arquivos, funções e flags citados aqui são os de antes da reorganização (`StoCFL-FCC+CFL.py`, `StoCFL-FCC+CFL-split.py`, `trainer.py`, `functional.py`, `availability.py`...). O código vive hoje em `projetos/clusterizacao-fl/`, com o pipeline `pipelines/executar_pipeline.py --cenario stocfl | cfl | stocfl_cfl_tardio`, e o [mapa dos nomes](../projetos/clusterizacao-fl/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz cada um. O texto abaixo é o registro da época e não foi reescrito.
+
 Fonte dos dados: as duas grades do dropout com retorno, ambas com o `StoCFL-FCC+CFL.py`, `n = 240` clientes, 50 rodadas e seeds 0 a 9 (GPU):
 
 | Grade | Notebook | Executada em | Dados | Treino | Execuções | Resultados |

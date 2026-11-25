@@ -1,5 +1,7 @@
 # Hipótese: dividir com o CFL os clusters encadeados pelo StoCFL
 
+> **Nomes antigos (D-103).** Os arquivos, funções e flags citados aqui são os de antes da reorganização (`StoCFL-FCC+CFL.py`, `StoCFL-FCC+CFL-split.py`, `trainer.py`, `functional.py`, `availability.py`...). O código vive hoje em `projetos/clusterizacao-fl/`, com o pipeline `pipelines/executar_pipeline.py --cenario stocfl | cfl | stocfl_cfl_tardio`, e o [mapa dos nomes](../projetos/clusterizacao-fl/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz cada um. O texto abaixo é o registro da época e não foi reescrito.
+
 > **Situação:** hipótese em análise. Escrita em 2026-11-12 ([D-057](decisoes.md)). Para os smoke tests da versão dinâmica existe um script experimental, o `StoCFL-FCC+CFL-split.py` ([D-058](decisoes.md)); o script principal não mudou. Os números da seção 6 foram medidos nos `Ψ` já guardados nos JSONs do StoCFL, com o simulador da fusão validado na [D-046](decisoes.md), sem treinar e sem rodar o script. Fatos medidos estão separados de hipóteses. As escolhas de design da seção 9 foram feitas só para os smoke tests (D-058); para levar a divisão ao script principal, continuam em aberto.
 
 Neste documento, **CFL** é o algoritmo de Sattler et al. ([guia](guia.md), seção 3). O "CFL" do nome `StoCFL-FCC+CFL.py` é outra coisa: o treino bi-nível do próprio StoCFL (Bi-CFL, guia 4.15.3).
@@ -55,7 +57,7 @@ Duas consequências do exemplo orientam o resto do documento:
 
 ### 3.1 A regra de fusão no código
 
-A cada rodada, o servidor faz três coisas (guia 4.1 e 4.16; `inter_cluster_union` e `unite` em [StoCFL-FCC+CFL.py](../projetos/StoCFL/StoCFL-FCC+CFL.py)):
+A cada rodada, o servidor faz três coisas (guia 4.1 e 4.16; `inter_cluster_union` e `unite` em `StoCFL-FCC+CFL.py`):
 
 1. calcula o centro de cada cluster sorteado, a média dos `ψ` de **todos** os membros (Eq. 2);
 2. calcula **uma vez** o cosseno entre os centros;
@@ -396,11 +398,11 @@ A regra do artigo para `ε1` não dispara nesse cenário, então `ε1` e `ε2` f
 
 ## 10. O que mudaria no código e na documentação
 
-Para os smoke tests, a H2 foi implementada num script experimental, sem mexer no principal ([D-058](decisoes.md)). O [StoCFL-FCC+CFL-split.py](../projetos/StoCFL/StoCFL-FCC+CFL-split.py) carrega o `StoCFL-FCC+CFL.py` com `importlib`, herda o servidor dele e reescreve `main` e `inter_cluster_union`. Com `--split 0`, ele reproduz o script principal (conferido: partição, acurácias e log iguais). Os itens abaixo valem para levar a divisão ao script principal.
+Para os smoke tests, a H2 foi implementada num script experimental, sem mexer no principal ([D-058](decisoes.md)). O `StoCFL-FCC+CFL-split.py` carrega o `StoCFL-FCC+CFL.py` com `importlib`, herda o servidor dele e reescreve `main` e `inter_cluster_union`. Com `--split 0`, ele reproduz o script principal (conferido: partição, acurácias e log iguais). Os itens abaixo valem para levar a divisão ao script principal.
 
 Se a H2 for levada ao script principal:
 
-- **Código** ([StoCFL-FCC+CFL.py](../projetos/StoCFL/StoCFL-FCC+CFL.py)):
+- **Código** (`StoCFL-FCC+CFL.py`):
   - um passo de divisão depois do treino, em `main`;
   - a matriz de *cannot-link*, consultada em `inter_cluster_union` e `unite`;
   - a guarda dos `ΔW` dos membros (hoje os modelos treinados são agregados e descartados na mesma rodada);
@@ -433,7 +435,7 @@ Busca rápida em 2026-11-12, com leitura dos artigos no arXiv. Nenhum deles comb
 
 ## 13. Smoke tests da versão dinâmica (H2)
 
-Rodados em 2026-11-12 com o [StoCFL-FCC+CFL-split.py](../projetos/StoCFL/StoCFL-FCC+CFL-split.py) ([D-058](decisoes.md)), sem dropout e sem rótulos Dirichlet. O objetivo é ver se a divisão faz sentido com treino e se os clientes separados pelo CFL voltam a se juntar.
+Rodados em 2026-11-12 com o `StoCFL-FCC+CFL-split.py` ([D-058](decisoes.md)), sem dropout e sem rótulos Dirichlet. O objetivo é ver se a divisão faz sentido com treino e se os clientes separados pelo CFL voltam a se juntar.
 
 ### 13.1 Montagem
 

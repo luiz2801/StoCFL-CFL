@@ -39,33 +39,32 @@ cfl_stocfl/
     │   ├── data_utils.py                   # partição Dirichlet não-IID + Subset com transform
     │   ├── models.py                       # ConvNet (EMNIST, 62 classes)
     │   └── helper.py                       # logger de experimento + gráficos
-    └── StoCFL/                         # StoCFL (Zeng et al., 2023)
-        ├── StoCFL-FCC.py                   # PONTO DE ENTRADA: só clusterização (vários cenários)
-        ├── StoCFL-FCC+CFL.py               # PONTO DE ENTRADA: clusterização + treino bi-nível (Rotated MNIST/CIFAR)
-        ├── StoCFL-FEMNIST.py               # PONTO DE ENTRADA: FEMNIST (LEAF)
-        ├── trainer.py                      # "clientes" simulados: um Trainer por cenário de dados
-        ├── datasets.py                     # Partitioners: geram/carregam os dados de cada cliente (.pkl)
-        ├── functional.py                   # similaridade de cosseno, ordenação de pares, seed
-        ├── availability.py                 # disponibilidade dos clientes com retorno (--drop, só no FCC+CFL); sem torch
-        ├── tests/test_availability.py      # testes unittest do availability.py
-        ├── settings.py                     # utilitários legados (label skew, datasets antigos)
-        ├── models/cnn.py, models/linear.py # modelos usados (models/model.py não é usado)
-        ├── config/*.pkl, *_partition.py    # partições pré-computadas (legado, não usadas pelos scripts principais)
-        ├── leaf/                           # adaptador LEAF do FedLab (usado só pelo FEMNIST)
-        ├── fedscale/                       # cópia do FedScale, NÃO é importada por nenhum script
-        ├── notebooks/                      # notebooks dos estudos, por tema (D-085; índice em notebooks/README.md)
-        ├── datasets/femnist/               # README + notebook de estatísticas
-        └── requirements.txt                # fedlab==1.2.1, torch, torchvision, tqdm, scikit-learn, cvxopt, spacy
+    ├── clusterizacao-fl/               # StoCFL, CFL e StoCFL + CFL tardio, modularizado (D-103; código de Zeng et al., 2023)
+    │   ├── pipelines/executar_pipeline.py  # PONTO DE ENTRADA: --cenario stocfl | cfl | stocfl_cfl_tardio
+    │   ├── clusterizacao_fl/
+    │   │   ├── cenarios.py, argumentos.py, pipeline.py   # o que roda e com quais flags
+    │   │   ├── servidor.py                 # ServidorStoCFL: sorteio, observação, fusão, treino bi-nível, avaliação
+    │   │   ├── divisao_cfl.py              # DivisaoCFL: critério de norma, bipartição, reancoragem, cannot-link
+    │   │   ├── treino.py, avaliacao.py     # clientes simulados e avaliação com recall por classe
+    │   │   ├── similaridade.py, disponibilidade.py, sementes.py, caminhos.py
+    │   │   ├── dados/                      # partições: rotação, Dirichlet e grupos de rótulos
+    │   │   └── modelos/                    # MLPMnist, CNNCifar10, CNNCifar100
+    │   ├── tests/                          # testes unittest (cenários, disponibilidade, Dirichlet, avaliação, cache de lotes)
+    │   └── diagrama-*-stocfl.md            # diagramas do StoCFL (simples, atividades e sequência)
+    └── StoCFL/                         # dados, logs e notebooks dos estudos (sem código)
+        ├── datasets/                       # datasets baixados e partições dos clientes (ignorado pelo git)
+        ├── logs/                           # logs, JSONs de resultados e orquestradores (ignorado pelo git)
+        └── notebooks/                      # notebooks dos estudos, por tema (D-085; índice em notebooks/README.md)
 ```
 
 | Projeto | Linguagem/stack | Como roda | Framework FL |
 |---|---|---|---|
 | CFL | PyTorch puro | Notebook Jupyter | implementação própria (`fl_devices.py`) |
-| StoCFL | PyTorch + **FedLab 1.2.1** | Scripts Python via CLI (`argparse`) | `fedlab` (serialização, agregação, classes base) |
+| StoCFL (e o CFL isolado e o tardio) | PyTorch + **FedLab 1.2.1** | Pipeline Python via CLI (`argparse`) | `fedlab` (serialização, agregação, classes base) |
 
 Os dois são simulações em uma única máquina: não há rede, e "clientes" e "servidor" são objetos no mesmo processo.
 
-**Diagramas.** Cada algoritmo tem um diagrama simples, com só os passos do processo, para quem não conhece o código ([CFL](../projetos/clustered-federated-learning/diagrama-simples-cfl.md), [StoCFL](../projetos/StoCFL/diagrama-simples-stocfl.md)), e os diagramas técnicos de atividades e de sequência, com funções e argumentos (`diagrama-atividades-*.md` e `diagrama-sequencia-*.md` na pasta de cada projeto).
+**Diagramas.** Cada algoritmo tem um diagrama simples, com só os passos do processo, para quem não conhece o código ([CFL](../projetos/clustered-federated-learning/diagrama-simples-cfl.md), [StoCFL](../projetos/clusterizacao-fl/diagrama-simples-stocfl.md)), e os diagramas técnicos de atividades e de sequência, com funções e argumentos (`diagrama-atividades-*.md` e `diagrama-sequencia-*.md` na pasta de cada projeto).
 
 ---
 
@@ -419,7 +418,7 @@ Artigo: *Zeng, Hu, Liu, Yu, Wang, Xu. "StoCFL: A stochastically clustered federa
 
 O StoCFL é **aglomerativo (bottom-up)** e funciona com **participação parcial**: só `num_per_round` clientes por rodada.
 
-**Indisponibilidade opcional (dropout com retorno, `--drop`).** Só no `StoCFL-FCC+CFL.py` (4.2) e desligada por padrão (`--drop 0` não muda nada, nem o sorteio). Com `--drop > 0`, a cada rodada um cliente disponível cai com probabilidade `drop` e fica fora `L ~ U{1, …, drop_rounds}` rodadas; na rodada seguinte à ausência ele volta e não pode cair de novo (processo em 4.8; decisões em D-032). Quem está fora **não é sorteado**: os `num_per_round` clientes são sorteados só entre os disponíveis, e, se houver menos disponíveis que `num_per_round`, participam todos. Se não houver nenhum, a rodada é pulada (a partição é gravada e o treino não roda). O resto do algoritmo não muda: `Ψ` continua sendo calculado uma vez na âncora, quem volta usa o `Ψ` guardado e recebe os modelos atuais, e o cliente que está fora continua no seu cluster e conta no centro dele. O efeito esperado é um **atraso curto** na observação dos clientes, e não foi medido no ARI ([plano](plano-dropout-stocfl.md), seção 2).
+**Indisponibilidade opcional (dropout com retorno, `--drop`).** Em qualquer cenário sem divisão pelo CFL (a divisão exige todos os clientes em toda rodada, 4.2) e desligada por padrão (`--drop 0` não muda nada, nem o sorteio). Com `--drop > 0`, a cada rodada um cliente disponível cai com probabilidade `drop` e fica fora `L ~ U{1, …, drop_rounds}` rodadas; na rodada seguinte à ausência ele volta e não pode cair de novo (processo em 4.8; decisões em D-032). Quem está fora **não é sorteado**: os `num_per_round` clientes são sorteados só entre os disponíveis, e, se houver menos disponíveis que `num_per_round`, participam todos. Se não houver nenhum, a rodada é pulada (a partição é gravada e o treino não roda). O resto do algoritmo não muda: `Ψ` continua sendo calculado uma vez na âncora, quem volta usa o `Ψ` guardado e recebe os modelos atuais, e o cliente que está fora continua no seu cluster e conta no centro dele. O efeito esperado é um **atraso curto** na observação dos clientes, e não foi medido no ARI ([plano](plano-dropout-stocfl.md), seção 2).
 
 **Fase 0, inicialização.**
 - Cada cliente começa como um cluster sozinho: `cluster(i) = {i}`.
@@ -437,7 +436,7 @@ Na primeira vez que um cliente é sorteado, ele calcula, no modelo âncora e sem
 4. Percorre os pares em ordem **decrescente** de similaridade: se `cos > τ`, **funde** os dois clusters; no primeiro par que não passa de `τ`, para.
    - Como a fusão é transitiva, o resultado equivale a ***single-linkage* com limiar τ** entre os clusters amostrados na rodada: `A~B` e `B~C` juntam `A,B,C` mesmo que `cos(A,C) < τ`.
    - Medido nos `Ψ` guardados, sem treino ([hipótese da divisão](hipotese-stocfl-divisao-cfl.md), seção 6): no cluster gigante do Dirichlet (`τ = 0.8`, `m = 100%`, 192 clientes em média com `α = 0.5`), 97% dos pares de membros têm cosseno ≤ `τ`, e metade é negativa. Entre rodadas há um segundo efeito: o cosseno entre centros é a média dos cossenos entre membros dividida por `√(ρ_A·ρ_B)`, com `ρ = ‖centro‖² ≤ 1`, então um cluster espalhado atrai clientes cujo cosseno médio com os membros fica bem abaixo de `τ` (seção 3.3 da hipótese).
-5. Clusters **só se fundem, nunca se dividem**: um erro de fusão é permanente.
+5. No cenário `stocfl`, clusters **só se fundem, nunca se dividem**: um erro de fusão é permanente. Os cenários com CFL (`cfl` e `stocfl_cfl_tardio`, 4.2) acrescentam a divisão (`DivisaoCFL`).
 
 Ao longo das rodadas, clusters de clientes com a mesma distribuição vão se juntando, e o número de clusters converge para o nº de distribuições reais (se `τ` estiver bem calibrado).
 
@@ -448,169 +447,183 @@ Ao longo das rodadas, clusters de clientes com a mesma distribuição vão se ju
 - Servidor: `gmodel ← média dos globais treinados`; `modelo[k] ← média dos modelos treinados pelos membros sorteados do cluster k`.
 - Cluster sem modelo ainda recebe uma cópia de `ω₀` (`anchor`), como na inicialização do artigo (`ω₀ = θ₁ = ⋯ = θ_N`). A cópia é feita só quando o cluster é sorteado, para não ocupar memória com `N` modelos.
 
-### 4.2 Pontos de entrada
+### 4.2 Ponto de entrada e cenários
 
-| Script | Propósito | Cenários | Estado |
-|---|---|---|---|
-| [StoCFL-FCC.py](StoCFL/StoCFL-FCC.py) | **FCC = Federated Client Clustering**: avaliar só a clusterização (`--train 0` por padrão). | `fskewed`, `lskewed`, `shifted`, `rotated` | Roda com `--train 0` em `shifted`, `fskewed` e `lskewed` (este com `--process 0`, 4.12 #3). `rotated` não funciona neste script (4.12 #2). |
-| [StoCFL-FCC+CFL.py](StoCFL/StoCFL-FCC+CFL.py) | Clusterização + treino bi-nível (`--train 1` por padrão). | Rotated MNIST (4 rotações, ou `--k`) / Rotated CIFAR-10 (2 rotações) / MNIST com rótulos non-IID por Dirichlet (`--dirichlet_alpha`, `k = 1`) | **Script principal e mais consistente.** |
-| [StoCFL-FEMNIST.py](StoCFL/StoCFL-FEMNIST.py) | StoCFL em FEMNIST (particionamento natural por escritor, sem ground truth de cluster). | FEMNIST (LEAF) | Roda; fluxo testado com pickles LEAF falsos, sem o dataset real (4.12 #5). |
-| [StoCFL-FCC+CFL-split.py](StoCFL/StoCFL-FCC+CFL-split.py) | **Experimental:** o FCC+CFL com a divisão dos clusters encadeados pelo CFL de Sattler, para testar a [hipótese da divisão](hipotese-stocfl-divisao-cfl.md) (D-058). Depois do treino de cada rodada, os clusters com algum par de `Ψ` ≤ `τ` passam pelo critério de norma do CFL sobre as atualizações do modelo do cluster e, se ele disparar, são divididos pelo Alg. 1 do CFL, com a aceitação de `γ_max`; `--after_split` escolhe o que vem depois (nada, nova âncora no modelo global ou *cannot-link*). | Rotated MNIST / Rotated CIFAR-10, com todos os clientes em toda rodada (`--num_per_round` = `--n`, sem `--drop`); também MNIST ou CIFAR-100 (`--dataset cifar100`, `CNN_CIFAR100`) com rótulos Dirichlet (D-071) | Experimental. Com `--split 0`, sorteios, partições, acurácias e log iguais aos do FCC+CFL (conferido em 2026-11-12, `n = 40`, 4 rodadas). Smoke tests em 2026-11-12 (4.11; D-059). `--gpu_server 1` põe o servidor na GPU (D-066). Desde 2026-11-17, cada modelo é testado uma vez por conjunto de teste em cada rodada (D-074; 4.12 #11). |
+O código do StoCFL, do CFL isolado e da combinação deles vive em [projetos/clusterizacao-fl/](../projetos/clusterizacao-fl/README.md) (D-103), com um só ponto de entrada, [pipelines/executar_pipeline.py](../projetos/clusterizacao-fl/pipelines/executar_pipeline.py), e um `--cenario`. Os três cenários usam o mesmo servidor e o mesmo treino e só diferem em quatro flags internas ([cenarios.py](../projetos/clusterizacao-fl/clusterizacao_fl/cenarios.py)), que continuam com os nomes do script antigo `StoCFL-FCC+CFL-split.py`:
 
-Os três primeiros definem **sua própria cópia** da classe `StandaloneServer` com a mesma lógica de clusterização e pequenas diferenças de avaliação e log. Uma mudança no algoritmo precisa ser replicada nos três. O `StoCFL-FCC+CFL-split.py` não tem cópia: carrega o `StoCFL-FCC+CFL.py` com `importlib` e herda o servidor dele (`SplitServer`), reescrevendo só `main` e `inter_cluster_union`, então uma mudança no FCC+CFL fora desses dois métodos vale também para ele.
+| `--cenario` | `--split` | `--stocfl` | `--after_split` | `--split_from` | O que faz | Pasta de logs termina em |
+|---|---|---|---|---|---|---|
+| `stocfl` | 0 | 1 | `none` | 0 | O StoCFL sozinho (FCC + treino bi-nível). Com `--train 0`, só a clusterização (FCC). | `-nosplit-time-...` |
+| `cfl` | 1 | 0 | `none` | 0 | O CFL sozinho (D-097): um cluster com todos os clientes na rodada 0, nenhuma fusão, e o critério de norma do CFL divide. | `-cflonly-time-...` |
+| `stocfl_cfl_tardio` | 1 | 1 | `reanchor` | 20 | O StoCFL agrupa sozinho nas rodadas 0 a R − 1; da rodada R em diante, o CFL pode dividir os clusters que o StoCFL encadeou (D-098). Com `--split_from 0`, o CFL age desde a rodada 0. | `-split-reanchor-from20-time-...` |
 
-**Exceção atual:** `--drop` e `--drop_rounds` (dropout com retorno, 4.1) e `--dirichlet_alpha` (rótulos non-IID, 4.7) só existem no `StoCFL-FCC+CFL.py`, e o recall por classe no `accuracy.pkl` (4.10) também. O `StoCFL-FCC.py` e o `StoCFL-FEMNIST.py` ainda não os têm e sorteiam `num_per_round` entre todos os clientes, como antes (D-032; mesmo precedente do `--k`, D-029). A replicação nos dois é o passo 5 do [plano](plano-dropout-stocfl.md): o mesmo bloco de sorteio e as mesmas flags, com o módulo `availability.py` compartilhado.
+Dar uma flag que contradiz o cenário é um erro; no `stocfl_cfl_tardio`, só `--after_split` e `--split_from` podem mudar (`none`, `reanchor` ou `cannot_link`; qualquer rodada R). A combinação precisa de `--eps1` e `--eps2` (CFL), de todos os clientes em toda rodada (`--num_per_round = --n`, sem `--drop`) e de `--train 1`.
 
-### 4.3 Grafo de chamadas (StoCFL-FCC+CFL.py)
+**Cenários de dados** (todos com qualquer dos três cenários do algoritmo): Rotated MNIST (`--dataset mnist`, `k` rotações, padrão 4), Rotated CIFAR-10 (`--dataset cifar`, `k = 2`), MNIST ou CIFAR-100 com rótulos Dirichlet (`--dirichlet_alpha`, `k = 1`), e grupos de rótulos com gabarito (`--label_groups 1`: MNIST e CIFAR-10 em 4 grupos de classes, CIFAR-100 em `k` grupos de superclasses, com a mistura `--mix`). Detalhes em 4.7 e 4.9.
+
+**Removidos na D-103:** `StoCFL-FCC.py` (cenários `fskewed`, `lskewed`, `shifted`, `rotated` só de clusterização), `StoCFL-FEMNIST.py` (FEMNIST, LEAF), `fedscale/` e `leaf/`, com os Trainers e as partições que só eles usavam. O que eles faziam, a clusterização sem treino, é `--cenario stocfl --train 0`. Os experimentos do artigo que dependiam deles (Shifted, FEMNIST, Hybrid) deixam de ser reproduzíveis com este repositório; o histórico do git guarda o código (até o commit anterior à D-103). O `StoCFL-FCC+CFL.py` e o `StoCFL-FCC+CFL-split.py` viraram o `ServidorStoCFL` e a `DivisaoCFL`, com **um só laço** em vez de três cópias; os registros antigos desta seção (4.11 e 4.12) citam os nomes de antes, e o [mapa dos nomes](../projetos/clusterizacao-fl/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz cada um.
+
+### 4.3 Grafo de chamadas (`executar_pipeline.py`)
 
 ```text
-__main__                                                    StoCFL-FCC+CFL.py:207
- ├─ argparse → args  (inclui --drop, --drop_rounds, --dirichlet_alpha)
- ├─ setup_seed(args.seed)                                   functional.py:197
- ├─ args.k = --k (default: 4 mnist, 2 cifar); exige n % k == 0 e, no cifar, k = 2
- ├─ exige 0 <= drop < 1, drop_rounds >= 1 e, com drop > 0, num_per_round <= n; com --dirichlet_alpha, mnist, k = 1 e α > 0
- ├─ args.root = ./datasets/{dataset}/ ; args.save_dir = ./datasets/rotated_{dataset}_{n}_{seed}[_k{k}][_a{α}]/   (sufixos só se k ≠ padrão e com --dirichlet_alpha)
- ├─ [--process 1, sem --dirichlet_alpha] RotatedMNIST.pre_process(thetas=[360·i/k], shards=n/k)   datasets.py:157
- │  [--process 1, --dirichlet_alpha α]  RotatedMNIST.pre_process_dirichlet(n, α, seed)   datasets.py:188
- │                                        └─ dirichlet_partition → hetero_dir_partition (fedlab)   datasets.py:13
- │               RotatedCIFAR10Partitioner.pre_process(shards=n/2)  datasets.py:284
- ├─ model = SimpleLinear (mnist) | CNN_CIFAR10 (cifar)
- ├─ trainer = RotatedMNISTTrainer(model, args)              trainer.py:231  (serve para mnist E cifar)
- ├─ os.mkdir(./logs/runs-rotated-...[-k{k}][-a{α}][-drop{d}-r{L_max}]-time-...)  ; Logger
- ├─ StandaloneServer(model, cuda, trainer, args)            StoCFL-FCC+CFL.py:30  (cria self.availability)
- └─ .main()                                                 StoCFL-FCC+CFL.py:54
-      └─ para cada rodada:
-          ├─ [--drop > 0] availability.step() → up[c]       availability.py:25
-          │     ├─ log "Round r/T, unavailable [...]" e availability.pkl
-          │     └─ random.sample(disponíveis, min(num_per_round, nº de disponíveis))
-          │  [--drop 0]   random.sample(clientes, num_per_round)   (como antes)
-          ├─ trainer.observe(não_observados, anchor)        trainer.py:266
-          │     ├─ get_batches(id, obbs)                    trainer.py:244  (lê o disco só na 1ª vez; depois, lotes em memória)
-          │     └─ dataset_representation(self, anchor, loader)   trainer.py:21
-          ├─ cluster_center (média dos ψ de todos os membros)   functional.py:86
-          ├─ inter_cluster_union                            StoCFL-FCC+CFL.py:132
-          │     ├─ dt_matrix → cosine_sim                   functional.py:77, :54
-          │     ├─ parse_matrix (ordena pares)              functional.py:90
-          │     └─ unite(i, j)                              StoCFL-FCC+CFL.py:155
-          ├─ get_cluster (log + assert)                     StoCFL-FCC+CFL.py:194
-          ├─ [--train 1, rodada sem participantes] accuracy_log recebe {"cluster": [], "global": []}; sem treino
-          └─ [--train 1, com participantes]
-                ├─ trainer.train(cids, modelos_cluster, gmodel)        trainer.py:252  (dados por get_batches)
-                │     ├─ train_alone_prox (cluster, com μ)  trainer.py:293
-                │     └─ _train_alone (global)              trainer.py:278
-                ├─ gmodel ← fedavg(gmodels)
-                ├─ modelo[k] ← fedavg(updates do cluster k)
-                └─ evaluate_recall (functional.py:103; loss e acc iguais às do evaluate do fedlab, mais o recall por classe)
-                   com trainer.get_test_dataloader(⌊cid·k/n⌋)   (trainer.py:274; os lotes do teste também ficam em memória)
+__main__                                                    pipelines/executar_pipeline.py
+ ├─ ler_argumentos()                                        argumentos.py:66
+ │   ├─ criar_parser() → args  (--cenario, --n, --com_round, ..., --drop, --dirichlet_alpha, --label_groups, --mix, --split_from, ...)
+ │   ├─ aplicar_cenario(args)    preenche split, stocfl, after_split, split_from   cenarios.py:30
+ │   ├─ args.k = --k (padrão: 4 mnist, 2 cifar, 1 cifar100)
+ │   └─ validar(args)            combinações aceitas (n % k, drop, divisão, label_groups, dirichlet_alpha, mix)   argumentos.py:83
+ └─ executar_pipeline(args)                                 pipeline.py:53
+     ├─ fixar_sementes(args.seed)                           sementes.py:8
+     ├─ sufixo_do_cenario(args)  → _k{k}, _a{α}, _lg, _m{mix}   pipeline.py:21
+     ├─ args.root = caminhos.dir_dados_brutos(dataset) ; args.save_dir = caminhos.dir_particoes(dataset, n, seed, sufixo)
+     ├─ [--process 1] gerar_particoes(args)                 dados/__init__.py:8
+     │    ├─ MNISTRotacionado / CIFAR10Rotacionado .gerar_particoes     dados/rotacao.py:11, :45
+     │    ├─ MNISTDirichlet / CIFAR100Dirichlet .gerar_particoes        dados/dirichlet.py:28, :49
+     │    │    └─ particionar_dirichlet → hetero_dir_partition (fedlab)  dados/dirichlet.py:12
+     │    └─ grupos_de_rotulos.gerar_particoes_mnist | _cifar10 | _cifar100   dados/grupos_de_rotulos.py:50, :69, :88
+     ├─ modelo = MODELO_POR_DATASET[dataset]()   MLPMnist | CNNCifar10 | CNNCifar100
+     ├─ treinador = TreinadorClientes(modelo, args)  (ou TreinadorClientesNaGPU com --gpu_server 1)   treino.py:30, :131
+     ├─ nome_da_pasta_de_logs(args, sufixo) ; os.makedirs ; Logger("StoCFL", .../rotated_{dataset}.log) ; registrar os argumentos   pipeline.py:37
+     ├─ ServidorStoCFL(modelo, cuda, treinador, args)       servidor.py:37   (cria Disponibilidade e DivisaoCFL)
+     └─ .executar()                                         servidor.py:72
+          └─ para cada rodada:
+              ├─ _sortear_clientes                          servidor.py:133
+              │    ├─ [--drop > 0] disponibilidade.avancar() → disponivel[c]       disponibilidade.py:24
+              │    │     ├─ log "Round r/T, unavailable [...]" e availability.pkl
+              │    │     └─ random.sample(disponíveis, min(num_per_round, nº de disponíveis))
+              │    └─ [--drop 0]   random.sample(clientes, num_per_round)
+              ├─ treinador.observar(nao_observados, ancora)  treino.py:60
+              │     ├─ obter_lotes(id, obbs)                 treino.py:45  (lê o disco só na 1ª vez; depois, lotes em memória)
+              │     └─ calcular_psi(treinador, ancora, lotes)   treino.py:12
+              ├─ atualizar_cosseno_psi (só com clientes novos)   servidor.py:315
+              ├─ [--stocfl 1] centro_do_cluster (média dos ψ de todos os membros)   similaridade.py:33
+              │    └─ fundir_clusters                       servidor.py:208
+              │         ├─ matriz_de_cossenos (ou _em_bloco com gpu_server) → ordenar_pares   similaridade.py:10, :23, :38
+              │         └─ unir(a, b)                       servidor.py:251
+              │  [--stocfl 0, rodada 0] unir(0, i) para todo i   (o CFL isolado: um cluster com todos)
+              ├─ registrar_particao (log + assert)          servidor.py:299
+              ├─ [--train 1, rodada sem participantes] accuracy.pkl recebe {"cluster": [], "global": [], ...}; sem treino
+              └─ [--train 1, com participantes] _treinar_rodada     servidor.py:149
+                    ├─ treinador.treinar(cids, modelos_dos_clusters, modelo_global)    treino.py:68
+                    │     ├─ _treinar_com_termo_proximal (cluster, com μ)   treino.py:101
+                    │     └─ _treinar_sozinho (global)                      treino.py:85
+                    ├─ atualizacoes[cid] = dW (modelo treinado − modelo do cluster)
+                    ├─ modelo_global ← fedavg(globais)  ;  modelo_do_cluster[k] ← fedavg(treinados do cluster k)
+                    ├─ avaliar_com_recall (avaliacao.py:5; perda e acurácia como no evaluate do fedlab, mais o recall por classe)
+                    │    com treinador.obter_lotes_de_teste(⌊cid·k/n⌋)   treino.py:56
+                    └─ avaliar_clientes                       servidor.py:327  (accuracy_clients.pkl)
+                 depois do treino (a divisão exige --train 1):
+                 ├─ divisao.normas_dos_clusters(atualizacoes)   divisao_cfl.py:58   (norms.pkl, desde a rodada 0)
+                 └─ [--split 1 e rodada >= --split_from] divisao.passo_de_divisao(rodada, normas, atualizacoes)   divisao_cfl.py:74
+                       ├─ candidato (stocfl 0, ou menor cosseno de ψ ≤ τ) e critério (‖média dW‖ < ε1 e max ‖dW_i‖ > ε2)
+                       ├─ bipartir (Algoritmo 1 do CFL)       divisao_cfl.py:24
+                       ├─ dividir(c, lado1, lado2)            divisao_cfl.py:107
+                       └─ [--after_split reanchor] reancorar(rodada)   divisao_cfl.py:126
 ```
 
-### 4.4 Funções do servidor (`StandaloneServer`)
+### 4.4 Funções do servidor (`ServidorStoCFL`) e da divisão (`DivisaoCFL`)
 
-Linhas referentes a [StoCFL-FCC+CFL.py](StoCFL/StoCFL-FCC+CFL.py); a lógica é idêntica nos outros dois scripts, exceto o sorteio entre os disponíveis (`--drop`, 4.2).
+Linhas referentes a [servidor.py](../projetos/clusterizacao-fl/clusterizacao_fl/servidor.py) e [divisao_cfl.py](../projetos/clusterizacao-fl/clusterizacao_fl/divisao_cfl.py).
 
 | Método | Linha | O que faz |
 |---|---|---|
-| `__init__` | [:30](StoCFL/StoCFL-FCC+CFL.py#L30) | Inicializa clusters unitários, `psi = {}`, `cluster_parameters = {}`, `gmodel`, `anchor` (= pesos iniciais) e `availability` (`Availability`, 4.8; só avança com `--drop > 0`). |
-| `main` | [:54](StoCFL/StoCFL-FCC+CFL.py#L54) | Loop de rodadas (fases 1–3 de 4.1) + logs/arquivos. Com `--drop > 0`, chama `availability.step()` e sorteia os `num_per_round` só entre os disponíveis; com `--drop 0`, sorteia entre todos, como antes. Rodada sem participantes: não treina, mas grava a partição e uma entrada vazia em `accuracy_log`. |
-| `bucket(client_list, items)` | [:181](StoCFL/StoCFL-FCC+CFL.py#L181) | Agrupa `items` (os modelos treinados) pelo cluster atual de cada cliente. Retorna `(ids_de_cluster_presentes, listas)` em ordem crescente de id. |
-| `inter_cluster_union(clusters, direções)` | [:132](StoCFL/StoCFL-FCC+CFL.py#L132) | Calcula o cosseno entre pares, grava `cos_rec.log`, funde pares com `cos > τ` em ordem decrescente e para no primeiro que não passa de `τ`. Com ≤ 1 cluster amostrado não faz nada. |
-| `unite(i, j)` | [:155](StoCFL/StoCFL-FCC+CFL.py#L155) | Union-find com relabel imediato. (a) Se `i` já foi absorvido nesta rodada (`i ∉ conteúdo[i]`), redireciona para o cluster atual do cliente `i`; idem `j`. (b) Mantém o **menor id**. (c) **Modelo:** se `|C_i| < |C_j|` e `j` tem modelo, `i` herda o modelo de `j` (o cluster maior "vence"); caso contrário `i` mantém o seu. (d) Move membros, esvazia `j` e apaga o modelo de `j`. |
-| `get_cluster` | [:194](StoCFL/StoCFL-FCC+CFL.py#L194) | Reescreve `cluster_rec.log` com a partição atual e faz `assert` de que todos os clientes estão em exatamente um cluster. |
+| `ServidorStoCFL.__init__` | [servidor.py:37](../projetos/clusterizacao-fl/clusterizacao_fl/servidor.py#L37) | Inicializa clusters unitários, `psi = {}`, `modelo_do_cluster = {}`, `modelo_global`, `ancora` (= pesos iniciais), `disponibilidade` (`Disponibilidade`, 4.8; só avança com `--drop > 0`) e a `DivisaoCFL`. Com `--gpu_server 1`, `modelo_global` e `ancora` vão para a GPU. |
+| `executar` | [:72](../projetos/clusterizacao-fl/clusterizacao_fl/servidor.py#L72) | Laço de rodadas (fases 1–3 de 4.1, mais o passo do CFL) e os registros em `args.dir`. Rodada sem participantes: não treina, mas grava a partição e uma entrada vazia em `accuracy.pkl`. |
+| `_sortear_clientes` | [:133](../projetos/clusterizacao-fl/clusterizacao_fl/servidor.py#L133) | Com `--drop > 0`, chama `disponibilidade.avancar()` e sorteia os `num_per_round` só entre os disponíveis; com `--drop 0`, sorteia entre todos. |
+| `_treinar_rodada` | [:149](../projetos/clusterizacao-fl/clusterizacao_fl/servidor.py#L149) | Fase 3: treino bi-nível, FedAvg do global e de cada cluster sorteado, avaliação (cada modelo uma vez por teste, D-074) e `avaliar_clientes`. Devolve `{cliente: dW}`. |
+| `agrupar_por_cluster(clientes, itens)` | [:282](../projetos/clusterizacao-fl/clusterizacao_fl/servidor.py#L282) | Agrupa `itens` (os modelos treinados) pelo cluster atual de cada cliente. Retorna `(ids_de_cluster_presentes, listas)` em ordem crescente de id. |
+| `fundir_clusters(clusters, centros)` | [:208](../projetos/clusterizacao-fl/clusterizacao_fl/servidor.py#L208) | Calcula o cosseno entre pares, grava `cos_rec.log`, funde pares com `cos > τ` em ordem decrescente e para no primeiro que não passa de `τ`. Com ≤ 1 cluster sorteado não faz nada. Uma fusão que junta clientes separados por uma divisão é registrada como `remerge` e, com `cannot_link`, é pulada. |
+| `unir(i, j)` | [:251](../projetos/clusterizacao-fl/clusterizacao_fl/servidor.py#L251) | Union-find com relabel imediato. (a) Se `i` já foi absorvido nesta rodada (`i ∉ membros_do_cluster[i]`), redireciona para o cluster atual do cliente `i`; idem `j`. (b) Mantém o **menor id**. (c) **Modelo:** se `\|C_i\| < \|C_j\|` e `j` tem modelo, `i` herda o modelo de `j` (o cluster maior "vence"); caso contrário `i` mantém o seu. (d) Move membros, esvazia `j` e apaga o modelo de `j`. |
+| `registrar_particao` | [:299](../projetos/clusterizacao-fl/clusterizacao_fl/servidor.py#L299) | Reescreve `cluster_rec.log` com a partição atual e faz `assert` de que todos os clientes estão em exatamente um cluster. |
+| `atualizar_cosseno_psi(rodada, motivo)` | [:315](../projetos/clusterizacao-fl/clusterizacao_fl/servidor.py#L315) | Recalcula a matriz `n × n` dos cossenos entre os `Ψ` observados (NaN nos outros) e a acrescenta ao `psi_cos.pkl`. |
+| `avaliar_clientes` | [:327](../projetos/clusterizacao-fl/clusterizacao_fl/servidor.py#L327) | Acurácia do modelo do cluster de cada cliente no teste do grupo dele, e do global em cada grupo; reaproveita os testes da rodada. |
+| `DivisaoCFL.normas_dos_clusters(dW)` | [divisao_cfl.py:58](../projetos/clusterizacao-fl/clusterizacao_fl/divisao_cfl.py#L58) | `‖média dW‖`, `max ‖dW_i‖` e o menor cosseno de `Ψ` de cada cluster com 2+ membros que treinaram na rodada. |
+| `DivisaoCFL.passo_de_divisao` | [:74](../projetos/clusterizacao-fl/clusterizacao_fl/divisao_cfl.py#L74) | Candidatos, critério do CFL, bipartição (`bipartir`) e aceitação por `γ_max`; depois, `reancorar` se `--after_split reanchor`. Devolve o resumo da `timeline.pkl`. |
+| `DivisaoCFL.dividir` / `reancorar` | [:107](../projetos/clusterizacao-fl/clusterizacao_fl/divisao_cfl.py#L107), [:126](../projetos/clusterizacao-fl/clusterizacao_fl/divisao_cfl.py#L126) | Aplica uma divisão aceita (o lado com o cliente `c` fica com o id `c`, o outro com o menor id dos seus clientes; os dois herdam o modelo do pai) e recalcula a âncora e o `Ψ` de todos. |
 
 ### 4.5 Estado do servidor e invariantes
 
 | Estrutura | Tipo | Significado |
 |---|---|---|
-| `find_cluster_content` | `dict[int, list[int]]` | `cluster_id → ids dos clientes`. Clusters mortos ficam com lista vazia. |
-| `find_client_cluster` | `list[int]` | `cliente → cluster_id` atual. |
-| `psi` | `dict[int, Tensor1D]` | Representação ψ de cada cliente já observado; **imutável** depois de calculada. |
-| `anchor` | `Tensor1D` | Pesos iniciais; fixo. |
-| `gmodel` | `Tensor1D` | Modelo global (FedAvg dos clientes sorteados). |
-| `cluster_parameters` | `dict[int, Tensor1D]` | Modelo de cada cluster (criado sob demanda). |
-| `availability` | `Availability` | Estado de disponibilidade dos `N` clientes (`down_left`, `grace`) e gerador próprio. Só avança com `--drop > 0`, e não guarda nada do algoritmo de clusterização. |
+| `membros_do_cluster` | `dict[int, list[int]]` | `cluster_id → ids dos clientes`. Clusters mortos ficam com lista vazia. |
+| `cluster_do_cliente` | `list[int]` | `cliente → cluster_id` atual. |
+| `psi` | `dict[int, Tensor1D]` | Representação ψ de cada cliente já observado; **imutável** depois de calculada, exceto na reancoragem do CFL (`--after_split reanchor`), que a recalcula para todos. |
+| `ancora` | `Tensor1D` | Pesos iniciais; fixa, exceto na reancoragem do CFL, em que vira o modelo global treinado. |
+| `modelo_global` | `Tensor1D` | Modelo global (FedAvg dos clientes sorteados). |
+| `modelo_do_cluster` | `dict[int, Tensor1D]` | Modelo de cada cluster (criado sob demanda). |
+| `disponibilidade` | `Disponibilidade` | Estado de disponibilidade dos `N` clientes (`ausencia_restante`, `em_retorno`) e gerador próprio. Só avança com `--drop > 0`, e não guarda nada do algoritmo de clusterização. |
+| `psi_cos`, `psi_cos_log` | `ndarray n × n`, lista | Cossenos entre os `Ψ` (NaN para os não observados) e o histórico gravado no `psi_cos.pkl`. |
+| `divisao.separadas`, `divisao.proibidas` | `ndarray bool n × n` | Pares de clientes postos em lados opostos por uma divisão aceita, e pares que não podem voltar a se fundir (só `cannot_link`). |
+| `divisao.eventos` | `dict` | `splits`, `remerges`, `blocked` e `reanchors`, gravados no `split_events.pkl`. |
 
 Os modelos circulam como **vetores 1-D serializados** (`SerializationTool.serialize_model`) e são carregados num `nn.Module` com `deserialize_model`.
 
 **Invariantes**, para preservar ao modificar o código:
-1. O id de um cluster vivo é o **menor id de cliente** entre seus membros, e um cluster vivo `k` sempre contém o cliente `k`. O teste `i not in find_cluster_content[i]` em `unite` depende disso.
-2. A soma dos tamanhos dos clusters é igual a `client_num` (verificado em `get_cluster`).
-3. O nº de clusters é monotonicamente **não crescente**.
-4. `psi[i]` é calculado uma vez, a partir da mesma `anchor`.
-5. Todo cluster sorteado na rodada, e todo cluster com mais de um membro, contém só clientes já observados, isto é, com `psi` calculado. Só clusters sorteados se fundem, e todo cliente sorteado é observado antes da fusão; por indução, nenhum cluster unido tem membro sem `psi`. Verificado em 2026-11-04 por esse argumento e por simulação com o código real de `unite`, `bucket` e `inter_cluster_union` (5 seeds × 40 rodadas, zero violações). `cluster_center` depende disso para encontrar o `psi` de todos os membros. A invariante deixa de valer se um dia houver fusão de clusters não sorteados ou cliente sem observação (por exemplo, ao implementar clientes novos). **Com `--drop > 0` ela continua valendo**, porque o sorteio entre os disponíveis só muda quem é sorteado, e todo sorteado é observado antes da fusão; um cliente indisponível não é observado nem funde, e fica no seu cluster. Verificado em 2026-11-09 com execuções pequenas (`--drop 0.3`, `n = 40`): em cada rodada, todo membro de cluster com mais de um cliente já tinha sido sorteado, e as chaves de `psi.pkl` eram exatamente a união dos participantes.
+1. O id de um cluster vivo é o **menor id de cliente** entre seus membros, e um cluster vivo `k` sempre contém o cliente `k`. O teste `i not in membros_do_cluster[i]` em `unir` depende disso. A divisão do CFL a preserva: o lado com o cliente `c` fica com o id `c`, e o outro com o menor id dos seus clientes, cujo cluster está vazio.
+2. A soma dos tamanhos dos clusters é igual a `client_num` (verificado em `registrar_particao`).
+3. Sem divisão do CFL, o nº de clusters é monotonicamente **não crescente**. Com ela, as divisões o aumentam.
+4. `psi[i]` é calculado uma vez, a partir da mesma `ancora`, enquanto não houver reancoragem.
+5. Todo cluster sorteado na rodada, e todo cluster com mais de um membro, contém só clientes já observados, isto é, com `psi` calculado. Só clusters sorteados se fundem, e todo cliente sorteado é observado antes da fusão; por indução, nenhum cluster unido tem membro sem `psi`. Verificado em 2026-11-04 por esse argumento e por simulação com o código de `unir`, `agrupar_por_cluster` e `fundir_clusters` (5 seeds × 40 rodadas, zero violações). `centro_do_cluster` depende disso para encontrar o `psi` de todos os membros. A invariante deixa de valer se um dia houver fusão de clusters não sorteados ou cliente sem observação (por exemplo, ao implementar clientes novos). **Com `--drop > 0` ela continua valendo**, porque o sorteio entre os disponíveis só muda quem é sorteado, e todo sorteado é observado antes da fusão; um cliente indisponível não é observado nem funde, e fica no seu cluster. Verificado em 2026-11-09 com execuções pequenas (`--drop 0.3`, `n = 40`): em cada rodada, todo membro de cluster com mais de um cliente já tinha sido sorteado, e as chaves de `psi.pkl` (que o `-split` já não grava; hoje, as linhas não NaN do `psi_cos.pkl`) eram exatamente a união dos participantes.
 
-### 4.6 Trainers (`trainer.py`): os "clientes"
+### 4.6 O treinador (`treino.py`): os "clientes"
 
-Cada Trainer herda de `fedlab.SerialTrainer` e simula **todos os clientes** com um único `nn.Module` (`self._model`), recarregando os pesos de cada cliente antes de treinar. Interface que o `StandaloneServer` espera:
+O `TreinadorClientes` herda de `fedlab.SerialTrainer` e simula **todos os clientes** com um único `nn.Module` (`self._model`), recarregando os pesos de cada cliente antes de calcular o `Ψ` ou treinar. Serve para MNIST, CIFAR-10 e CIFAR-100 (lê as partições gravadas em `args.save_dir`, qualquer que seja o cenário de dados). Interface que o `ServidorStoCFL` espera:
 
 | Membro | Uso |
 |---|---|
-| `client_num` | nº total de clientes |
-| `observe(ids, anchor) → [ψ]` | Fase 1 |
-| `dataset_representation(trainer, anchor, loader) → Ψ` | função do módulo `trainer.py`, usada por todos os `observe`: gradiente normalizado na âncora, sem treino |
-| `train(ids, modelos_cluster, gmodel) → (modelos_cluster_treinados, globais_treinados)` | Fase 3 |
-| `train_alone_prox(params, gmodel, loader)` | treino com termo proximal `0.5·μ·‖w−w_g‖²` |
-| `_train_alone(params, loader)` | treino local simples |
-| `get_test_dataloader(cid)` | avaliação (só com `--train 1`) |
-| `get_batches(id, batch_size, type)` | só no `RotatedMNISTTrainer`: os lotes de um cliente (ou de um teste), lidos do disco uma vez e guardados em memória |
-| `evaluate(ids, model, crit)` | só em `StoCFL-FCC.py` com `--train 1` |
-| `dataset.pre_process()` | só em `StoCFL-FCC.py` com `--process 1` |
+| `client_num` | nº total de clientes (atributo do `SerialTrainer`) |
+| `observar(ids, ancora) → [ψ]` | Fase 1 |
+| `calcular_psi(treinador, ancora, lotes) → Ψ` | função do módulo, usada por `observar`: gradiente normalizado na âncora, sem treino |
+| `treinar(ids, modelos_dos_clusters, modelo_global) → (modelos_dos_clusters_treinados, globais_treinados)` | Fase 3 |
+| `_treinar_com_termo_proximal(parametros, modelo_global, lotes)` | treino com termo proximal `0.5·μ·‖w−w_g‖²` |
+| `_treinar_sozinho(parametros, lotes)` | treino local simples |
+| `obter_lotes_de_teste(grupo)` | avaliação (só com `--train 1`) |
+| `obter_lotes(id, tamanho_do_lote, tipo)` | os lotes de um cliente (ou de um teste), lidos do disco uma vez e guardados em memória |
 
-Todos usam `SGD(lr=args.lr)` **sem momentum** (`self.optimizer` compartilhado, sem estado, então compartilhar não causa problema).
+Usa `SGD(lr=args.lr)` **sem momentum** (`self.otimizador`, sem estado, então compartilhar não causa problema). O `TreinadorClientesNaGPU` (`--gpu_server 1`, D-066) devolve os modelos treinados e os `Ψ` na GPU, sem a cópia para a CPU que o `SerializationTool` faz.
 
-| Trainer | Linha | Cenário | Clientes | Ground truth (id → grupo) | Dados da observação | Batch de treino |
-|---|---|---|---|---|---|---|
-| `FEMNISTTrainer` | [trainer.py:34](StoCFL/trainer.py#L34) | FEMNIST (LEAF) | `--client_num` (3597) | não há | dataset inteiro, lote `obbs` | `batch_size` |
-| `ShiftedMNISTTrainer` | [trainer.py:117](StoCFL/trainer.py#L117) | MNIST com rótulo `(y+s) % 10`, `s ∈ {0,3,6,9}` | 400 (fixo) | `cid // 100` | 80% dos dados do cliente (`random_split`), lote cheio | **batch cheio** (ignora `batch_size`) |
-| `RotatedMNISTTrainer` | [trainer.py:231](StoCFL/trainer.py#L231) | Rotated MNIST **ou** CIFAR (via `args.dataset`) | `args.n` | `⌊cid·k/n⌋` | dataset inteiro, lote `obbs` | `batch_size` |
-| `LabelSkewMNISTTrainer` | [trainer.py:318](StoCFL/trainer.py#L318) | label skew: `k=4` grupos de classes `[0,1,2],[3,4],[5,6],[7,8,9]`; `k=10` um grupo por classe | ~400 (k=4) / ~1000 (k=10) | blocos contíguos de ~100 | dataset inteiro, lote `batch_size` | `batch_size` |
-| `FeatureSkewHybridMNISTTrainer` | [trainer.py:416](StoCFL/trainer.py#L416) | 100 clientes MNIST + 100 FashionMNIST | 200 (fixo) | `cid < 100` → MNIST | dataset inteiro, lote cheio | `batch_size` |
+**Cache de lotes** ([treino.py:45](../projetos/clusterizacao-fl/clusterizacao_fl/treino.py#L45), D-049). `obter_lotes(id, tamanho_do_lote, tipo)` guarda em `self.lotes_em_memoria`, por `(id, tamanho_do_lote, tipo)`, a lista de lotes `(dados, rótulos)` que o `DataLoader` do particionador produz, e `observar`, `treinar` e `obter_lotes_de_teste` passam a usá-la. O arquivo de cada cliente e de cada teste é lido **uma vez por execução**; antes, era relido e reempilhado a cada chamada (duas vezes por cliente sorteado por rodada no treino, e duas vezes por cluster avaliado no teste). Como os arquivos não mudam durante a execução e o `DataLoader` não embaralha, os lotes são sempre os mesmos, e os resultados ficam idênticos bit a bit. Os lotes ficam na CPU e vão para a GPU a cada uso. Custo: a memória dos dados usados (~190 MB para o MNIST com `--dirichlet_alpha`, em que cada imagem está num só cliente; ~750 MB por 240 clientes de 1.000 amostras no Rotated MNIST com `k = 4`, e ~3 GB com `k = 16`). Testes em `tests/test_cache_de_lotes.py`.
 
-**Cache de lotes no `RotatedMNISTTrainer`** ([trainer.py:244](StoCFL/trainer.py#L244), D-049). `get_batches(id, batch_size, type)` guarda em `self.batches`, por `(id, batch_size, type)`, a lista de lotes `(dados, rótulos)` que o `DataLoader` do particionador produz, e `observe`, `train` e `get_test_dataloader` passam a usá-la. O arquivo de cada cliente e de cada teste é lido **uma vez por execução**; antes, era relido e reempilhado a cada chamada (duas vezes por cliente sorteado por rodada no treino, e duas vezes por cluster avaliado no teste). Como os arquivos não mudam durante a execução e o `DataLoader` não embaralha, os lotes são sempre os mesmos, e os resultados ficam idênticos bit a bit (regressão em 4.11). Os lotes ficam na CPU e vão para a GPU a cada uso, como antes. Custo: a memória dos dados usados (~190 MB para o MNIST com `--dirichlet_alpha`, em que cada imagem está num só cliente; ~750 MB por 240 clientes de 1.000 amostras no Rotated MNIST com `k = 4`, e ~3 GB com `k = 16`). Os outros Trainers não têm cache. Testes em `tests/test_trainer_cache.py`.
+A observação é **um único gradiente** em todo o dataset do cliente, acumulado por lotes, então o tamanho do lote não muda o resultado (diferença de ~1e-8 no teste). O modelo fica em modo `eval`, para que um dropout do modelo não torne `Ψ` aleatório: o artigo define `Ψ` como função de `D`, sem mencionar dropout.
 
-A observação é **um único gradiente** em todo o dataset do cliente, acumulado por lotes, então o tamanho do lote não muda o resultado (diferença de ~1e-8 no teste). O modelo fica em modo `eval`, para que o dropout do `CNN_FEMNIST` não torne `Ψ` aleatório: o artigo define `Ψ` como função de `D`, sem mencionar dropout.
+### 4.7 Dados (`dados/`) e modelos (`modelos/`)
 
-### 4.7 Dados (`datasets.py`) e modelos
+Os particionadores geram, com `--process 1`, um arquivo `data{cid}.pkl` (um `ConjuntoDeDados`) por cliente em `save_dir/train/` e um `data{g}.pkl` por grupo em `save_dir/test/`. Depois, `ParticionadorBase.carregar_lotes(id, tamanho_do_lote, tipo)` faz `torch.load` **do disco a cada chamada** e cria um `DataLoader` **sem shuffle** (`tamanho_do_lote=None` = um lote com o dataset inteiro); o `TreinadorClientes` só o chama uma vez por cliente e por teste e guarda os lotes em memória (4.6). A leitura também entende os arquivos gravados antes da D-103, em que a classe se chamava `datasets.BaseDataset` ([dados/conjunto.py](../projetos/clusterizacao-fl/clusterizacao_fl/dados/conjunto.py)).
 
-Os Partitioners geram, em `--process 1`, um arquivo `data{cid}.pkl` (um `BaseDataset`) por cliente em `save_dir/train/` e um `data{g}.pkl` por grupo em `save_dir/test/`. Depois, `get_data_loader(id, batch_size, type)` faz `torch.load` **do disco a cada chamada** e cria um `DataLoader` **sem shuffle** (`batch_size=None` = batch com o dataset inteiro). O `RotatedMNISTTrainer` só o chama uma vez por cliente e por teste, e guarda os lotes em memória (`get_batches`, 4.6); os outros Trainers continuam lendo o disco a cada chamada.
-
-| Classe | Linha | Geração |
+| Classe ou função | Onde | Geração |
 |---|---|---|
-| `BaseDataset` | [datasets.py:23](StoCFL/datasets.py#L23) | Dataset trivial `(x, y)`. |
-| `RotatedMNIST` | [datasets.py:147](StoCFL/datasets.py#L147) | `pre_process`: para cada θ em `thetas` (default {0, 90, 180, 270}; o script passa `k` ângulos igualmente espaçados, `360·i/k`), faz `random_slicing` do MNIST inteiro em `shards` partes IID. Cliente `cid = índice_θ·shards + shard`. Teste: 1 arquivo por θ. `pre_process_dirichlet(n, α, seed)` ([:188](StoCFL/datasets.py#L188), com `--dirichlet_alpha`): **rótulos non-IID, sem rotação**. Divide o MNIST de treino inteiro entre os `n` clientes com `dirichlet_partition` e grava um só teste, o MNIST de teste inteiro (`test/data0.pkl`), no mesmo formato de arquivos; por isso o script exige `k = 1`, e o `RotatedMNISTTrainer` e o `get_test_dataloader` funcionam sem mudança. |
-| `dirichlet_partition(targets, n, α, seed, min_require_size=50)` | [datasets.py:13](StoCFL/datasets.py#L13) | Para cada classe, sorteia proporções `~ Dir(α)` entre os `n` clientes, com o balanceamento do FedLab (cliente que já passou de `amostras/n` não recebe mais), e repete até todo cliente ter `min_require_size` amostras (`hetero_dir_partition` do `fedlab` 1.2.1, o mesmo algoritmo do `DirichletPartitioner` usado pelo D-PRIDE). Semeia o `np.random` global com a `seed` e **restaura o estado** ao sair, então é determinística por `(α, seed)` e não muda o resto da execução. **Não limita as tentativas**: com `α` pequeno pode demorar ou não terminar (com `n = 240` e `min_require_size = 50`, `α` = 0.5 e 1.0 terminam; `α = 0.1` não foi testado aqui, e a regra do D-PRIDE falha nele; [plano](plano-dropout-treino-stocfl.md), seção 4). Testes em `tests/test_dirichlet.py`. |
-| `RotatedCIFAR10Partitioner` | [datasets.py:270](StoCFL/datasets.py#L270) | Igual, com θ ∈ {0, 180}, normalização `(0.5, 0.5, 0.5)`, baixa o CIFAR. |
-| `ShiftedMNISTPartitioner` | [datasets.py:216](StoCFL/datasets.py#L216) | Shifts {0,3,6,9} × `shards=100`. |
-| `HybridMNISTPartitioner` | [datasets.py:34](StoCFL/datasets.py#L34) | 100 partes IID do MNIST (ids 0–99) + 100 do FashionMNIST (ids 100–199); o teste usa os datasets torchvision originais. |
-| `ComplexMNISTPartitioner` | [datasets.py:93](StoCFL/datasets.py#L93) | ⚠️ Não usado e quebrado (`label_skew_parition(..., slice=50)` não aceita `slice`). |
+| `ConjuntoDeDados` | `dados/conjunto.py` | Dataset trivial `(x, y)` em memória (era `BaseDataset`). |
+| `ParticionadorBase` | `dados/conjunto.py` | Lê as partições de `save_dir`; as classes abaixo herdam dela e só acrescentam a geração. |
+| `MNISTRotacionado` | `dados/rotacao.py` | `gerar_particoes(angulos, fatias)`: para cada ângulo (o pipeline passa `k` ângulos igualmente espaçados, `360·i/k`; padrão {0, 90, 180, 270}), faz `random_slicing` do MNIST inteiro em `fatias` partes IID. Cliente `cid = índice_do_ângulo·fatias + fatia`. Teste: 1 arquivo por ângulo. |
+| `CIFAR10Rotacionado` | `dados/rotacao.py` | Igual, com ângulos {0, 180}, normalização `(0.5, 0.5, 0.5)`, baixa o CIFAR-10. |
+| `MNISTDirichlet`, `CIFAR100Dirichlet` | `dados/dirichlet.py` | `gerar_particoes(n, alpha, seed)` (com `--dirichlet_alpha`): **rótulos non-IID, sem rotação**. Divide o treino inteiro entre os `n` clientes com `particionar_dirichlet` e grava um só teste, o conjunto de teste inteiro (`test/data0.pkl`), no mesmo formato de arquivos; por isso o pipeline exige `k = 1`. |
+| `particionar_dirichlet(rotulos, n, α, seed, tamanho_minimo=50, num_classes=10)` | `dados/dirichlet.py` | Para cada classe, sorteia proporções `~ Dir(α)` entre os `n` clientes, com o balanceamento do FedLab (cliente que já passou de `amostras/n` não recebe mais), e repete até todo cliente ter `tamanho_minimo` amostras (`hetero_dir_partition` do `fedlab` 1.2.1, o mesmo algoritmo do `DirichletPartitioner` usado pelo D-PRIDE). Semeia o `np.random` global com a `seed` e **restaura o estado** ao sair, então é determinística por `(α, seed)` e não muda o resto da execução. **Não limita as tentativas**: com `α` pequeno pode demorar ou não terminar (com `n = 240` e `tamanho_minimo = 50`, `α` = 0.5 e 1.0 terminam; `α = 0.1` não foi testado aqui, e a regra do D-PRIDE falha nele; [plano](plano-dropout-treino-stocfl.md), seção 4). Testes em `tests/test_dirichlet_e_avaliacao.py`. |
+| `gerar_particoes_mnist`, `_cifar10`, `_cifar100` e `fatias_misturadas` | `dados/grupos_de_rotulos.py` | `--label_groups 1` (D-061, D-092, D-093, D-095): grupos de classes com gabarito. O cliente `cid` fica no grupo `⌊cid·k/n⌋` e recebe uma fatia IID das amostras de treino das classes do grupo. MNIST e CIFAR-10: 4 grupos `GRUPOS_DE_CLASSES` ({0,1,2}, {3,4}, {5,6}, {7,8,9}); CIFAR-100: `k` blocos contíguos de `20/k` superclasses. Com `--mix q`, uma fração `q` das amostras de cada grupo vai para todos os clientes (`fatias_misturadas`). |
 
 Cada grupo de rotação usa **as mesmas 60.000 (ou 50.000) imagens**, só que rotacionadas e com outra partição aleatória. Por cliente: MNIST tem `60000 / (n/k)` amostras (`k = 4` por padrão) e CIFAR tem `50000 / (n/2)`. Com `--dirichlet_alpha`, cada imagem vai para um só cliente e os tamanhos variam (média `60000 / n`; os números das 20 partições de `n = 240` estão em 4.11).
 
 | Modelo | Arquivo | Arquitetura | Usado em |
 |---|---|---|---|
-| `SimpleLinear` | [models/linear.py](StoCFL/models/linear.py) | MLP 784→2048→10 + `log_softmax` (CE sobre log_softmax é equivalente) | MNIST (todos os cenários) |
-| `CNN_CIFAR10` | [models/cnn.py:83](StoCFL/models/cnn.py#L83) | conv5(6)→pool→conv5(16)→pool→120→10 | Rotated CIFAR |
-| `CNN_CIFAR100` | models/cnn.py | conv3(32)→pool→conv3(64)→pool→conv3(128)→pool→256→100, sem BatchNorm (D-071) | CIFAR-100 Dirichlet, só no `StoCFL-FCC+CFL-split.py` |
-| `CNN_FEMNIST` | [models/cnn.py:13](StoCFL/models/cnn.py#L13) | conv3(32)→conv3(64)→pool→dropout(0.5)→9216→128→62 | FEMNIST |
-| `CNN_MNIST`, `AlexNet_CIFAR10` | models/cnn.py | importados, não usados | — |
-| `models/model.py` | — | duplicatas (ConvNet, MLP, ...) | não usado |
+| `MLPMnist` | [modelos/linear.py](../projetos/clusterizacao-fl/clusterizacao_fl/modelos/linear.py) | MLP 784→2048→10 + `log_softmax` (CE sobre log_softmax é equivalente) | MNIST (todos os cenários de dados) |
+| `CNNCifar10` | [modelos/cnn.py:6](../projetos/clusterizacao-fl/clusterizacao_fl/modelos/cnn.py#L6) | conv5(6)→pool→conv5(16)→pool→120→10 | CIFAR-10 (rotação e grupos de classes) |
+| `CNNCifar100` | [modelos/cnn.py:29](../projetos/clusterizacao-fl/clusterizacao_fl/modelos/cnn.py#L29) | conv3(32)→pool→conv3(64)→pool→conv3(128)→pool→256→100, sem BatchNorm (D-071) | CIFAR-100 |
 
-### 4.8 `functional.py` e `availability.py`
+Os nomes anteriores eram `SimpleLinear`, `CNN_CIFAR10` e `CNN_CIFAR100`. A ordem de criação das camadas, que define a inicialização dos pesos para uma mesma semente, não mudou.
 
-| Função | Linha | Uso |
+### 4.8 Similaridade, avaliação, disponibilidade e sementes
+
+| Função | Onde | Uso |
 |---|---|---|
-| `Availability(n, drop, rounds, seed).step()` | [availability.py:25](StoCFL/availability.py#L25) | Processo de disponibilidade dos clientes, com retorno (dropout, [plano](plano-dropout-stocfl.md) e D-032). `step()` é chamado uma vez por rodada e devolve `up[c]` para os `n` clientes: cada cliente disponível cai com probabilidade `drop` e fica fora `L ~ U{1..rounds}` rodadas; a rodada seguinte à ausência é de retorno (disponível, sem sorteio), então a ausência consecutiva nunca passa de `rounds`. Gerador próprio (`random.Random("drop-{seed}")`), sem `torch` e sem consumir o gerador global; com `drop = 0` devolve todos disponíveis sem sorteio. Valida `0 ≤ drop < 1` e `rounds ≥ 1` (`ValueError`). Disponibilidade média `1 / (1 + d·ℓ)`, com `ℓ = (L_max + 1)/2` (0,645 com `d = 0,1` e `L_max = 10`). **Usado pelo `StoCFL-FCC+CFL.py`** (`self.availability`, 4.4); os outros dois scripts ainda não o usam (4.2). Testes: `../../.venv/bin/python -m unittest tests/test_availability.py -v`, a partir de `projetos/StoCFL/`. |
-| `cosine_sim(a, b)` | [functional.py:54](StoCFL/functional.py#L54) | Cosseno (eps=1e-6). **Métrica de similaridade usada.** |
-| `dt_matrix(lista)` | [functional.py:77](StoCFL/functional.py#L77) | Matriz triangular superior de `cosine_sim`. A linha comentada permite trocar para `dt`. |
-| `dt(a, b)` | [functional.py:59](StoCFL/functional.py#L59) | Alternativa (norma mínima no segmento entre gradientes normalizados, estilo MGDA). Não usada. |
-| `cluster_center(psi, membros)` | [functional.py:86](StoCFL/functional.py#L86) | Centro do cluster: média dos `ψ` de todos os membros (Eq. 2). |
-| `parse_matrix(M, ids, descending)` | [functional.py:90](StoCFL/functional.py#L90) | Converte a matriz em `{"a,b": sim}` com os **ids de cluster** e devolve as chaves ordenadas. |
-| `evaluate_recall(model, crit, loader)` | [functional.py:103](StoCFL/functional.py#L103) | Avaliação usada pelo `StoCFL-FCC+CFL.py`: devolve `(loss, acc, recall)`, com `loss` e `acc` calculados como no `evaluate` do FedLab (loss somada sobre os lotes, acertos / total; idênticos bit a bit, conferido no teste e na regressão) e `recall[c]` = acertos da classe `c` / amostras de `c` (`None` se o teste não tem `c`). Uma só passada pelo teste. Com o `recall` e a distribuição de rótulos de um cluster dá para calcular a acurácia ponderada pela distribuição do cluster, que o teste global balanceado não mede (D-045). |
-| `setup_seed(seed)` | [functional.py:197](StoCFL/functional.py#L197) | Seeds de torch/cuda/numpy/random + `cudnn.deterministic`. |
-| `quadprog`, `optim_lambdas` | :14, :28 | Resto de MGDA (cvxopt). Não usados, mas exigem `cvxopt` no import. |
-| `evaluate_personalization` | :127 | ⚠️ Quebrado (desempacota 4 listas em 2 variáveis; `range(lista)`). Não usado. |
-| `evaluate_fairness`, `MnistRotated` | :137, :146 | Não usados. |
+| `Disponibilidade(n, drop, rodadas, seed).avancar()` | [disponibilidade.py:24](../projetos/clusterizacao-fl/clusterizacao_fl/disponibilidade.py#L24) | Processo de disponibilidade dos clientes, com retorno (dropout, [plano](plano-dropout-stocfl.md) e D-032). `avancar()` é chamado uma vez por rodada e devolve `disponivel[c]` para os `n` clientes: cada cliente disponível cai com probabilidade `drop` e fica fora `L ~ U{1..rodadas}` rodadas; a rodada seguinte à ausência é de retorno (disponível, sem sorteio), então a ausência consecutiva nunca passa de `rodadas`. Gerador próprio (`random.Random("drop-{seed}")`), sem `torch` e sem consumir o gerador global; com `drop = 0` devolve todos disponíveis sem sorteio. Valida `0 ≤ drop < 1` e `rodadas ≥ 1` (`ValueError`). Disponibilidade média `1 / (1 + d·ℓ)`, com `ℓ = (L_max + 1)/2` (0,645 com `d = 0,1` e `L_max = 10`). Usado pelo `ServidorStoCFL` (`self.disponibilidade`, 4.4). Testes: `../../.venv/bin/python -m unittest discover -s tests -t . -v`, a partir de `projetos/clusterizacao-fl/`. |
+| `cosseno(a, b)` | [similaridade.py:5](../projetos/clusterizacao-fl/clusterizacao_fl/similaridade.py#L5) | Cosseno (eps=1e-6). **Métrica de similaridade usada.** |
+| `matriz_de_cossenos(vetores)` | [:10](../projetos/clusterizacao-fl/clusterizacao_fl/similaridade.py#L10) | Matriz triangular superior de `cosseno`, em float32 na CPU (o caminho do servidor sem `--gpu_server`). |
+| `matriz_de_cossenos_em_bloco(vetores)` | [:23](../projetos/clusterizacao-fl/clusterizacao_fl/similaridade.py#L23) | Matriz completa dos cossenos num produto de matrizes, em float64, no dispositivo dos vetores (a GPU com `--gpu_server 1`). Também calcula o `psi_cos.pkl` e o cosseno dos `dW` do CFL. |
+| `centro_do_cluster(psi, membros)` | [:33](../projetos/clusterizacao-fl/clusterizacao_fl/similaridade.py#L33) | Centro do cluster: média dos `ψ` de todos os membros (Eq. 2). |
+| `ordenar_pares(matriz, ids, decrescente)` | [:38](../projetos/clusterizacao-fl/clusterizacao_fl/similaridade.py#L38) | Converte a matriz em `{"a,b": sim}` com os **ids de cluster** e devolve as chaves ordenadas. |
+| `avaliar_com_recall(modelo, criterio, lotes)` | [avaliacao.py:5](../projetos/clusterizacao-fl/clusterizacao_fl/avaliacao.py#L5) | Devolve `(perda, acurácia, recall)`, com `perda` e `acurácia` calculadas como no `evaluate` do FedLab (perda somada sobre os lotes, acertos / total; idênticas bit a bit, conferido no teste e na regressão) e `recall[c]` = acertos da classe `c` / amostras de `c` (`None` se o teste não tem `c`). Uma só passada pelo teste. Com o `recall` e a distribuição de rótulos de um cluster dá para calcular a acurácia ponderada pela distribuição do cluster, que o teste global balanceado não mede (D-045). |
+| `fixar_sementes(seed)` | [sementes.py:8](../projetos/clusterizacao-fl/clusterizacao_fl/sementes.py#L8) | Seeds de torch/cuda/numpy/random. |
 
-O `os` usado pelos scripts principais chega via `from functional import *`.
+O `evaluate_fairness`, o `evaluate_personalization` (quebrado), o `MnistRotated`, o `dt` (alternativa MGDA) e o resto do MGDA (`quadprog`, `optim_lambdas`, que exigiam `cvxopt`) do `functional.py` antigo foram removidos na D-103.
 
 ### 4.9 Variáveis e impacto no resultado
 
@@ -625,105 +638,108 @@ O `os` usado pelos scripts principais chega via `from functional import *`.
 | `--obbs` | Lote usado só para acumular o gradiente de `Ψ` (`None` = dataset inteiro). Não muda o resultado; serve para caber na memória. | — | — |
 | `--lr` | lr do SGD de treino. | Treino mais rápido ou instável. | O inverso. |
 | `--epochs` | Épocas locais no treino do cluster e do global. | Mais progresso por rodada, mais *client drift*. | O inverso. |
-| `--batch_size` | Batch do treino local. Em `StoCFL-FCC+CFL.py` **omitir o argumento** (`None`) dá batch cheio, que é o que o artigo usa no Rotated MNIST. | Menos passos por época. | Mais passos e mais ruído. |
+| `--batch_size` | Batch do treino local. Omitir o argumento (`None`) dá batch cheio, que é o que o artigo usa no Rotated MNIST. | Menos passos por época. | Mais passos e mais ruído. |
 | `--train` | `0` = só clusterização; `1` = também treina. | — | — |
-| `--drop` (só FCC+CFL) | `d`: probabilidade de um cliente disponível cair em cada rodada, em `[0, 1)` (dropout com retorno, 4.1). `0` (padrão) desliga tudo, inclusive o gerador de disponibilidade. | Mais clientes indisponíveis por rodada e **atraso maior** na observação deles. Só com `num_per_round` grande o nº de participantes cai de fato (simulação do [plano](plano-dropout-stocfl.md): `m = 100%`, `d = 0,1`, `L_max = 10` dá 157,5 participantes em vez de 240). Quem tem ausências longas participa menos. Medido (4.11): na clusterização sem treino, só **atrasa** a rodada estável, com ARI final igual (D-037); com treino e rótulos Dirichlet, não muda o modelo global, muda menos de meio ponto a acurácia ponderada dos modelos de cluster, atrasa a convergência de 2 a 7 rodadas e, com `num_per_round` grande, deixa mais clusters e menores (D-055). | Menos quedas; `0` volta ao comportamento sem dropout. |
-| `--drop_rounds` (só FCC+CFL) | `L_max`: cada ausência dura `L ~ U{1, …, L_max}` rodadas (um sorteio por queda). Padrão `1`. Não confundir com `--tau`, que é o limiar de cosseno. | Ausências mais longas e disponibilidade média menor: `1 / (1 + d·(L_max + 1)/2)`. | `1`: toda ausência dura uma rodada. Só tem efeito com `--drop > 0`. |
+| `--drop` | `d`: probabilidade de um cliente disponível cair em cada rodada, em `[0, 1)` (dropout com retorno, 4.1). `0` (padrão) desliga tudo, inclusive o gerador de disponibilidade. | Mais clientes indisponíveis por rodada e **atraso maior** na observação deles. Só com `num_per_round` grande o nº de participantes cai de fato (simulação do [plano](plano-dropout-stocfl.md): `m = 100%`, `d = 0,1`, `L_max = 10` dá 157,5 participantes em vez de 240). Quem tem ausências longas participa menos. Medido (4.11): na clusterização sem treino, só **atrasa** a rodada estável, com ARI final igual (D-037); com treino e rótulos Dirichlet, não muda o modelo global, muda menos de meio ponto a acurácia ponderada dos modelos de cluster, atrasa a convergência de 2 a 7 rodadas e, com `num_per_round` grande, deixa mais clusters e menores (D-055). | Menos quedas; `0` volta ao comportamento sem dropout. |
+| `--drop_rounds` | `L_max`: cada ausência dura `L ~ U{1, …, L_max}` rodadas (um sorteio por queda). Padrão `1`. Não confundir com `--tau`, que é o limiar de cosseno. | Ausências mais longas e disponibilidade média menor: `1 / (1 + d·(L_max + 1)/2)`. | `1`: toda ausência dura uma rodada. Só tem efeito com `--drop > 0`. |
 
 **Como escolher τ na prática:** rode com `--train 0` e veja `cos_rec*.log`, que lista os pares de clusters ordenados por similaridade. Escolha τ no "vão" entre as similaridades intragrupo (altas) e intergrupo (baixas). Valores do artigo: `0.5` (Rotated/Shifted/Hybrid), o padrão dos scripts, e `0.55` e `0.60` (FEMNIST/FedCelebA). A ablação do artigo (cenário com 8 clusters reais, rotação × rótulos) mostra o efeito: `τ > 0.76` separa por feature **e** label, e `τ < 0.67` separa só por label e ignora a rotação. Um τ maior dá clusters mais finos (4.15.6). Com rótulos non-IID por Dirichlet (`--dirichlet_alpha`) **não há vão**: o nº de clusters cresce de forma contínua com `τ`, e o `τ` da simulação do dropout com treino (0.84683) foi escolhido por Monte Carlo contra um gabarito construído (4.11, D-046).
 
 #### Variáveis de cenário e infraestrutura
 
-| Variável | Script | Efeito |
+| Variável | Efeito |
+|---|---|
+| `--cenario` | `stocfl`, `cfl` ou `stocfl_cfl_tardio` (D-103): fixa `--split`, `--stocfl`, `--after_split` e `--split_from` (4.2). Obrigatório. |
+| `--n` | Nº de clientes. Precisa ser divisível por `k` (4 no mnist por padrão, 2 no cifar). Mais clientes = menos dados por cliente = ψ mais ruidoso. Faz parte do nome do diretório de dados. |
+| `--dataset` | `mnist` define `MLPMnist` e `k = 4` por padrão (rotações {0,90,180,270}); `cifar` define `CNNCifar10` e `k = 2` (rotações {0,180}); `cifar100` define `CNNCifar100` e `k = 1` (Dirichlet; ou `k` grupos de superclasses com `--label_groups`). |
+| `--k` | Nº de grupos de rotação (D-029). Default 4 (mnist) ou 2 (cifar), que mantêm os nomes antigos de dados e logs. No mnist, outro `k` gera `k` ângulos igualmente espaçados (`k = 8`: 0°, 45°, ...) e acrescenta `_k{k}` à pasta de dados e `-k{k}` à pasta de logs. No cifar só vale 2. Exige `n % k == 0`. |
+| `--dirichlet_alpha` | `α` do Dirichlet: **rótulos non-IID, sem rotação** (`MNISTDirichlet` e `CIFAR100Dirichlet`, 4.7). Padrão `None`, que mantém a partição por rotação, sem nenhuma mudança (regressão V7 em 4.11). Exige `--dataset mnist` ou `cifar100`, `--k 1` e `α > 0`. `α` menor = clientes com menos classes (maior classe com ~43% das amostras do cliente com `α = 0.5` e ~32% com `α = 1.0`, contra 10% no IID). Acrescenta `_a{α}` à pasta de dados e `-a{α}` à de logs. Não há gabarito de grupos: o nº de clusters é resultado, e o `τ` vira um botão de granularidade ([plano](plano-dropout-treino-stocfl.md), seção 4). |
+| `--label_groups` | `1` dá rótulos non-IID por grupos disjuntos de classes, com gabarito: o cliente `cid` fica no grupo `⌊cid·k/n⌋` e recebe uma fatia IID das amostras de treino das classes do grupo, e o teste do grupo `g` tem as amostras de teste dessas classes. No `mnist`, `k = 4` grupos {0,1,2}, {3,4}, {5,6} e {7,8,9} (`gerar_particoes_mnist`, D-061). No `cifar`, o CIFAR-10 sem rotação com os mesmos 4 grupos e `--k 4` (`gerar_particoes_cifar10`, D-095; o `k = 2` padrão continua sendo o Rotated CIFAR-10). No `cifar100`, `k` divisor de 20 grupos de superclasses, em blocos contíguos de `20/k` superclasses (`gerar_particoes_cifar100`, D-092): com `k = 4`, 25 classes por grupo; com `k = 20`, uma superclasse (5 classes). Não combina com `--dirichlet_alpha`. Pastas `rotated_mnist_<n>_<seed>_lg`, `rotated_cifar_<n>_<seed>_k4_lg` e `rotated_cifar100_<n>_<seed>_k<k>_lg`. |
+| `--mix` | Com `--label_groups 1`, a mistura `q` em `(0, 1]` (D-093; padrão 0). As amostras de cada grupo são embaralhadas: uma fração `1 − q` vai em fatias IID para os clientes do grupo, e o resto é espalhado por igual entre todos os `n` clientes (`fatias_misturadas`). Cada amostra continua sendo usada uma vez. Com grupos de tamanho igual, cada cliente fica com `1 − q + q/k` das amostras do próprio grupo; `q = 0` são os grupos disjuntos (bit a bit iguais aos da D-061 e da D-092), e `q = 1` são clientes IID, sem grupos. O teste de cada grupo não muda. Pastas com `_m<q>`. |
+| `--stocfl` | `0` roda o CFL isolado (D-097; padrão 1): todos os clientes vão para um cluster na rodada 0, o StoCFL não funde mais nada e todo cluster com 2+ membros é candidato do CFL, sem o filtro de `τ` (que não é usado). O critério, a divisão, o treino e a avaliação não mudam. Exige `--split 1` e `--after_split none`, porque sem fusões as variantes não fazem diferença. A pasta de logs termina em `-cflonly`. Os `Ψ` continuam observados na rodada 0, só para o `psi_cos.pkl`. |
+| `--split_from` | O CFL tardio (D-098; padrão 0, que faz o mesmo de antes): nas rodadas 0 a R − 1, o StoCFL agrupa sozinho e o `passo_de_divisao` não roda; a partir da rodada R (contada do 0), o CFL pode dividir os clusters com algum par de `Ψ` de cosseno ≤ `τ`. As normas continuam gravadas desde a rodada 0. Exige `--split 1`, `--stocfl 1` e `0 < R < com_round`. A pasta de logs ganha `-from<R>` depois da variante. |
+| `--gpu_server` | `1` deixa na GPU os vetores do servidor (`Ψ`, modelos de cluster e global, `ΔW`, FedAvg e cossenos), e os cossenos entre centros viram um produto de matrizes em float64, em vez do laço `matriz_de_cossenos` em float32 na CPU. Padrão `0`, que mantém o código anterior. Não é idêntico bit a bit ao `0` (D-066; verificação em 4.11). Exige GPU. |
+| `--seed` | Seeds e **partição dos dados** (está no `save_dir`; no Dirichlet, a seed também semeia o particionador). Sem default: precisa ser passado. |
+| `--process` | `1` gera as partições (rodar uma vez por combinação dataset/n/seed). Padrão `0`: as partições já gravadas são reaproveitadas. |
+
+#### Defaults
+
+| Argumento | Default | Observação |
 |---|---|---|
-| `--n` | FCC+CFL | Nº de clientes. Precisa ser divisível por `k` (4 no mnist por padrão, 2 no cifar). Mais clientes = menos dados por cliente = ψ mais ruidoso. Faz parte do nome do diretório de dados. |
-| `--dataset` | FCC+CFL | `mnist` define `SimpleLinear` e `k = 4` por padrão (rotações {0,90,180,270}); `cifar` define `CNN_CIFAR10` e `k = 2` (rotações {0,180}). |
-| `--k` | FCC+CFL | Nº de grupos de rotação (D-029). Default 4 (mnist) ou 2 (cifar), que mantêm os nomes antigos de dados e logs. No mnist, outro `k` gera `k` ângulos igualmente espaçados (`k = 8`: 0°, 45°, ...) e acrescenta `_k{k}` à pasta de dados e `-k{k}` à pasta de logs. No cifar só vale 2. Exige `n % k == 0`. |
-| `--dirichlet_alpha` | FCC+CFL | `α` do Dirichlet: **rótulos non-IID, sem rotação** (`RotatedMNIST.pre_process_dirichlet`, 4.7). Padrão `None`, que mantém a partição por rotação, sem nenhuma mudança (regressão V7 em 4.11). Exige `--dataset mnist`, `--k 1` e `α > 0`. `α` menor = clientes com menos classes (maior classe com ~43% das amostras do cliente com `α = 0.5` e ~32% com `α = 1.0`, contra 10% no IID). Acrescenta `_a{α}` à pasta de dados e `-a{α}` à de logs. Não há gabarito de grupos: o nº de clusters é resultado, e o `τ` vira um botão de granularidade ([plano](plano-dropout-treino-stocfl.md), seção 4). |
-| `--label_groups` | FCC+CFL-split | `1` dá rótulos non-IID por grupos disjuntos de classes, com gabarito: o cliente `cid` fica no grupo `⌊cid·k/n⌋` e recebe uma fatia IID das amostras de treino das classes do grupo, e o teste do grupo `g` tem as amostras de teste dessas classes. No `mnist`, `k = 4` grupos {0,1,2}, {3,4}, {5,6} e {7,8,9} (`pre_process_label_groups`, D-061). No `cifar`, o CIFAR-10 sem rotação com os mesmos 4 grupos e `--k 4` (`pre_process_cifar10_label_groups`, D-095; o `k = 2` padrão continua sendo o Rotated CIFAR-10). No `cifar100`, `k` divisor de 20 grupos de superclasses, em blocos contíguos de `20/k` superclasses (`pre_process_superclass_groups`, D-092): com `k = 4`, 25 classes por grupo; com `k = 20`, uma superclasse (5 classes). Não combina com `--dirichlet_alpha`. Pastas `rotated_mnist_<n>_<seed>_lg`, `rotated_cifar_<n>_<seed>_k4_lg` e `rotated_cifar100_<n>_<seed>_k<k>_lg`. |
-| `--mix` | FCC+CFL-split | Com `--label_groups 1`, a mistura `q` em `(0, 1]` (D-093; padrão 0). As amostras de cada grupo são embaralhadas: uma fração `1 − q` vai em fatias IID para os clientes do grupo, e o resto é espalhado por igual entre todos os `n` clientes (`mixed_shards`). Cada amostra continua sendo usada uma vez. Com grupos de tamanho igual, cada cliente fica com `1 − q + q/k` das amostras do próprio grupo; `q = 0` são os grupos disjuntos (bit a bit iguais aos da D-061 e da D-092), e `q = 1` são clientes IID, sem grupos. O teste de cada grupo não muda. Pastas com `_m<q>`. |
-| `--stocfl` | FCC+CFL-split | `0` roda o CFL isolado (D-097; padrão 1): todos os clientes vão para um cluster na rodada 0, o StoCFL não funde mais nada e todo cluster com 2+ membros é candidato do CFL, sem o filtro de `τ` (que não é usado). O critério, a divisão, o treino e a avaliação não mudam. Exige `--split 1` e `--after_split none`, porque sem fusões as variantes não fazem diferença. A pasta de logs termina em `-cflonly`. Os `Ψ` continuam observados na rodada 0, só para o `psi_cos.pkl`. |
-| `--split_from` | FCC+CFL-split | O CFL tardio (D-098; padrão 0, que faz o mesmo de antes): nas rodadas 0 a R − 1, o StoCFL agrupa sozinho e o `split_step` não roda; a partir da rodada R (contada do 0), o CFL pode dividir os clusters com algum par de `Ψ` de cosseno ≤ `τ`. As normas continuam gravadas desde a rodada 0. Exige `--split 1`, `--stocfl 1` e `0 < R < com_round`. A pasta de logs ganha `-from<R>` depois da variante. |
-| `--gpu_server` | FCC+CFL-split | `1` deixa na GPU os vetores do servidor (`Ψ`, modelos de cluster e global, `ΔW`, FedAvg e cossenos), e os cossenos entre centros viram um produto de matrizes em float64, em vez do laço `dt_matrix` em float32 na CPU. Padrão `0`, que mantém o código anterior. Não é idêntico bit a bit ao `0` (D-066; verificação em 4.11). Exige GPU. |
-| `--seed` | FCC+CFL, FEMNIST | Seeds e **partição dos dados** (está no `save_dir`; no Dirichlet, a seed também semeia o particionador). Sem default: precisa ser passado. Em FCC.py é fixo `0`. |
-| `--process` | FCC, FCC+CFL | `1` gera as partições (rodar uma vez por combinação dataset/n/seed). Default é `1` em FCC.py e `0` em FCC+CFL. |
-| `--setting` | FCC | `fskewed` / `lskewed` / `shifted` / `rotated`: escolhe o Trainer. |
-| `--k` | FCC | Para `lskewed`, 4 ou 10 grupos (outros valores geram 0 clientes). Em `fskewed` é forçado para 2 (só afeta nomes). Usado no nome do diretório de log. |
-| `--client_num` | FEMNIST | Nº de clientes FEMNIST (3597). |
-| `--dataset` (FCC.py) | FCC | Declarado como `float` (resto de código); só usado pelo `rotated`, que já está quebrado. |
-
-#### Defaults por script
-
-| Arg | FCC.py (default / README) | FCC+CFL.py (default / README) | FEMNIST.py (default) |
-|---|---|---|---|
-| `com_round` | 100 / 100 | — / 200 | — |
-| `num_per_round` | 20 / 20 | — / 20 | — |
-| `batch_size` | 128 / 50 | — / 50 | — |
-| `lr` | 0.01 / 0.1 | 0.1 / 0.1 | — |
-| `epochs` | 5 / 20 | 5 / 5 | — |
-| `mu` | 0.1 / 0.1 | 0.05 / 0.05 | — |
-| `tau` | 0.5 / 0.5 | 0.5 / 0.5 | — |
-| `obbs` | n/a | None | None |
-| `train` | 0 | 1 | 0 |
-| `drop` | n/a | 0.0 | n/a |
-| `drop_rounds` | n/a | 1 | n/a |
-| `dirichlet_alpha` | n/a | None | n/a |
-| `seed` | fixo 0 | — / 0 | — |
+| `n`, `com_round`, `num_per_round`, `seed`, `batch_size` | — | sem default (obrigatórios na prática, menos `batch_size`, que, omitido, dá batch cheio) |
+| `lr` | 0.1 | |
+| `epochs` | 5 | |
+| `mu` | 0.05 | |
+| `tau` | 0.5 | |
+| `obbs` | None | lote do gradiente do `Ψ`; omitido, é o dataset inteiro |
+| `train` | 1 | `0` só clusteriza |
+| `dataset` | `cifar` | `mnist`, `cifar` ou `cifar100` |
+| `process` | 0 | |
+| `drop`, `drop_rounds` | 0.0, 1 | |
+| `dirichlet_alpha` | None | |
+| `label_groups`, `mix` | 0, 0.0 | |
+| `eps1`, `eps2` | None | obrigatórios com divisão (`cfl` e `stocfl_cfl_tardio`) |
+| `gamma_max` | 0.5 | |
+| `gpu_server` | 0 | |
 
 "—" indica argumento sem default (obrigatório na prática).
 
 ### 4.10 Saídas e logs
 
-Todos os scripts criam `./logs/runs-.../` com `os.makedirs`.
+Cada execução cria `logs/runs-split-.../` (em `projetos/StoCFL/logs/`, ver `caminhos.py`) com `os.makedirs`.
 
-| Arquivo | Script | Conteúdo |
-|---|---|---|
-| `rotated_{dataset}.log` / `{setting}-k{k}-time-*.log` / `femnist-seed*.log` | todos | Log principal: args, clientes por rodada, acurácia por cluster e global. No FCC+CFL, `client id this round` lista só os **participantes** (com `--drop > 0`: os disponíveis sorteados, que podem ser menos que `num_per_round` ou nenhum, e então a lista é `[]`). Com `--drop > 0`, cada rodada ganha antes dela a linha `Round {r}/{T}, unavailable [...]`. |
-| `cluster_rec*.log` | todos | **Partição atual** (reescrito toda rodada). |
-| `cos_rec*.log` | todos | Pares de clusters da **última** rodada com fusão possível, ordenados por cosseno. |
-| `psi.pkl` | FCC+CFL | `dict cliente → ψ` (salvo toda rodada). ⚠️ Pode ficar grande: `SimpleLinear` tem ~1,6 M parâmetros, então 200 clientes ≈ 1,3 GB. |
-| `cluster.pkl` | FCC+CFL | Lista com a partição de cada rodada (uma entrada por rodada, inclusive na rodada sem participantes). |
-| `accuracy.pkl` | FCC+CFL | Lista por rodada de `{"cluster": [acc de cada cluster amostrado], "global": [acc do gmodel no teste do grupo de cada cluster], "cluster_recall": [...], "global_recall": [...]}`. As duas últimas chaves (desde 2026-11-10, D-045) têm, na mesma ordem de `cluster`, uma lista com o recall de cada classe no mesmo teste (`evaluate_recall`, 4.8); as duas primeiras não mudaram. A ordem é a dos clusters sorteados em ordem crescente de id, a mesma das linhas `Round r, Cluster c` do log, que trazem o id. Na rodada sem participantes (só com `--drop > 0`), a entrada tem as quatro listas vazias. |
-| `availability.pkl` | FCC+CFL, só com `--drop > 0` | Lista, por rodada, dos ids (`int`, em ordem crescente) dos clientes **indisponíveis**, no mesmo estilo do `cluster.pkl`. É a série de disponibilidade da execução. |
-| `exp_{setting}_logs.pkl` | FCC | `{"cluster": partição por rodada}`, salvo no final. |
-| `timeline.pkl` | só `StoCFL-FCC+CFL-split.py` (experimental) | Por rodada, o que o StoCFL e o CFL fizeram (D-071): `stocfl` (`ran`, `clients`, `observed`, `clusters_before`, `clusters_after`), `cfl` (`ran`, `candidates` = clusters com algum par de `Ψ` ≤ `τ`, `fired` = critério disparado, `accepted`, `rejected`, `reanchor`) e `clusters_end` (depois da divisão). O `cluster.pkl` é gravado **antes** da divisão, então a partição dele tem `clusters_after` clusters. A mesma informação sai numa linha `timeline` do log. |
-| `accuracy_clients.pkl`, `norms.pkl`, `split_events.pkl`, `psi_cos.pkl` | só `StoCFL-FCC+CFL-split.py` (experimental) | Por rodada, a acurácia do modelo do cluster de cada cliente no teste do grupo dele e a do global em cada grupo (`accuracy_clients.pkl`), e as normas do critério do CFL (`‖média ΔW‖`, `max ‖ΔW_i‖`) e o menor cosseno de `Ψ` de cada cluster de 2+ (`norms.pkl`). Também as divisões aceitas e rejeitadas, com os lados e o `α_cross^max`, as refusões (fusões que juntam clientes separados por uma divisão), as fusões bloqueadas e as reancoragens (`split_events.pkl`), e os cossenos entre os `Ψ` na observação e depois de cada reancoragem (`psi_cos.pkl`). Esse script **não** grava o `psi.pkl`, e a pasta dele é `runs-split-...-tau{τ}-{nosplit ou split-<variante>}-time-{...:seg}`, com `τ`, a variante e os segundos no nome. |
+| Arquivo | Conteúdo |
+|---|---|
+| `rotated_{dataset}.log` | Log principal: argumentos, clientes por rodada, acurácia por cluster e global, divisões do CFL e a linha `timeline` de cada rodada. `client id this round` lista só os **participantes** (com `--drop > 0`: os disponíveis sorteados, que podem ser menos que `num_per_round` ou nenhum, e então a lista é `[]`). Com `--drop > 0`, cada rodada ganha antes dela a linha `Round {r}/{T}, unavailable [...]`. |
+| `cluster_rec.log` | **Partição atual** (reescrito toda rodada). |
+| `cos_rec.log` | Pares de clusters da **última** rodada com fusão possível, ordenados por cosseno (não existe no `cfl`, que nunca funde). |
+| `cluster.pkl` | Lista com a partição de cada rodada (uma entrada por rodada, inclusive na rodada sem participantes). É gravada **antes** da divisão do CFL, então a partição dela tem `clusters_after` clusters. |
+| `accuracy.pkl` | Lista por rodada de `{"cluster": [acc de cada cluster amostrado], "global": [acc do modelo global no teste do grupo de cada cluster], "cluster_recall": [...], "global_recall": [...]}`. As duas últimas chaves (desde 2026-11-10, D-045) têm, na mesma ordem de `cluster`, uma lista com o recall de cada classe no mesmo teste (`avaliar_com_recall`, 4.8). A ordem é a dos clusters sorteados em ordem crescente de id, a mesma das linhas `Round r, Cluster c` do log, que trazem o id. Na rodada sem participantes (só com `--drop > 0`), a entrada tem as quatro listas vazias. Só com `--train 1`. |
+| `availability.pkl` | Só com `--drop > 0`: lista, por rodada, dos ids (`int`, em ordem crescente) dos clientes **indisponíveis**, no mesmo estilo do `cluster.pkl`. É a série de disponibilidade da execução. |
+| `timeline.pkl` | Por rodada, o que o StoCFL e o CFL fizeram (D-071): `stocfl` (`ran`, `clients`, `observed`, `clusters_before`, `clusters_after`), `cfl` (`ran`, `candidates` = clusters candidatos, `fired` = critério disparado, `accepted`, `rejected`, `reanchor`) e `clusters_end` (depois da divisão). A mesma informação sai numa linha `timeline` do log. |
+| `accuracy_clients.pkl` | Por rodada, a acurácia do modelo do cluster de cada cliente no teste do grupo dele e a do global em cada grupo (só com `--train 1`). |
+| `norms.pkl` | Por rodada, as normas do critério do CFL (`‖média ΔW‖`, `max ‖ΔW_i‖`) e o menor cosseno de `Ψ` de cada cluster de 2+ (só com `--train 1`; gravadas desde a rodada 0, mesmo antes de `--split_from`). |
+| `split_events.pkl` | As divisões aceitas e rejeitadas, com os lados e o `α_cross^max`, as refusões (fusões que juntam clientes separados por uma divisão), as fusões bloqueadas e as reancoragens. |
+| `psi_cos.pkl` | Os cossenos entre os `Ψ` na observação de clientes novos e depois de cada reancoragem (matriz `n × n`, NaN nos clientes ainda não observados). **Não existe `psi.pkl`:** o `-split.py` já não o gravava (~6,5 MB por cliente em toda rodada) e o pipeline unificado também não (D-103). |
 
-Avaliação em FCC+CFL: cada cluster amostrado é testado no conjunto de teste do grupo do seu **primeiro membro** (`⌊cid·k/n⌋`). O `gmodel` é testado no mesmo conjunto, o que permite comparar a especialização do cluster com o modelo global.
+Avaliação: cada cluster amostrado é testado no conjunto de teste do grupo do seu **primeiro membro** (`⌊cid·k/n⌋`). O modelo global é testado no mesmo conjunto, o que permite comparar a especialização do cluster com o modelo global.
 
-**Nome da pasta de logs do FCC+CFL:** `runs-rotated-{dataset}-n{n}-p{m}-seed{seed}-lambda{mu}[-k{k}][-a{α}][-drop{d}-r{L_max}]-time-{hora}`. O `-k{k}` só aparece com `k` diferente do padrão (D-029), o `-a{α}` só com `--dirichlet_alpha` (por exemplo `-k1-a0.5`; a pasta de dados correspondente é `rotated_mnist_240_<seed>_k1_a0.5`) e o `-drop{d}-r{L_max}` só com `--drop > 0`. ⚠️ A hora tem só minutos (`%m-%d-%H:%M`) e o nome não traz o `τ`: duas execuções com os mesmos `n`, `m`, seed, `μ`, `k`, `α` e `drop` iniciadas no **mesmo minuto** (por exemplo, com `τ` diferentes) gravam na mesma pasta (`os.makedirs(exist_ok=True)`) e misturam os arquivos. Os notebooks que rodam execuções curtas precisam esperar o minuto mudar. Por isso o padrão de busca do notebook de teste de `m` (`...-lambda{MU}{k}-time-*`) não casa com as execuções com `drop`, e os logs sem `drop` não se misturam com os novos.
+**Nome da pasta de logs:** `runs-split-rotated-{dataset}-n{n}-p{m}-seed{seed}-lambda{mu}[-k{k}][-a{α}][-lg][-m{q}][-drop{d}-r{L_max}]-tau{τ}{variante}-time-{MM-DD-HH:MM:SS}`, com a variante `-nosplit` (`stocfl`), `-cflonly` (`cfl`) ou `-split-{after_split}` (`stocfl_cfl_tardio`, com `-from{R}` no fim). O `-k{k}` só aparece com `k` diferente do padrão (D-029), o `-a{α}` só com `--dirichlet_alpha` (por exemplo `-k1-a0.5`; a pasta de dados correspondente é `rotated_mnist_240_<seed>_k1_a0.5`), o `-lg` e o `-m{q}` com `--label_groups` e `--mix`, e o `-drop{d}-r{L_max}` só com `--drop > 0`. A pasta traz o `τ` e os segundos, então execuções com `τ` diferente no mesmo minuto não se misturam (o script anterior, `StoCFL-FCC+CFL.py`, tinha a hora só até o minuto e não trazia o `τ`, e os notebooks esperavam o minuto mudar). Os notebooks e os orquestradores procuram as pastas por este padrão: ele não mudou na D-103.
 
 ### 4.11 Como rodar
 
-**Notebooks.** Ficam em `StoCFL/notebooks/`, por tema, com o índice em [notebooks/README.md](StoCFL/notebooks/README.md) (D-085). Cada um acha a pasta do StoCFL subindo a partir da pasta de trabalho e passa a trabalhar nela, então roda aberto da própria pasta, da raiz do repositório ou de `logs/notebooks-executados/`. São versionados sem saídas, e as cópias executadas ficam em `StoCFL/logs/notebooks-executados/`, fora do git.
+> **Nomes antigos nos registros desta seção.** As verificações e os resultados datados abaixo foram feitos com os scripts de antes da D-103 (`StoCFL-FCC+CFL.py` e `StoCFL-FCC+CFL-split.py`, `trainer.py`, `functional.py`...). Os resultados continuam valendo: o pipeline novo foi conferido contra o script antigo, bit a bit, nos três cenários (D-103; no fim desta seção). Os nomes de arquivos, funções e variáveis dos textos datados são os antigos; o [mapa](../projetos/clusterizacao-fl/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz cada um, e os comandos de `python StoCFL-FCC+CFL.py ...` valem como `python pipelines/executar_pipeline.py --cenario stocfl ...`.
+
+**Notebooks.** Ficam em `projetos/StoCFL/notebooks/`, por tema, com o índice em [notebooks/README.md](../projetos/StoCFL/notebooks/README.md) (D-085). Cada um acha a pasta `projetos/StoCFL/` subindo a partir da pasta de trabalho e passa a trabalhar nela, então roda aberto da própria pasta, da raiz do repositório ou de `logs/notebooks-executados/`. São versionados sem saídas, e as cópias executadas ficam em `projetos/StoCFL/logs/notebooks-executados/`, fora do git.
 
 ```bash
-cd StoCFL
-pip install -r requirements.txt
-
-# 1ª execução: --process 1 gera ./datasets/rotated_{dataset}_{n}_{seed}/
-python StoCFL-FCC+CFL.py --n 200 --com_round 200 --num_per_round 20 --batch_size 50 \
+cd projetos/clusterizacao-fl
+../../.venv/bin/python pipelines/executar_pipeline.py --cenario stocfl \
+    --n 200 --com_round 200 --num_per_round 20 --batch_size 50 \
     --lr 0.1 --epochs 5 --mu 0.05 --tau 0.5 --seed 0 \
     --dataset cifar --process 1
+# 1ª execução: --process 1 gera projetos/StoCFL/datasets/rotated_{dataset}_{n}_{seed}/
 # execuções seguintes com o mesmo dataset/n/seed: --process 0
 ```
 
-Observações de ambiente:
-- `spacy` é obrigatório mesmo sem NLP: `trainer.py` importa `leaf.dataloader → leaf.pickle_dataset → leaf.nlp_utils.util → spacy`.
-- `torch ≥ 2.6` usa `torch.load(weights_only=True)` por padrão. Os `get_dataset` passam `weights_only=False` para carregar os `BaseDataset`, o que exige `torch ≥ 1.13`.
-- Testado com Python 3.12, torch 2.15, scikit-learn 1.9 e `fedlab==1.2.1`. O `.venv` da raiz tem tudo isso (`pip install -r requirements.txt` na raiz; torch 2.15.0 com CUDA, e os scripts usam a GPU se houver). Rode os scripts com `../../.venv/bin/python` a partir de `projetos/StoCFL/`.
-- Os scripts usam GPU se `torch.cuda.is_available()`, e CPU caso contrário.
-- Em `StoCFL-FCC+CFL.py`, `--batch_size` e `--obbs` omitidos valem `None`, e os loaders usam o dataset inteiro como um único batch. Os outros argumentos sem default (`--n`, `--com_round`, `--num_per_round`, `--seed`) são obrigatórios na prática.
+Os outros dois cenários, com `--eps1` e `--eps2` (4.2): `--cenario cfl` e `--cenario stocfl_cfl_tardio --split_from 20`. Os exemplos completos estão no [README do projeto](../projetos/clusterizacao-fl/README.md).
 
-**Dropout com retorno (`--drop`, só no `StoCFL-FCC+CFL.py`).** Exemplo (não executado nesse tamanho; os testes abaixo usam `n` pequeno), a partir de `projetos/StoCFL/`, com 10% de chance de cair por rodada e ausências de 1 a 10 rodadas:
+Observações de ambiente:
+- `torch ≥ 2.6` usa `torch.load(weights_only=True)` por padrão. O `ParticionadorBase` passa `weights_only=False` para carregar os `ConjuntoDeDados`, o que exige `torch ≥ 1.13`. O `spacy` e o `cvxopt` já não são necessários (D-103).
+- Testado com Python 3.12, torch 2.15, scikit-learn 1.9 e `fedlab==1.2.1`. O `.venv` da raiz tem tudo isso (`pip install -r requirements.txt` na raiz; torch 2.15.0 com CUDA, e o pipeline usa a GPU se houver). Rode com `../../.venv/bin/python` a partir de `projetos/clusterizacao-fl/`.
+- O pipeline usa GPU se `torch.cuda.is_available()`, e CPU caso contrário.
+- `--batch_size` e `--obbs` omitidos valem `None`, e os loaders usam o dataset inteiro como um único batch. Os outros argumentos sem default (`--n`, `--com_round`, `--num_per_round`, `--seed`) são obrigatórios na prática, e o `--cenario` é obrigatório.
+- Os dados e os logs ficam em `projetos/StoCFL/datasets/` e `projetos/StoCFL/logs/`, qualquer que seja o diretório de trabalho (`CLUSTERIZACAO_FL_DADOS` e `CLUSTERIZACAO_FL_LOGS` mudam o lugar).
+
+**Dropout com retorno (`--drop`).** Exemplo (não executado nesse tamanho; os testes abaixo usam `n` pequeno), a partir de `projetos/clusterizacao-fl/`, com 10% de chance de cair por rodada e ausências de 1 a 10 rodadas:
 
 ```bash
-../../.venv/bin/python StoCFL-FCC+CFL.py --n 240 --k 4 --dataset mnist --com_round 50 \
+../../.venv/bin/python pipelines/executar_pipeline.py --cenario stocfl --n 240 --k 4 --dataset mnist --com_round 50 \
     --num_per_round 120 --train 0 --tau 0.9 --seed 0 --process 1 \
     --drop 0.1 --drop_rounds 10
 ```
 
-Os testes do módulo `availability.py` (sem GPU): `../../.venv/bin/python -m unittest tests/test_availability.py -v`. Verificação do script integrado, em 2026-11-09, com `--n 40 --k 4 --dataset mnist --com_round 6 --num_per_round 8 --train 0 --seed 0 --process 1` (a execução sem `--drop` é a referência):
+Os testes do módulo `disponibilidade.py` (sem GPU): `../../.venv/bin/python -m unittest tests/test_disponibilidade.py -v`, a partir de `projetos/clusterizacao-fl/`. Verificação do script integrado, em 2026-11-09, com `--n 40 --k 4 --dataset mnist --com_round 6 --num_per_round 8 --train 0 --seed 0 --process 1` (a execução sem `--drop` é a referência):
 
 | Verifica | Resultado |
 |---|---|
@@ -734,10 +750,10 @@ Os testes do módulo `availability.py` (sem GPU): `../../.venv/bin/python -m uni
 
 Cuidado com `--drop` alto: com `n` pequeno e `drop` perto de 1, rodadas inteiras ficam vazias.
 
-**Rótulos non-IID por Dirichlet (`--dirichlet_alpha`, só no `StoCFL-FCC+CFL.py`).** Passo 2 do [plano do dropout com treino](plano-dropout-treino-stocfl.md) (D-045). Exemplo, a partir de `projetos/StoCFL/`:
+**Rótulos non-IID por Dirichlet (`--dirichlet_alpha`).** Passo 2 do [plano do dropout com treino](plano-dropout-treino-stocfl.md) (D-045). Exemplo, a partir de `projetos/clusterizacao-fl/`:
 
 ```bash
-../../.venv/bin/python StoCFL-FCC+CFL.py --n 240 --k 1 --dirichlet_alpha 0.5 --dataset mnist --com_round 50 \
+../../.venv/bin/python pipelines/executar_pipeline.py --cenario stocfl --n 240 --k 1 --dirichlet_alpha 0.5 --dataset mnist --com_round 50 \
     --num_per_round 120 --train 1 --tau 0.8 --seed 0 --process 1
 ```
 
@@ -971,28 +987,37 @@ Na D-096, o StoCFL e o CFL ligam o `expandable_segments` do PyTorch nas 3 máqui
 
 **Mini cenário do centro que atrai (hipótese 3.3).** O notebook [notebooks/divisao-cfl/centro-atrai.ipynb](StoCFL/notebooks/divisao-cfl/centro-atrai.ipynb) mostra, sem treino e de forma determinística, que a fusão por centros junta um cliente sem nenhum par de membros acima de `τ` (D-070). Os `ψ` vêm de matrizes de cossenos escritas à mão (Cholesky), e a fusão roda no `inter_cluster_union` real. A explicação do mecanismo está na [hipótese](hipotese-stocfl-divisao-cfl.md), seção 3.3, e a descrição do notebook no README do StoCFL.
 
+**Verificação da reorganização (D-103), em 2026-11-25.** Antes de apagar os scripts, o pipeline novo (`executar_pipeline.py`) e o script antigo (`StoCFL-FCC+CFL-split.py`) rodaram com os mesmos argumentos e a mesma seed, e todos os arquivos de saída foram comparados (`.pkl` tensor a tensor e lista a lista, `.log` sem a hora e sem a linha dos argumentos). Os scripts e as saídas ficam em `projetos/StoCFL/logs/verificacao-d103/` (fora do git).
+
+| Caso | Resultado |
+|---|---|
+| MNIST `k = 4`, grupos de classes, `n = 240`, 4 rodadas, GPU: `stocfl`, `cfl`, `stocfl_cfl_tardio` (`reanchor`, `split_from 1`, com divisões aceitas e rejeitadas e reancoragens), o tardio com `--gpu_server 1` e com `cannot_link`, `stocfl` com `--drop 0.2 --drop_rounds 3` e `m = 50%`, e `--train 0` | Os 10 ou 11 arquivos de cada execução são **idênticos bit a bit** |
+| MNIST com `--dirichlet_alpha 0.5` (`k = 1`), tardio | Idêntico |
+| CIFAR-100 `k = 4`, grupos de superclasses, 3 rodadas, GPU: `stocfl` e tardio com `--gpu_server 1` | Idêntico, **depois de corrigir um erro do pipeline novo**: o `fixar_sementes` não ligava o `torch.backends.cudnn.deterministic`, que o `setup_seed` antigo ligava, e a acurácia dos clusters diferia a partir da rodada 1. O script antigo, rodado duas vezes, dá o mesmo resultado nas duas |
+| CIFAR-100, 2 rodadas, CPU: `stocfl` e tardio | Idêntico |
+| Geração das partições (`--process 1`, `n = 8`): rotação do MNIST e do CIFAR-10, grupos de classes do MNIST (com e sem `--mix 0.3`) e do CIFAR-10, superclasses do CIFAR-100, Dirichlet do MNIST e do CIFAR-100 | Os mesmos arquivos, com os mesmos `x` e `y` |
+
+Não foi comparada a GPU com o CIFAR-10 rotacionado em treino, nem execuções longas (50 rodadas); a lógica é a mesma, mas o resultado de uma GPU diferente da desta máquina pode divergir (política 9, D-076).
+
 ### 4.12 Bugs e limitações conhecidos (StoCFL)
 
-1. **Corrigido em 2026-11-04.** `StoCFL-FCC.py` e `StoCFL-FEMNIST.py` não importavam, porque pediam `femnist` de `settings.py`, onde ele está comentado.
-2. **FCC.py, `--setting rotated`:** `RotatedMNISTTrainer` lê `args.dataset` (que é float), `args.root`, `args.save_dir`, `args.n` e `args.obbs`, nenhum deles definido nesse script. Use `StoCFL-FCC+CFL.py` para rotated.
-3. **FCC.py, `--setting lskewed` com `--process 1`** (default) quebra: `LabelSkewMNISTTrainer` não tem `.dataset`. Use `--process 0`. Ele também lê MNIST de `./dataset/mnist/` (sem "s") sem `download=True`.
-4. **FCC.py com `--train 1`:** em `ShiftedMNISTTrainer`, `get_test_dataloader` usa `client_id/5` (deveria ser `client_id // 100`; só existem 4 arquivos de teste) e `evaluate` faz `range(id_list)` com uma lista. `FeatureSkewHybridMNISTTrainer` e `LabelSkewMNISTTrainer` não têm `evaluate`/`get_test_dataloader`. Na prática FCC.py só funciona com `--train 0`.
-5. **FEMNIST:** "Global Model - Global Test" avalia `self._model` **sem** carregar o `gmodel` antes ([StoCFL-FEMNIST.py:84](StoCFL/StoCFL-FEMNIST.py#L84)). Os pickles são lidos de `./leaf/pickle_datasets/femnist/{train,test}/`; gere-os com `leaf/gen_pickle_dataset.sh femnist <data_root>` a partir de JSONs no formato LEAF. O README em `datasets/femnist/` descreve o formato FedScale (CSV), que é diferente.
-6. **`ShiftedMNISTTrainer._get_dataloader`** faz `random_split` 80/20 **a cada chamada**: o subconjunto de treino muda toda vez e a validação se sobrepõe ao treino entre chamadas.
-7. **Assinatura do `SerialTrainer` (verificada, não é bug):** as subclasses chamam `super().__init__(model, None|0, cuda, logger)` de forma posicional. No `fedlab==1.2.1`, a versão fixada em `requirements.txt`, a assinatura é `SerialTrainer(model, client_num, cuda=False, logger=None)` (conferido no código-fonte em 2026-11-04). Então `cuda` e `logger` chegam aos parâmetros certos e o trainer usa a GPU.
-8. **Corrigido em 2026-11-04.** Os centros de cluster usavam só os membros sorteados na rodada. Agora usam todos, como na Eq. 2 e na linha 9 do Alg. 1 do artigo (`cluster_center` em [functional.py](StoCFL/functional.py#L86)). Nenhum cluster sorteado tem membro sem `psi` (invariante 5 de 4.5).
-9. Fusões são irreversíveis e não há mecanismo de divisão nos três scripts. Uma divisão no estilo do CFL de Sattler existe só no script experimental `StoCFL-FCC+CFL-split.py` (4.2), para testar a [hipótese da divisão](hipotese-stocfl-divisao-cfl.md), com os contrapontos e uma simulação sobre os `Ψ` guardados (D-057, D-058).
-10. FedAvg sem ponderação por tamanho do dataset (irrelevante nos cenários sintéticos, que têm clientes de tamanho igual, mas não no FEMNIST nem com `--dirichlet_alpha`, em que os clientes de `n = 240` têm de 51 a 709 amostras). **Mantido de propósito** na simulação do dropout com treino (D-045): é o que o código e o artigo fazem, e ponderar mudaria o algoritmo. Consequência: um cliente pequeno pesa tanto quanto um grande no `gmodel` e no modelo do cluster.
-11. Custo: cada cliente sorteado treina **duas vezes** por rodada (cluster + global), mais a observação única. Os dados são relidos do disco a cada `get_data_loader`, **exceto no `RotatedMNISTTrainer`** (o do `StoCFL-FCC+CFL.py`), que desde 2026-11-10 guarda os lotes em memória (4.6, D-049): a releitura do teste de 10.000 imagens a cada avaliação custava ~0,23 s por cluster avaliado e dominava a rodada quando há muitos clusters. O `psi.pkl` (~1,5 GB com 240 clientes) continua sendo regravado a cada rodada. No servidor, os `Ψ`, os modelos e as agregações ficam na CPU, porque o `SerializationTool` do FedLab copia cada vetor para lá, e o `dt_matrix` calcula os cossenos entre centros par a par, num laço Python (~7.000 pares de vetores de 1,6 milhão de entradas com ~120 clusters). Só o `StoCFL-FCC+CFL-split.py` tem a alternativa `--gpu_server 1` (4.9, D-066). Na avaliação, o `StoCFL-FCC+CFL.py` testa o `gmodel` uma vez para cada cluster avaliado, no mesmo conjunto de teste e com o mesmo modelo. O `StoCFL-FCC+CFL-split.py` fazia isso e ainda testava os modelos de cluster de novo no `evaluate_clients`. Desde 2026-11-17 (D-074), ele guarda as avaliações da rodada por (cluster, grupo) e por (global, grupo), testa o global uma vez por grupo, e o `evaluate_clients` só testa o que falta. Os resultados são idênticos e a rodada fica com cerca de um terço das passadas pelo teste (4.11).
-12. **Modelo global encadeado (corrigido em 2026-11-04).** Nos cinco Trainers, o segundo laço de `train` reatribuía `gmodel` a cada cliente, e cada cliente partia do resultado do anterior. Isso não é o FedAvg do artigo (4.15.3), em que todos partem de `ω_t`, então agora todos partem do mesmo `gmodel`. **Consequência importante:** isso afasta os resultados dos números publicados. Com MNIST real nos parâmetros da Tabela 1 (1200 clientes, 10%, 100 rodadas, 1 seed), o `gmodel` encadeado dava 95.00, contra 94.96 da linha FedAvg do artigo, e o FedAvg de verdade dá 78.04, próximo da linha FedProx (77.82). Isso sugere que as tabelas do artigo vieram do código encadeado; é uma inferência, não prova. Esta correção segue o texto do artigo por decisão do usuário (D-014).
-13. **As três cópias de `StandaloneServer` deixaram de ser idênticas.** O `StoCFL-FCC+CFL.py` tem o dropout com retorno (`--drop` e `--drop_rounds`, 4.1), e o `StoCFL-FCC.py` e o `StoCFL-FEMNIST.py` ainda não (passo 5 do [plano](plano-dropout-stocfl.md)): eles sorteiam `num_per_round` entre todos os clientes. Com `--drop > 0`, quem tem ausências longas participa menos; com `--train 1`, isso muda quem contribui para o `gmodel` e para os modelos de cluster. O efeito foi medido no `StoCFL-FCC+CFL.py` (4.11): no ARI e no nº de clusters sem treino (D-037) e, com treino e rótulos Dirichlet, na acurácia (D-055). Nos outros dois scripts continua sem medida, porque eles não têm `--drop`.
+1. **Removido com o código (D-103).** Era: `StoCFL-FCC.py` e `StoCFL-FEMNIST.py` não importavam, porque pediam `femnist` de `settings.py` (corrigido em 2026-11-04). Os dois scripts e o `settings.py` foram apagados.
+2. **Removido com o código (D-103).** Era: no `StoCFL-FCC.py`, o `--setting rotated` não funcionava (o `RotatedMNISTTrainer` lia `args.dataset`, `args.root` e outros argumentos que esse script não definia). O Rotated MNIST/CIFAR roda no pipeline unificado.
+3. **Removido com o código (D-103).** Era: no `StoCFL-FCC.py`, o `--setting lskewed` com `--process 1` quebrava (o `LabelSkewMNISTTrainer` não tinha `.dataset`) e lia o MNIST de um caminho errado. Os grupos de classes de hoje são o `--label_groups 1` do pipeline.
+4. **Removido com o código (D-103).** Era: o `StoCFL-FCC.py` só funcionava com `--train 0` (o `ShiftedMNISTTrainer` tinha o teste e o `evaluate` errados, e os outros trainers não tinham `evaluate`). A clusterização sem treino é o `--cenario stocfl --train 0`.
+5. **Removido com o código (D-103).** Era: no `StoCFL-FEMNIST.py`, o "Global Model - Global Test" avaliava o modelo do servidor sem carregar o global antes. O FEMNIST e o adaptador LEAF foram apagados.
+6. **Removido com o código (D-103).** Era: o `ShiftedMNISTTrainer._get_dataloader` fazia um `random_split` 80/20 a cada chamada, e o subconjunto de treino mudava toda vez.
+7. **Assinatura do `SerialTrainer` (verificada, não é bug):** o `TreinadorClientes` chama `super().__init__(modelo, 0, cuda, logger)` de forma posicional. No `fedlab==1.2.1`, a versão fixada no `requirements.txt` da raiz, a assinatura é `SerialTrainer(model, client_num, cuda=False, logger=None)` (conferido no código-fonte em 2026-11-04). Então `cuda` e `logger` chegam aos parâmetros certos e o treinador usa a GPU.
+8. **Corrigido em 2026-11-04.** Os centros de cluster usavam só os membros sorteados na rodada. Agora usam todos, como na Eq. 2 e na linha 9 do Alg. 1 do artigo (`centro_do_cluster` em [similaridade.py](../projetos/clusterizacao-fl/clusterizacao_fl/similaridade.py#L33)). Nenhum cluster sorteado tem membro sem `psi` (invariante 5 de 4.5).
+9. Sem divisão, as fusões são irreversíveis. A divisão no estilo do CFL de Sattler existe nos cenários `cfl` e `stocfl_cfl_tardio` (4.2), que testam a [hipótese da divisão](hipotese-stocfl-divisao-cfl.md), com os contrapontos e uma simulação sobre os `Ψ` guardados (D-057, D-058, D-097, D-098).
+10. FedAvg sem ponderação por tamanho do dataset (irrelevante nos cenários sintéticos, que têm clientes de tamanho igual, mas não com `--dirichlet_alpha`, em que os clientes de `n = 240` têm de 51 a 709 amostras). **Mantido de propósito** na simulação do dropout com treino (D-045): é o que o código e o artigo fazem, e ponderar mudaria o algoritmo. Consequência: um cliente pequeno pesa tanto quanto um grande no `gmodel` e no modelo do cluster.
+11. Custo: cada cliente sorteado treina **duas vezes** por rodada (cluster + global), mais a observação única. Os dados são lidos do disco só na primeira vez (o `TreinadorClientes` guarda os lotes em memória desde 2026-11-10, 4.6, D-049): a releitura do teste de 10.000 imagens a cada avaliação custava ~0,23 s por cluster avaliado e dominava a rodada quando há muitos clusters. O `psi.pkl` (~1,5 GB com 240 clientes, regravado a cada rodada) deixou de existir: o `-split.py` já não o gravava e o pipeline unificado também não (D-103). No servidor, os `Ψ`, os modelos e as agregações ficam na CPU, porque o `SerializationTool` do FedLab copia cada vetor para lá, e a `matriz_de_cossenos` calcula os cossenos entre centros par a par, num laço Python (~7.000 pares de vetores de 1,6 milhão de entradas com ~120 clusters). A alternativa `--gpu_server 1` existe no pipeline (4.9, D-066). Na avaliação, o `StoCFL-FCC+CFL.py` testa o `gmodel` uma vez para cada cluster avaliado, no mesmo conjunto de teste e com o mesmo modelo. O `StoCFL-FCC+CFL-split.py` fazia isso e ainda testava os modelos de cluster de novo no `evaluate_clients`. Desde 2026-11-17 (D-074), ele guarda as avaliações da rodada por (cluster, grupo) e por (global, grupo), testa o global uma vez por grupo, e o `evaluate_clients` só testa o que falta. Os resultados são idênticos e a rodada fica com cerca de um terço das passadas pelo teste (4.11).
+12. **Modelo global encadeado (corrigido em 2026-11-04).** Nos cinco Trainers de então (hoje só há o `TreinadorClientes`), o segundo laço de `train` reatribuía `gmodel` a cada cliente, e cada cliente partia do resultado do anterior. Isso não é o FedAvg do artigo (4.15.3), em que todos partem de `ω_t`, então agora todos partem do mesmo `gmodel`. **Consequência importante:** isso afasta os resultados dos números publicados. Com MNIST real nos parâmetros da Tabela 1 (1200 clientes, 10%, 100 rodadas, 1 seed), o `gmodel` encadeado dava 95.00, contra 94.96 da linha FedAvg do artigo, e o FedAvg de verdade dá 78.04, próximo da linha FedProx (77.82). Isso sugere que as tabelas do artigo vieram do código encadeado; é uma inferência, não prova. Esta correção segue o texto do artigo por decisão do usuário (D-014).
+13. **As três cópias de `StandaloneServer` foram unificadas (D-103).** Antes, o `StoCFL-FCC+CFL.py` tinha o dropout com retorno e o `-split.py` herdava dele, enquanto o `StoCFL-FCC.py` e o `StoCFL-FEMNIST.py` sorteavam `num_per_round` entre todos. Hoje há um `ServidorStoCFL` só, com `--drop` e `--drop_rounds` em qualquer cenário sem divisão. Com `--drop > 0`, quem tem ausências longas participa menos; com `--train 1`, isso muda quem contribui para o modelo global e para os modelos de cluster. O efeito foi medido (4.11): no ARI e no nº de clusters sem treino (D-037) e, com treino e rótulos Dirichlet, na acurácia (D-055).
 
 ### 4.13 Código legado ou não usado
 
-- `fedscale/`: não é importado por nenhum script.
-- `config/*.pkl` e `config/*_partition.py`: usados só por `settings.mnist()` e `settings.cifar10()`, que são importados mas não chamados.
-- `settings.py`: `RotatedMNIST`, `RotatedCIFAR10`, `ShiftedMNIST`, `FskewedFashionMNIST` e `AddGaussianNoise` são versões antigas. Em `trainer.py`, `RotatedMNIST` é importado de `settings` e depois **sobrescrito** pelo de `datasets` ([trainer.py:16-19](StoCFL/trainer.py#L16-L19)). Só `label_skew_parition` ([settings.py:70](StoCFL/settings.py#L70)) é usado de fato.
-- `models/model.py`, `CNN_MNIST`, `AlexNet_CIFAR10`, `ComplexMNISTPartitioner`, `LabelSkewMNISTTrainer.local_process`, `functional.quadprog/optim_lambdas/dt/evaluate_*`, `MnistRotated`.
+Na D-103, o que nenhum dos três cenários usava foi apagado (o histórico do git guarda tudo): `fedscale/`, `leaf/`, `settings.py`, `config/` (partições `.pkl` antigas), `models/model.py`, `CNN_MNIST`, `AlexNet_CIFAR10`, `CNN_FEMNIST`, os trainers e as partições de FEMNIST, Shifted MNIST, label skew e Hybrid, e o MGDA e as funções de avaliação do `functional.py`. O projeto novo não tem código sem uso conhecido.
 
 ### 4.14 Dependências do FedLab usadas
 
@@ -1000,11 +1025,12 @@ Na D-096, o StoCFL e o CFL ligam o `expandable_segments` do PyTorch nas 3 máqui
 |---|---|
 | `SerializationTool.serialize_model / deserialize_model` | Modelo ↔ vetor 1-D de parâmetros. |
 | `Aggregators.fedavg_aggregate(lista)` | Média (uniforme quando não há pesos) de vetores; usada para o `gmodel` e os modelos de cluster. |
-| `ModelMaintainer` | Base do `StandaloneServer` (`self._model`, `self.model_parameters`). |
-| `SerialTrainer` | Base dos Trainers (`self._model`, `self.cuda`, `self.gpu`, `self.model_parameters`). |
-| `fedlab.utils.functional.evaluate(model, crit, loader)` | Retorna `(loss, acc)`; a loss é **somada** sobre os batches, como na cópia em `ShiftedMNISTTrainer.evaluate`. |
+| `ModelMaintainer` | Base do `ServidorStoCFL` (`self._model`, `self.model_parameters`). |
+| `SerialTrainer` | Base do `TreinadorClientes` (`self._model`, `self.cuda`, `self.gpu`, `self.model_parameters`, `self.client_num`). |
+| `fedlab.utils.functional.evaluate(model, crit, loader)` | Retorna `(loss, acc)`; a loss é **somada** sobre os batches. O `avaliar_com_recall` faz a mesma conta e acrescenta o recall. |
 | `random_slicing(dataset, num_clients)` | Partição IID: `dict cliente → índices`. |
-| `Logger(nome, arquivo)`, `SubsetSampler`, `load_dict` | Logging, amostragem por índices e leitura dos `.pkl` de config. |
+| `Logger(nome, arquivo)` | Logging. |
+| `hetero_dir_partition` | A partição Dirichlet (`particionar_dirichlet`). |
 
 ### 4.15 Fundamentos do artigo (por que o algoritmo funciona)
 
@@ -1015,13 +1041,13 @@ Fonte: versão publicada na *Neural Networks* 187 (2025) 107278, intitulada "Sto
 - `N` clientes, cada um com um dataset local `D_i`. Existem `K` distribuições latentes `P_k`, e **o servidor não conhece `K`**.
 - Quatro tipos de Non-IID (seguindo Hsieh et al.), com o cenário do artigo e o equivalente neste repositório:
 
-| Tipo (artigo) | Cenário do artigo | `--setting` / Trainer neste repo | Partição |
+| Tipo (artigo) | Cenário do artigo | Neste repo | Partição |
 |---|---|---|---|
-| *Feature distribution skew* (muda P(x)) | Rotated MNIST (0/90/180/270°) e Rotated CIFAR-10 (0/180°) | `rotated` (FCC.py, quebrado) ou `StoCFL-FCC+CFL.py` / `RotatedMNISTTrainer` | `RotatedMNIST`, `RotatedCIFAR10Partitioner` |
-| *Label distribution skew* (muda P(y)) | Pathological MNIST `{0,1,2},{3,4},{5,6},{7,8,9}`, 400 clientes | `lskewed` / `LabelSkewMNISTTrainer` | `label_skew_parition` |
-| *Label concept skew* (muda P(y\|x)) | Shifted MNIST `y' = (y+s) % 10`, `s ∈ {0,3,6,9}` | `shifted` / `ShiftedMNISTTrainer` | `ShiftedMNISTPartitioner` |
-| *Feature concept skew* (muda P(x\|y)) | Hybrid MNIST + FashionMNIST, 200 clientes | `fskewed` / `FeatureSkewHybridMNISTTrainer` | `HybridMNISTPartitioner` |
-| Real | FEMNIST (3.597 clientes) e FedCelebA (9.343 clientes) | `StoCFL-FEMNIST.py` / `FEMNISTTrainer` | LEAF. **FedCelebA não tem trainer nem script no repositório** (só existe `leaf/dataset/celeba_dataset.py`). |
+| *Feature distribution skew* (muda P(x)) | Rotated MNIST (0/90/180/270°) e Rotated CIFAR-10 (0/180°) | `--dataset mnist` ou `cifar` (rotação), com qualquer `--cenario` | `MNISTRotacionado`, `CIFAR10Rotacionado` |
+| *Label distribution skew* (muda P(y)) | Pathological MNIST `{0,1,2},{3,4},{5,6},{7,8,9}`, 400 clientes | `--label_groups 1` (MNIST, CIFAR-10 e CIFAR-100; D-061, D-092, D-095), com `n` e `k` à escolha | `grupos_de_rotulos` |
+| *Label concept skew* (muda P(y\|x)) | Shifted MNIST `y' = (y+s) % 10`, `s ∈ {0,3,6,9}` | **Removido na D-103** (`shifted` do `StoCFL-FCC.py`) | — |
+| *Feature concept skew* (muda P(x\|y)) | Hybrid MNIST + FashionMNIST, 200 clientes | **Removido na D-103** (`fskewed` do `StoCFL-FCC.py`) | — |
+| Real | FEMNIST (3.597 clientes) e FedCelebA (9.343 clientes) | **Removido na D-103** (`StoCFL-FEMNIST.py`, `leaf/`); FedCelebA nunca teve trainer | — |
 
 - **Suposição 1 (CFL, citada de Sattler et al.):** existe uma partição `C = {c_1, …, c_K}` dos clientes, com `N ≥ K ≥ 2`, em que os clientes de cada `c_k` têm distribuições similares.
 - O CFL convencional resolve, para cada cluster `k`, `min f_k(θ_k) = E[ℓ(θ_k; D^(k))]` (Eq. 1), treinando cada cluster **isoladamente**. O artigo aponta dois problemas:
@@ -1192,56 +1218,56 @@ Diferenças entre a v1 (arXiv, 2023) e a publicada: a publicada acrescenta os ba
 
 | Artigo | Código |
 |---|---|
-| SFCC (clusterização estocástica) | fase `# cluster` de `main` + `bucket` + `inter_cluster_union` + `unite` |
-| Bi-CFL | fase `# clustered federated optimization` de `main` (`--train 1`) |
+| SFCC (clusterização estocástica) | fase de clusterização de `ServidorStoCFL.executar` + `agrupar_por_cluster` + `fundir_clusters` + `unir` |
+| Bi-CFL | `ServidorStoCFL._treinar_rodada` (`--train 1`) |
 | `Ψ(D_i)` | `self.psi[cid]` |
-| Âncora `ψ` | `self.anchor` |
-| Modelo global `ω` | `self.gmodel` |
-| Modelo de cluster `θ_k` | `self.cluster_parameters[k]` |
-| Matriz `M` | `dt_matrix` + `parse_matrix` (`M_ij = cosine_sim`) |
+| Âncora `ψ` | `self.ancora` |
+| Modelo global `ω` | `self.modelo_global` |
+| Modelo de cluster `θ_k` | `self.modelo_do_cluster[k]` |
+| Matriz `M` | `matriz_de_cossenos` + `ordenar_pares` (`M_ij = cosseno`) |
 | `τ`, `λ`, `η`, `m`, `T` | `args.tau`, `args.mu`, `args.lr`, `args.num_per_round`, `args.com_round` |
 | Conjunto `P` de clientes já observados | `self.psi.keys()` |
-| `K̃` | número de entradas não vazias de `find_cluster_content` |
-| Clientes que saem e voltam (dropout com retorno) | O artigo não trata. É uma extensão deste repositório: `Availability` (4.8) e o sorteio entre os disponíveis (`--drop`, só no FCC+CFL). A ideia vem do MimiC (Sun, Mao e Zhang, *IEEE TMC*, 2024), cuja Suposição 1 (`τ(t,i) ≤ τ_max`) limita a ausência; o processo daqui foi escrito do zero, sem copiar o código do MimiC ([plano](plano-dropout-stocfl.md), D-031 e D-032). |
+| `K̃` | número de entradas não vazias de `membros_do_cluster` |
+| Clientes que saem e voltam (dropout com retorno) | O artigo não trata. É uma extensão deste repositório: `Disponibilidade` (4.8) e o sorteio entre os disponíveis (`--drop`). A ideia vem do MimiC (Sun, Mao e Zhang, *IEEE TMC*, 2024), cuja Suposição 1 (`τ(t,i) ≤ τ_max`) limita a ausência; o processo daqui foi escrito do zero, sem copiar o código do MimiC ([plano](plano-dropout-stocfl.md), D-031 e D-032). |
 
 #### Onde o código segue ou diverge do artigo
 
 | Elemento | Artigo | Código | Consequência |
 |---|---|---|---|
-| **Representação `Ψ`** | `Normalize(∇ℓ(ψ; D))`: **um gradiente** no modelo âncora, sem treino | `dataset_representation` ([trainer.py:21](StoCFL/trainer.py#L21)) | **Segue o artigo.** O código original usava `ψ_i = anchor − θ` depois de `obep` épocas de SGD, sem normalizar: em MNIST real, cosseno com `∇ℓ` de 0.96 com `obep=10` e de 0.50 com `obep=20`, lote 50. A partição final em Rotated MNIST foi a mesma. |
-| Centro do cluster | Eq. 2: média de `Ψ` sobre **todos os membros** do cluster (o Alg. 1, linha 9, escreve soma, o que dá o mesmo cosseno) | `cluster_center`: média dos `ψ` de todos os membros | **Segue o artigo.** O código original usava só os membros sorteados na rodada. Em Rotated MNIST real, a partição foi idêntica nas duas formas (2 seeds), porque as rotações se separam com folga (fim da seção 8). |
-| Limiar | Fusão com `M_ij > τ` | `result[key] > self.tau` | **Segue o artigo.** |
+| **Representação `Ψ`** | `Normalize(∇ℓ(ψ; D))`: **um gradiente** no modelo âncora, sem treino | `calcular_psi` ([treino.py:12](../projetos/clusterizacao-fl/clusterizacao_fl/treino.py#L12)) | **Segue o artigo.** O código original usava `ψ_i = anchor − θ` depois de `obep` épocas de SGD, sem normalizar: em MNIST real, cosseno com `∇ℓ` de 0.96 com `obep=10` e de 0.50 com `obep=20`, lote 50. A partição final em Rotated MNIST foi a mesma. |
+| Centro do cluster | Eq. 2: média de `Ψ` sobre **todos os membros** do cluster (o Alg. 1, linha 9, escreve soma, o que dá o mesmo cosseno) | `centro_do_cluster`: média dos `ψ` de todos os membros | **Segue o artigo.** O código original usava só os membros sorteados na rodada. Em Rotated MNIST real, a partição foi idêntica nas duas formas (2 seeds), porque as rotações se separam com folga (fim da seção 8). |
+| Limiar | Fusão com `M_ij > τ` | `cossenos[par] > self.tau` em `fundir_clusters` | **Segue o artigo.** |
 | Ordem e regra das fusões | Não especificada | Pares em ordem decrescente de cosseno; para no primeiro que não passa de `τ`. A matriz é calculada **uma vez** por rodada. | Equivale a *single linkage* com corte em `τ`, com transitividade: `A~B` e `B~C` juntam `A,B,C` mesmo com `cos(A,C) < τ`. |
-| Fusão de modelos | "O servidor funde os modelos" (sem regra) | `unite`: se `\|C_i\| < \|C_j\|` e `j` tem modelo, `i` herda o de `j`; senão `i` mantém o seu (pode não ter nenhum, e então volta a `ω₀`). `i` é o menor id. | O modelo do cluster maior tende a vencer, mas não sempre: se `j` não tem modelo ainda, `i` mantém o seu mesmo sendo menor. |
+| Fusão de modelos | "O servidor funde os modelos" (sem regra) | `unir`: se `\|C_i\| < \|C_j\|` e `j` tem modelo, `i` herda o de `j`; senão `i` mantém o seu (pode não ter nenhum, e então volta a `ω₀`). `i` é o menor id. | O modelo do cluster maior tende a vencer, mas não sempre: se `j` não tem modelo ainda, `i` mantém o seu mesmo sendo menor. |
 | Passos locais | Alg. 1: um passo; texto: vários | `args.epochs` épocas completas | Mais deriva do cliente com `epochs` alto. |
-| Termo proximal | `λ·(θ − ω)` no gradiente | `loss = CE + 0.5·mu·Σ‖w − w0‖²` com `w0 = gmodel` do início da rodada | Idêntico, com `mu = λ`. |
-| Modelo global `G` | FedAvg: todos partem de `ω_t`, e o servidor faz a média | `_train_alone` a partir do mesmo `gmodel` para cada cliente + `fedavg_aggregate`, média uniforme | **Segue o texto do artigo**, mas não as tabelas: o código encadeado original é o que chega perto dos números publicados (4.12 #12). |
+| Termo proximal | `λ·(θ − ω)` no gradiente | `loss = CE + 0.5·mu·Σ‖w − w0‖²` com `w0 = modelo_global` do início da rodada (`_treinar_com_termo_proximal`) | Idêntico, com `mu = λ`. |
+| Modelo global `G` | FedAvg: todos partem de `ω_t`, e o servidor faz a média | `_treinar_sozinho` a partir do mesmo `modelo_global` para cada cliente + `fedavg_aggregate`, média uniforme | **Segue o texto do artigo**, mas não as tabelas: o código encadeado original é o que chega perto dos números publicados (4.12 #12). |
 | Agregação | `FedAvg` | `Aggregators.fedavg_aggregate` sem pesos por tamanho | Irrelevante nos cenários sintéticos (clientes de tamanho igual). |
 | Cliente novo | Seções 4 e 5.4: regra do cosseno com `τ` | **Não implementado** | Tabela 5 não é reproduzível. Está no [backlog](backlog.md). |
-| Indisponibilidade de clientes | Participação parcial por sorteio uniforme de `m` clientes por rodada. Um "mecanismo dinâmico de entrada e saída de clientes" é trabalho futuro declarado (4.15.8). | **Extensão opcional** no `StoCFL-FCC+CFL.py`: `--drop` e `--drop_rounds`. Quem está fora não é sorteado, e `m` é completado só entre os disponíveis. Com `--drop 0` (padrão), o código se comporta como o do artigo. | Nenhum resultado do artigo usa isso. O efeito esperado é um atraso curto na observação dos clientes, e o efeito no ARI não foi medido (4.1, 4.9). |
-| Baselines | FedAvg, FedInit, FedProx, Ditto, IFCA, CFL, FedSEM | **Nenhum implementado** (o `gmodel` é o FedAvg dos clientes sorteados, com o mesmo treino local) | Tabelas 1–3 não são reproduzíveis só com este repo. |
-| Métrica | Acurácia média dos modelos de cluster nos testes dos respectivos clusters, e do modelo global em todos os testes | Cada cluster sorteado é testado no grupo do **primeiro membro**; resultado em `accuracy.pkl` (FCC+CFL), com o recall por classe ao lado (`evaluate_recall`, extensão deste repositório) | Sem agregação por sementes e sem ARI/NMI. Com `--dirichlet_alpha` só há um teste (balanceado), que penaliza o modelo de um cluster especializado; o recall por classe permite ponderar pela distribuição de rótulos do cluster. |
+| Indisponibilidade de clientes | Participação parcial por sorteio uniforme de `m` clientes por rodada. Um "mecanismo dinâmico de entrada e saída de clientes" é trabalho futuro declarado (4.15.8). | **Extensão opcional** do pipeline: `--drop` e `--drop_rounds`. Quem está fora não é sorteado, e `m` é completado só entre os disponíveis. Com `--drop 0` (padrão), o código se comporta como o do artigo. | Nenhum resultado do artigo usa isso. O efeito esperado é um atraso curto na observação dos clientes, e o efeito no ARI não foi medido (4.1, 4.9). |
+| Baselines | FedAvg, FedInit, FedProx, Ditto, IFCA, CFL, FedSEM | **Nenhum implementado** (o `modelo_global` é o FedAvg dos clientes sorteados, com o mesmo treino local) | Tabelas 1–3 não são reproduzíveis só com este repo. |
+| Métrica | Acurácia média dos modelos de cluster nos testes dos respectivos clusters, e do modelo global em todos os testes | Cada cluster sorteado é testado no grupo do **primeiro membro**; resultado em `accuracy.pkl`, com o recall por classe ao lado (`avaliar_com_recall`, extensão deste repositório) | Sem agregação por sementes e sem ARI/NMI. Com `--dirichlet_alpha` só há um teste (balanceado), que penaliza o modelo de um cluster especializado; o recall por classe permite ponderar pela distribuição de rótulos do cluster. |
 | Dados non-IID nos rótulos | O artigo usa rotação, shift e skew patológico de rótulos (grupos de classes) | **Extensão opcional:** `--dirichlet_alpha` (Dirichlet nos rótulos, sem rotação, `k = 1`) | Nenhum resultado do artigo usa isso. Sem grupos reais, não há ARI contra um gabarito. |
-| Modelo CIFAR | "Duas camadas conv + duas FC", sem informar os tamanhos | `CNN_CIFAR10`: duas conv + duas FC (120→10) | **Segue o artigo.** O código original tinha três FC (120→84→10). O tamanho 120 é uma escolha (D-016). |
-| Modelo FEMNIST | Duas conv, max pooling, duas FC, inicialização Xavier e dropout 0.5 **entre as camadas convolucionais e as FC** | `CNN_FEMNIST` ([models/cnn.py:13](StoCFL/models/cnn.py#L13)): dropout 0.5 logo após a convolução; Xavier | **Segue o artigo.** O código original tinha dropout 0.25 após a convolução e 0.5 entre as duas FC. |
-| Inicialização dos modelos de cluster | `ω₀ = θ₁ = ⋯ = θ_N`: todos os modelos de cluster começam em `ω₀` | `cluster_parameters` começa vazio, e um cluster sem modelo recebe `deepcopy(self.anchor)` na primeira vez que um membro é sorteado ([StoCFL-FCC+CFL.py:98](StoCFL/StoCFL-FCC+CFL.py#L98)) | **Segue o artigo**, com a cópia feita sob demanda. O código original usava o `gmodel` atual. O efeito foi desprezível em Rotated MNIST real (até 0.0001). |
-| Objetivo da Eq. 2 (Fig. 5) | Curva do nº de clusters e do valor da Eq. 2 por rodada | O código não calcula a Eq. 2. O nº de clusters sai de `cluster.pkl` (FCC+CFL) ou de `exp_*_logs.pkl` (FCC) | A Fig. 5 não é reproduzível só com os logs existentes. |
-| Sementes | 5 sementes | Um comentário em [StoCFL-FCC+CFL.py:241](StoCFL/StoCFL-FCC+CFL.py#L241) lista `[0, 42, 1998, 4421380, 789190]` | Provável conjunto usado nos experimentos. |
+| Modelo CIFAR | "Duas camadas conv + duas FC", sem informar os tamanhos | `CNNCifar10`: duas conv + duas FC (120→10) | **Segue o artigo.** O código original tinha três FC (120→84→10). O tamanho 120 é uma escolha (D-016). |
+| Modelo FEMNIST | Duas conv, max pooling, duas FC, inicialização Xavier e dropout 0.5 **entre as camadas convolucionais e as FC** | **Removido na D-103** (`CNN_FEMNIST` e o FEMNIST) | O código original tinha dropout 0.25 após a convolução e 0.5 entre as duas FC; a versão corrigida a seguir o artigo ficou no histórico do git. |
+| Inicialização dos modelos de cluster | `ω₀ = θ₁ = ⋯ = θ_N`: todos os modelos de cluster começam em `ω₀` | `modelo_do_cluster` começa vazio, e um cluster sem modelo recebe `deepcopy(self.ancora)` na primeira vez que um membro é sorteado (`ServidorStoCFL._treinar_rodada`, [servidor.py:149](../projetos/clusterizacao-fl/clusterizacao_fl/servidor.py#L149)) | **Segue o artigo**, com a cópia feita sob demanda. O código original usava o `gmodel` atual. O efeito foi desprezível em Rotated MNIST real (até 0.0001). |
+| Objetivo da Eq. 2 (Fig. 5) | Curva do nº de clusters e do valor da Eq. 2 por rodada | O código não calcula a Eq. 2. O nº de clusters sai de `cluster.pkl` | A Fig. 5 não é reproduzível só com os logs existentes. |
+| Sementes | 5 sementes | O `StoCFL-FCC+CFL.py` antigo trazia num comentário `[0, 42, 1998, 4421380, 789190]` (o pipeline não repete o comentário) | Provável conjunto usado nos experimentos. |
 
 ### 4.17 Reproduzindo os experimentos do artigo com este repositório
 
-**Desde a D-014, o código segue o texto do artigo, e os resultados de treino ficam abaixo das tabelas publicadas** (seção 8), que parecem ter vindo do código original (4.12 #12). A clusterização continua correta. Para chegar perto das tabelas, use o código original, até o commit `3159d55`.
+**Desde a D-014, o código segue o texto do artigo, e os resultados de treino ficam abaixo das tabelas publicadas** (seção 8), que parecem ter vindo do código original (4.12 #12). A clusterização continua correta. Para chegar perto das tabelas, use o código original, até o commit `3159d55`. **Na D-103, os experimentos que dependiam do `StoCFL-FCC.py` e do `StoCFL-FEMNIST.py` (Shifted, Hybrid, FEMNIST) deixaram de ser reproduzíveis neste repositório**; as linhas abaixo que citam esses scripts valem para o histórico do git, anterior à D-103.
 
 Os parâmetros abaixo são os do artigo; os comandos são **aproximados**, porque o artigo não informa vários hiperparâmetros do FEMNIST.
 
 | Experimento | Parâmetros do artigo | Comando aproximado | Cuidados |
 |---|---|---|---|
-| Rotated MNIST (Tab. 1) | `N ∈ {4800, 2400, 1200}`, 100 rodadas, 5 épocas, batch cheio, lr 0.1, τ 0.5, λ 0.05, 10% ou 100% | `python StoCFL-FCC+CFL.py --n 4800 --com_round 100 --num_per_round 480 --lr 0.1 --epochs 5 --mu 0.05 --tau 0.5 --seed 0 --dataset mnist --process 1` | **Omita `--batch_size`** (= `None` = batch cheio). Memória: `psi` guarda um vetor de ~1,63 M parâmetros (6,5 MB) por cliente, então 4800 clientes ocupam **~31 GB**, e o script ainda grava `psi.pkl` inteiro a cada rodada. Para `N = 1200`, ~7,8 GB. `--process 1` gera `N` arquivos `.pkl`. |
-| Rotated CIFAR (Tab. 1) | `N = 200`, 200 rodadas, 5 épocas, batch 50, lr 0.1, τ 0.5, λ 0.05 | `python StoCFL-FCC+CFL.py --n 200 --com_round 200 --num_per_round 20 --batch_size 50 --lr 0.1 --epochs 5 --mu 0.05 --tau 0.5 --seed 0 --dataset cifar --process 1` | Use `--num_per_round 200` para 100% de amostragem. |
-| Qualidade da clusterização (5.1) | 400 clientes (Hybrid: 200), 50 rodadas, τ 0.5, 10% por rodada, `--train 0` | `python StoCFL-FCC.py --setting shifted --k 4 --com_round 50 --num_per_round 40 --tau 0.5 --process 1` | Em `lskewed`, use também `--process 0` (4.12 #3). Hybrid (`fskewed`): `--num_per_round 20`. O artigo avalia por t-SNE e curva de nº de clusters; o repo só grava `cluster_rec_*.log` e `exp_*_logs.pkl`, sem t-SNE nem ARI/NMI. |
-| Shifted `N = 20` (Tab. 2) | 20 clientes, todos participam | **Não reproduzível sem editar o código** | `ShiftedMNISTTrainer` tem `client_num = 400` fixo. Há resquícios do cenário de 20 clientes: `int(client_id/5)  # 20clients` em `get_test_dataloader` ([trainer.py:164](StoCFL/trainer.py#L164)), e 80% de 60000/5 dá os 9600 da Tabela 2. Falta o particionador de Shifted CIFAR. |
-| FEMNIST (Tab. 3) | 3.597 clientes, 100 rodadas, 5% por rodada, τ 0.55 ou 0.60 | `python StoCFL-FEMNIST.py --com_round 100 --client_num 3597 --num_per_round 180 --tau 0.55 --train 1 --seed 0 --batch_size <B> --lr <lr> --epochs <E> --mu <λ>` | O artigo não informa lr, épocas, batch nem λ do FEMNIST. Precisa dos pickles LEAF (`leaf/gen_pickle_dataset.sh femnist`). A linha "Global Model" do log está errada (4.12 #5). |
-| Ablação de λ (Tab. 4) | 50 rodadas, λ ∈ {0, 0.01, 0.05, 0.5, 1, 10} | `--mu <λ> --train 1` | O treino do `StoCFL-FCC.py` está quebrado (4.12 #4); use `StoCFL-FCC+CFL.py` com rotated. |
+| Rotated MNIST (Tab. 1) | `N ∈ {4800, 2400, 1200}`, 100 rodadas, 5 épocas, batch cheio, lr 0.1, τ 0.5, λ 0.05, 10% ou 100% | `python pipelines/executar_pipeline.py --cenario stocfl --n 4800 --com_round 100 --num_per_round 480 --lr 0.1 --epochs 5 --mu 0.05 --tau 0.5 --seed 0 --dataset mnist --process 1` | **Omita `--batch_size`** (= `None` = batch cheio). Memória: `psi` guarda um vetor de ~1,63 M parâmetros (6,5 MB) por cliente, então 4800 clientes ocupam **~31 GB** em memória (o pipeline não grava mais o `psi.pkl`, que somava isso em disco a cada rodada). Para `N = 1200`, ~7,8 GB. `--process 1` gera `N` arquivos `.pkl`. |
+| Rotated CIFAR (Tab. 1) | `N = 200`, 200 rodadas, 5 épocas, batch 50, lr 0.1, τ 0.5, λ 0.05 | `python pipelines/executar_pipeline.py --cenario stocfl --n 200 --com_round 200 --num_per_round 20 --batch_size 50 --lr 0.1 --epochs 5 --mu 0.05 --tau 0.5 --seed 0 --dataset cifar --process 1` | Use `--num_per_round 200` para 100% de amostragem. |
+| Qualidade da clusterização (5.1) | 400 clientes (Hybrid: 200), 50 rodadas, τ 0.5, 10% por rodada, `--train 0` | Só o label skew: `python pipelines/executar_pipeline.py --cenario stocfl --dataset mnist --label_groups 1 --k 4 --n 400 --com_round 50 --num_per_round 40 --tau 0.5 --train 0 --seed 0 --process 1` | Shifted e Hybrid foram removidos na D-103. O artigo avalia por t-SNE e curva de nº de clusters; o repo só grava `cluster.pkl` e `cluster_rec.log`, sem t-SNE nem ARI/NMI (os notebooks calculam o ARI contra o gabarito). |
+| Shifted `N = 20` (Tab. 2) | 20 clientes, todos participam | **Removido na D-103** (o `ShiftedMNISTTrainer`, com 400 clientes fixos, e o particionador de Shifted) | Nunca foi reproduzível sem editar o código; falta também o particionador de Shifted CIFAR. |
+| FEMNIST (Tab. 3) | 3.597 clientes, 100 rodadas, 5% por rodada, τ 0.55 ou 0.60 | **Removido na D-103** (`StoCFL-FEMNIST.py`, `leaf/`) | O artigo não informa lr, épocas, batch nem λ do FEMNIST. O código está no histórico do git. |
+| Ablação de λ (Tab. 4) | 50 rodadas, λ ∈ {0, 0.01, 0.05, 0.5, 1, 10} | `--mu <λ> --train 1` | Use Rotated MNIST/CIFAR (`--dataset mnist` ou `cifar`) com `--cenario stocfl`. |
 | Clientes novos (Tab. 5), FedCelebA | — | **Não implementado** | Sem trainer de CelebA e sem inferência de clientes novos. |
 
 Para as 5 sementes, faça uma execução por valor de `--seed` (0, 42, 1998, 4421380 e 789190, do comentário do código). Como `--seed` entra no nome do diretório de dados (`rotated_{dataset}_{n}_{seed}`), cada semente exige `--process 1` e gera uma nova partição.
@@ -1254,14 +1280,14 @@ Para as 5 sementes, faça uma execução por valor de `--seed` (0, 42, 1998, 442
 |---|---|---|
 | Direção | **Divisivo**: 1 cluster que se bipartiu | **Aglomerativo**: N clusters que se fundem |
 | Sinal de similaridade | `ΔW` da rodada atual, a partir do modelo do cluster (muda a cada rodada) | `Ψ`, o gradiente normalizado calculado **uma vez** em uma âncora fixa |
-| Participação | Assume **todos** os clientes em toda rodada | **Parcial** (`num_per_round`); ψ de rodadas diferentes são comparáveis. No `StoCFL-FCC+CFL.py`, opcionalmente com clientes indisponíveis por algumas rodadas (`--drop`, 4.1) |
+| Participação | Assume **todos** os clientes em toda rodada | **Parcial** (`num_per_round`); ψ de rodadas diferentes são comparáveis. Opcionalmente com clientes indisponíveis por algumas rodadas (`--drop`, 4.1) |
 | Quando agrupa | Só depois que o FL converge (`mean_norm < EPS_1`, `max_norm > EPS_2`, `γ_max`) | Desde a 1ª rodada (independe do treino; dá para rodar com `--train 0`) |
 | Nº de clusters controlado por | `EPS_1`, `EPS_2` (normas absolutas, sensíveis a lr etc.) | `τ` (cosseno, invariante à escala) |
 | Algoritmo de agrupamento | Bipartição que minimiza a maior similaridade entre os lados (Alg. 1 do artigo, ≡ *single linkage* até restarem 2) | *Single linkage* com limiar τ entre os clusters amostrados |
 | Erros | Divisões irreversíveis | Fusões irreversíveis |
 | Modelos | 1 por cluster + cache dos modelos ancestrais | 1 por cluster **+ 1 global**, com termo proximal μ (bi-nível) |
 | Escolha final do modelo | O cliente escolhe o melhor modelo do cache | Modelo do seu cluster |
-| Código | Notebook + PyTorch puro | Scripts CLI + FedLab 1.2.1 |
+| Código | Notebook + PyTorch puro | Pacote `clusterizacao_fl` + pipeline CLI, com FedLab 1.2.1 (que roda também o CFL, no cenário `cfl`) |
 | Garantias teóricas | **Teorema da Separação**: sob hipóteses sobre o ruído do gradiente (`γ`), a bipartição por cosseno é correta; o notebook verifica a condição de `γ_max` | **Nenhuma**: só evidência empírica (t-SNE, curvas, tabelas) |
 | Regra de escolha dos limiares | `ε1 ≈ max‖Δθ_c‖/10`, `ε2 ∈ [ε1, 10·ε1]` | Nenhuma para `τ` e `λ`; só ablações |
 | Clientes novos | Árvore de parâmetros (Alg. 4); **não implementada** no notebook | Regra do cosseno com `τ` (4.15.4); **não implementada** nos scripts |
@@ -1273,7 +1299,7 @@ Para as 5 sementes, faça uma execução por valor de `--seed` (0, 42, 1998, 442
 ## 6. Orientações para agentes de IA e mantenedores
 
 **Antes de mudar algo:**
-- O `StandaloneServer` está **triplicado** (FCC, FCC+CFL, FEMNIST) e os métodos `_train_alone`/`train_alone_prox` estão **repetidos em 5 Trainers**. Toda mudança de algoritmo precisa ser aplicada em todas as cópias, ou o código deve ser refatorado primeiro. Exceção atual: o `--drop` só existe no `StoCFL-FCC+CFL.py` (4.2 e 4.12 #13).
+- O servidor é um só (`ServidorStoCFL`, com a `DivisaoCFL`) e há um só treinador (`TreinadorClientes`), então uma mudança de algoritmo vale para os três cenários (4.2). Depois de mexer, confira que os resultados não mudaram: rode os cenários com a mesma seed antes e depois e compare os `.pkl` bit a bit, como na verificação da D-103 (4.11).
 - No CFL, os pesos (`client.W`) são **referências vivas** aos `Parameter`s do modelo, e `copy()` altera o modelo in-place.
 - No StoCFL, modelos são vetores 1-D. Use `SerializationTool` para ir e voltar de `nn.Module`.
 - Preserve os invariantes de 4.5, especialmente "id do cluster = menor id de cliente membro".
@@ -1282,14 +1308,14 @@ Para as 5 sementes, faça uma execução por valor de `--seed` (0, 42, 1998, 442
 
 | Objetivo | Onde |
 |---|---|
-| Trocar a métrica de similaridade (StoCFL) | `functional.dt_matrix` ([functional.py:77](StoCFL/functional.py#L77)); a alternativa `dt` já existe. |
+| Trocar a métrica de similaridade (StoCFL) | `cosseno` e `matriz_de_cossenos` ([similaridade.py:5](../projetos/clusterizacao-fl/clusterizacao_fl/similaridade.py#L5)); com `--gpu_server 1`, `matriz_de_cossenos_em_bloco`. |
 | Trocar a métrica de similaridade (CFL) | `pairwise_angles` ([fl_devices.py:61](clustered-federated-learning/fl_devices.py#L61)). |
 | Mudar o critério de divisão do CFL | Condição `if mean_norm<EPS_1 and ...` na célula 9 do notebook. |
-| Mudar a regra de fusão (ex.: average linkage, recalcular similaridade após cada fusão) | `inter_cluster_union` + `unite` em cada script StoCFL. O efeito de *complete linkage*, de *average linkage* e de recalcular o centro depois de cada fusão foi simulado sobre os `Ψ` guardados, sem treino, na [hipótese da divisão](hipotese-stocfl-divisao-cfl.md), seção 6.3. |
-| Mudar herança de modelo na fusão (ex.: média ponderada) | `unite`, bloco `# merge cluster model`. |
-| Mudar a lei de indisponibilidade dos clientes (ex.: queda por grupo de rotação) | `availability.py` ([availability.py:25](StoCFL/availability.py#L25)), com os testes em `tests/test_availability.py`. O sorteio entre os disponíveis fica em `main` ([StoCFL-FCC+CFL.py:59](StoCFL/StoCFL-FCC+CFL.py#L59)). |
+| Mudar a regra de fusão (ex.: average linkage, recalcular similaridade após cada fusão) | `fundir_clusters` + `unir` ([servidor.py:208](../projetos/clusterizacao-fl/clusterizacao_fl/servidor.py#L208)). O efeito de *complete linkage*, de *average linkage* e de recalcular o centro depois de cada fusão foi simulado sobre os `Ψ` guardados, sem treino, na [hipótese da divisão](hipotese-stocfl-divisao-cfl.md), seção 6.3. |
+| Mudar herança de modelo na fusão (ex.: média ponderada) | `unir`, o trecho que herda o modelo do cluster maior. |
+| Mudar a lei de indisponibilidade dos clientes (ex.: queda por grupo de rotação) | `Disponibilidade` ([disponibilidade.py:4](../projetos/clusterizacao-fl/clusterizacao_fl/disponibilidade.py#L4)), com os testes em `tests/test_disponibilidade.py`. O sorteio entre os disponíveis fica em `ServidorStoCFL._sortear_clientes` ([servidor.py:133](../projetos/clusterizacao-fl/clusterizacao_fl/servidor.py#L133)). |
 | Desligar o acoplamento com o global | `--mu 0`. |
-| Novo cenário de dados (StoCFL) | Criar um Partitioner (`pre_process`, `get_dataset`, `get_data_loader`) em `datasets.py` e um Trainer com a interface de 4.6; registrar em `__main__`. |
+| Novo cenário de dados (StoCFL) | Criar uma classe que herda `ParticionadorBase` (`gerar_particoes`) em `dados/` e ligá-la em `gerar_particoes` (`dados/__init__.py`); o `TreinadorClientes` lê qualquer partição no formato `train/data<cid>.pkl` e `test/data<grupo>.pkl`. Um modelo novo entra em `modelos/` e em `MODELO_POR_DATASET`. |
 | Novo cenário no CFL | Célula 5 (transformações por cliente) e/ou `split_noniid`. |
 | Medir a qualidade da clusterização | Comparar `cluster.pkl` / `exp_*_logs.pkl` com o ground truth de 4.6 (ex.: ARI/NMI do sklearn); hoje isso não é calculado. |
 | Implementar clientes novos no StoCFL | Calcular o `ψ` do cliente novo, comparar com os centros e aplicar a regra `≥ τ` ou criar cluster (4.15.4). |
@@ -1306,8 +1332,8 @@ Para as 5 sementes, faça uma execução por valor de `--seed` (0, 42, 1998, 442
 |---|---|
 | Rodada (*communication round*) | Ciclo servidor → clientes treinam → servidor agrega. |
 | `ΔW` / `dW` | Atualização de pesos de um cliente em uma rodada (CFL). |
-| Âncora (`anchor`) | Modelo inicial fixo em que o StoCFL calcula o gradiente de cada cliente. |
-| ψ (`psi`) | No código, `psi[cid]` é a representação de um cliente, o `Ψ(D_i)` do artigo. No artigo, `ψ` (sem índice) é a **âncora**, e no código ela se chama `anchor`. |
+| Âncora (`ancora`) | Modelo inicial fixo em que o StoCFL calcula o gradiente de cada cliente. |
+| ψ (`psi`) | No código, `psi[cid]` é a representação de um cliente, o `Ψ(D_i)` do artigo. No artigo, `ψ` (sem índice) é a **âncora**, e no código ela se chama `ancora`. |
 | τ (`tau`) | Limiar de similaridade de cosseno para fusão (StoCFL). |
 | μ (`mu`, λ no artigo) | Peso do termo proximal entre o modelo do cluster e o global. |
 | `EPS_1`, `EPS_2` | Limiares de norma do critério de divisão do CFL. |
@@ -1315,7 +1341,7 @@ Para as 5 sementes, faça uma execução por valor de `--seed` (0, 42, 1998, 442
 | Bi-nível | Otimização simultânea de modelos de cluster e de um modelo global acoplados por μ. |
 | Ground truth de cluster | Grupo "real" de um cliente nos cenários sintéticos (rotação, shift, domínio). |
 | Shard | Pedaço IID de um dataset atribuído a um cliente (`random_slicing`). |
-| Dropout com retorno / disponibilidade | Opção `--drop` do `StoCFL-FCC+CFL.py`: um cliente cai, fica fora até `--drop_rounds` rodadas, não é sorteado enquanto estiver fora e volta depois. Não confundir com o *dropout* das camadas de rede neural do `CNN_FEMNIST`, nem com `--tau`, o limiar de cosseno. |
+| Dropout com retorno / disponibilidade | Opção `--drop` do pipeline: um cliente cai, fica fora até `--drop_rounds` rodadas, não é sorteado enquanto estiver fora e volta depois. Não confundir com o *dropout* das camadas de uma rede neural, nem com `--tau`, o limiar de cosseno. |
 | Bi-CFL | Etapa de treino do StoCFL: modelo de cluster com termo proximal para o modelo global (Eq. 3). |
 | `G` | Objetivo global do StoCFL; no artigo é o FedAvg. |
 | Clientes congruentes / incongruentes | Congruentes: existe um único modelo bom para todos (Suposição 1 do CFL). Incongruentes: não existe, e vale a pena separá-los. |

@@ -1,5 +1,7 @@
 # Plano: dropout com retorno no StoCFL
 
+> **Nomes antigos (D-103).** Os arquivos, funções e flags citados aqui são os de antes da reorganização (`StoCFL-FCC+CFL.py`, `StoCFL-FCC+CFL-split.py`, `trainer.py`, `functional.py`, `availability.py`...). O código vive hoje em `projetos/clusterizacao-fl/`, com o pipeline `pipelines/executar_pipeline.py --cenario stocfl | cfl | stocfl_cfl_tardio`, e o [mapa dos nomes](../projetos/clusterizacao-fl/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz cada um. O texto abaixo é o registro da época e não foi reescrito.
+
 - **Situação:** plano com as decisões tomadas ([D-032](decisoes.md)). **Passos 1 a 4 da seção 6 implementados em 2026-11-09** (baseline, `availability.py` com os testes, a integração no `StoCFL-FCC+CFL.py` e o notebook `notebooks/dropout/clusterizacao.ipynb`, com os testes I1 a I5 da seção 8 verificados em execuções pequenas; detalhes em [D-033, D-034 e D-035](decisoes.md) e no [guia](guia.md), 4.11). A grade completa do notebook (120 execuções) foi executada em 2026-11-09 ([D-037](decisoes.md)), primeira parte do passo 6. Falta o passo 5 (os outros dois scripts). O relatório das execuções, que cobre também a grade com treino, foi escrito em 2026-11-12: [relatorio-dropout.md](relatorio-dropout.md) ([D-056](decisoes.md)). A simulação com treino (`--train 1`) está planejada em [plano-dropout-treino-stocfl.md](plano-dropout-treino-stocfl.md) ([D-043](decisoes.md)).
 - **Números de linha:** os do `StoCFL-FCC+CFL.py` neste documento são os do código **antes** da implementação (commit `ebb6390`). Para as linhas atuais, veja o [guia](guia.md), 4.4.
 - **Branch:** `dropout-stocfl` (a partir de `main`, em 2026-11-09).
@@ -9,7 +11,7 @@
 
 Testar o efeito da **indisponibilidade temporária de clientes** (dropout com retorno) na clusterização do StoCFL: um cliente cai, fica fora por algumas rodadas, **não pode ser sorteado enquanto estiver fora** e volta depois. Quando ele cai, outro cliente entra no lugar dele no sorteio.
 
-Hoje o StoCFL só tem participação parcial: o sorteio uniforme de `num_per_round` clientes (`m`), em [StoCFL-FCC+CFL.py:56](../projetos/StoCFL/StoCFL-FCC+CFL.py#L56).
+Hoje o StoCFL só tem participação parcial: o sorteio uniforme de `num_per_round` clientes (`m`), em `StoCFL-FCC+CFL.py:56`.
 
 | Elemento | Papel | Com `--drop > 0` |
 |---|---|---|
@@ -45,10 +47,10 @@ O retorno é barato porque o StoCFL não guarda estado por cliente. Cada ponto a
 
 | Fato | Consequência |
 |---|---|
-| `Ψ` é calculado uma vez, na âncora fixa, e nunca é refeito ([StoCFL-FCC+CFL.py:60-66](../projetos/StoCFL/StoCFL-FCC+CFL.py#L60-L66)). | Quem volta usa o `Ψ` guardado. Nada fica obsoleto, e a invariante 5 (guia, 4.5) continua valendo. |
-| O trainer recarrega o modelo do cluster e o `gmodel` do servidor a cada rodada ([trainer.py:243-255](../projetos/StoCFL/trainer.py#L243-L255)). | Quem volta recebe os modelos atuais. Não há variável de correção, como no MimiC. |
-| O cliente fora continua no seu cluster, e o centro do cluster usa todos os membros ([functional.py:86](../projetos/StoCFL/functional.py#L86)). | A ausência não altera o centro. |
-| Todo o laço de `main` depende só de `cid_this_round` ([StoCFL-FCC+CFL.py:56-91](../projetos/StoCFL/StoCFL-FCC+CFL.py#L56-L91)). | Como o `drop` age na seleção, o resto do laço **não muda**. |
+| `Ψ` é calculado uma vez, na âncora fixa, e nunca é refeito (`StoCFL-FCC+CFL.py:60-66`). | Quem volta usa o `Ψ` guardado. Nada fica obsoleto, e a invariante 5 (guia, 4.5) continua valendo. |
+| O trainer recarrega o modelo do cluster e o `gmodel` do servidor a cada rodada (`trainer.py:243-255`). | Quem volta recebe os modelos atuais. Não há variável de correção, como no MimiC. |
+| O cliente fora continua no seu cluster, e o centro do cluster usa todos os membros (`functional.py:86`). | A ausência não altera o centro. |
+| Todo o laço de `main` depende só de `cid_this_round` (`StoCFL-FCC+CFL.py:56-91`). | Como o `drop` age na seleção, o resto do laço **não muda**. |
 | `fedavg_aggregate` faz `torch.stack` da lista. | Uma lista vazia falha, então a rodada sem nenhum cliente disponível precisa ser pulada. |
 | `cluster.pkl` precisa ter uma partição por rodada (o notebook usa isso em `concluida`). | A rodada pulada ainda grava a partição. |
 
@@ -111,7 +113,7 @@ senão:
 
 ### 5.3 Integração no laço (`StoCFL-FCC+CFL.py`)
 
-O servidor cria `self.availability` em `__init__` ([:29](../projetos/StoCFL/StoCFL-FCC+CFL.py#L29)). Em `main`, o sorteio de `m` ([:56](../projetos/StoCFL/StoCFL-FCC+CFL.py#L56)) passa a ser:
+O servidor cria `self.availability` em `__init__` (`:29`). Em `main`, o sorteio de `m` (`:56`) passa a ser:
 
 ```python
 if self.args.drop > 0:
