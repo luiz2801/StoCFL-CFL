@@ -3,7 +3,7 @@
 - **Situação:** plano com as decisões tomadas ([D-032](decisoes.md)). **Passos 1 a 4 da seção 6 implementados em 2026-11-09** (baseline, `availability.py` com os testes, a integração no `StoCFL-FCC+CFL.py` e o notebook `notebooks/dropout/clusterizacao.ipynb`, com os testes I1 a I5 da seção 8 verificados em execuções pequenas; detalhes em [D-033, D-034 e D-035](decisoes.md) e no [guia](guia.md), 4.11). A grade completa do notebook (120 execuções) foi executada em 2026-11-09 ([D-037](decisoes.md)), primeira parte do passo 6. Falta o passo 5 (os outros dois scripts). O relatório das execuções, que cobre também a grade com treino, foi escrito em 2026-11-12: [relatorio-dropout.md](relatorio-dropout.md) ([D-056](decisoes.md)). A simulação com treino (`--train 1`) está planejada em [plano-dropout-treino-stocfl.md](plano-dropout-treino-stocfl.md) ([D-043](decisoes.md)).
 - **Números de linha:** os do `StoCFL-FCC+CFL.py` neste documento são os do código **antes** da implementação (commit `ebb6390`). Para as linhas atuais, veja o [guia](guia.md), 4.4.
 - **Branch:** `dropout-stocfl` (a partir de `main`, em 2026-11-09).
-- **Fontes:** o artigo do MimiC (Sun, Mao e Zhang, *IEEE TMC*, 2024; PDF em `mimic_codes/MimiC.pdf`, fora do git) e o código do StoCFL lido em 2026-11-09 (`StoCFL-FCC+CFL.py`, `trainer.py`, `functional.py`).
+- **Fontes:** o artigo do MimiC (Sun, Mao e Zhang, *IEEE TMC*, 2024; arXiv:2306.12212; o clone `mimic_codes/` foi apagado do repositório na D-103) e o código do StoCFL lido em 2026-11-09 (`StoCFL-FCC+CFL.py`, `trainer.py`, `functional.py`).
 
 ## 1. Objetivo
 
@@ -20,7 +20,7 @@ Com `--drop 0` (padrão), o código se comporta exatamente como hoje, inclusive 
 
 ## 2. Por que o desenho escolhido tem efeito pequeno
 
-O MimiC tem três padrões de dropout (seção VII-A do artigo; o código `mimic_codes/other_utils/dropout.py` os chama de `tau`, `static` e `random`). O terceiro, que sorteia a cada rodada `P·N` clientes com pesos aleatórios novos, tem a mesma distribuição que o `random.sample` do StoCFL. Foi verificado por simulação em 2026-11-09: a probabilidade de cada par de clientes é a mesma do sorteio uniforme (0,06661 a 0,06672 contra 0,06667, com N = 6 e 2 por rodada), e a chance de cada cliente estar ativo também (0,0989 a 0,1008 contra 0,1000, com N = 30 e 3 por rodada). Implementá-lo não mudaria nenhum resultado.
+O MimiC tem três padrões de dropout (seção VII-A do artigo; o código do MimiC, `other_utils/dropout.py`, os chama de `tau`, `static` e `random`). O terceiro, que sorteia a cada rodada `P·N` clientes com pesos aleatórios novos, tem a mesma distribuição que o `random.sample` do StoCFL. Foi verificado por simulação em 2026-11-09: a probabilidade de cada par de clientes é a mesma do sorteio uniforme (0,06661 a 0,06672 contra 0,06667, com N = 6 e 2 por rodada), e a chance de cada cliente estar ativo também (0,0989 a 0,1008 contra 0,1000, com N = 30 e 3 por rodada). Implementá-lo não mudaria nenhum resultado.
 
 O desenho escolhido (D-032) é: cada cliente cai sozinho, com retorno, e o servidor sorteia `m` só entre os disponíveis. Foi simulado (`N = 240`, 50 rodadas, 4.000 repetições, `d = 0,1`, `L ~ U[1,10]`, disponibilidade média 0,645, começando com todos disponíveis, como numa execução real):
 
@@ -190,7 +190,7 @@ Os testes unitários usam `unittest` (o `pytest` não está no `.venv`). A parti
 ## 9. Cuidados
 
 - **Alterações que não são deste plano:** `docs/clusterizacao-ao-longo-do-tempo.ipynb`, `projetos/StoCFL/teste-fracao-clientes.ipynb`, `projetos/StoCFL/teste-fracao-clientes copy.ipynb` e `mimic_codes/` **não** fazem parte deste plano; estavam sem commit durante a implementação e entraram no commit `4c153d5`, do usuário, em 2026-11-11. Adicione arquivos ao commit por nome.
-- **Licença:** `mimic_codes/` não tem arquivo de licença. O processo da seção 5 é novo e foi escrito a partir do artigo, sem copiar o código do MimiC.
+- **Licença:** o clone do MimiC (`mimic_codes/`, apagado na D-103) não tinha arquivo de licença. O processo da seção 5 é novo e foi escrito a partir do artigo, sem copiar o código do MimiC.
 - **Várias seeds:** sem pareamento (seção 2), uma só seed não separa o efeito do `drop` do ruído do sorteio. Cada seed gera uma nova partição dos dados (~750 MB), então planeje o disco. Os valores sugeridos para a grade, a confirmar na tarefa do relatório: `m` = 100%, 50% e 10%, `d` = 0,1 e 0,2, `L_max` = 10, `n = 240`, 50 rodadas, `τ = 0,9`, comparando com execuções sem `drop` da mesma seed. **Para o notebook, o usuário escolheu outra grade ([D-035](decisoes.md)):** `m` = 100% e 50%, `d` = 0,05 e 0,1, `L_max` = 10, `k` = 8 e 16, `n = 240`, 50 rodadas, `τ = 0,75`, 10 seeds.
 - **Três cópias do servidor:** ao replicar nos outros scripts, aplicar o mesmo bloco da seção 5.3 e as mesmas flags. O módulo `availability.py` é único. Até lá, o guia (4.2) documenta que só o `StoCFL-FCC+CFL.py` tem `--drop`, como já acontece com o `--k` (D-029).
 - **Disco:** cada execução grava `psi.pkl` (~1,6 GB com 240 clientes) a cada rodada, e cada combinação de parâmetros repete esse custo.
