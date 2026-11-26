@@ -1936,3 +1936,13 @@ Para cada decisão, a entrada segue este modelo:
 - **Alternativas consideradas:**
   - Pureza por rodada (como a evolução do ARI): descartada; o JSON da grade guarda a pureza só da partição final, e não por rodada.
   - Incluir a pureza inversa: não feita; não foi pedida.
+
+## D-107: Legenda dos gráficos do notebook dos três cenários presa à borda da figura
+
+- **Data:** 2026-11-26
+- **Decidido por:** o usuário avisou que as legendas não apareciam nos gráficos (nem na pureza da D-106 nem nos outros), então não dava para saber qual curva era qual. **Claude:** a posição da legenda e o tamanho da margem (triviais e reversíveis, sem efeito sobre os algoritmos).
+- **Contexto:** os gráficos por `q`, a evolução por rodada e as divisões acumuladas usavam `legend=dict(orientation="h", y=-0.25)` (e `-0.1`, `-0.06`), com `y` relativo à área do gráfico. Com a altura fixa, esse `y` põe a legenda abaixo da margem inferior padrão, fora da figura, e ela fica cortada.
+- **Decisão:** uma constante `LEGENDA = dict(orientation="h", yref="container", y=0, yanchor="bottom")`, usada nos três lugares, com uma margem inferior reservada (`margin b` = 140 nos gráficos por `q`, cuja altura passou de 460 para 520, e 120 nos outros). A causa foi deduzida do layout salvo nas saídas do notebook e conferida só pelo layout da figura executada: não consegui renderizar a imagem aqui (o Firefox sem tela travou), então o resultado visual **não foi visto**.
+- **Alternativas consideradas:**
+  - Legenda vertical à direita (a posição padrão do Plotly): não escolhida; com 4 figuras lado a lado e nomes longos, tiraria largura dos gráficos. É o plano B se a nova posição ainda cortar.
+  - Só aumentar a margem e manter o `y` relativo: descartada; o corte voltaria se a altura mudasse.
