@@ -1926,3 +1926,13 @@ Para cada decisão, a entrada segue este modelo:
   - ARI ≥ 0,9 por seed, em vez do ARI médio: descartada; a regra da D-096 usa a média nas 5 seeds, e a média reproduz os 16 pares.
   - Outro corte para a faixa (por exemplo, ARI ≥ 0,95): não testada; mudaria o significado do `ari_bom` da D-093, e o `τ` fundido não mudaria, porque ele fica antes do início da faixa.
   - Calcular a regra por código no notebook ou no relatório: não feita; os `τ` já estão fixos em `G["taus"]` e na grade da D-098.
+
+## D-106: Gráfico da pureza por `q` no notebook dos três cenários
+
+- **Data:** 2026-11-26
+- **Decidido por:** o usuário pediu "plote a pureza", depois de perguntar se `q` era a pureza dos clusters. **Claude:** a forma do gráfico (trivial e reversível, sem efeito sobre os algoritmos).
+- **Contexto:** a pureza já estava no JSON (`resumo.final.pureza`) e no `DF` do `cenarios-gabarito.ipynb`, mas não tinha gráfico.
+- **Decisão:** uma chamada `por_q("pureza", ...)` junto com as do ARI, do nº de clusters e da acurácia: pureza na rodada 50, média ± desvio nas 3 seeds, uma linha por cenário e uma figura por montagem. As células Markdown do título e de "Como ler os gráficos" avisam que pureza 1 com muitos clusters é fragmentação, e que tudo fundido dá `1/k`. Conferido executando uma cópia limpa do notebook: no MNIST `k = 4`, o StoCFL no `τ` fundido fica em 0,25, o CFL cai de 1,0 (`q` = 0) para 0,26 (`q` = 0,9), e o StoCFL no `τ` ótimo fica em 1,0 em todos os `q`.
+- **Alternativas consideradas:**
+  - Pureza por rodada (como a evolução do ARI): descartada; o JSON da grade guarda a pureza só da partição final, e não por rodada.
+  - Incluir a pureza inversa: não feita; não foi pedida.
