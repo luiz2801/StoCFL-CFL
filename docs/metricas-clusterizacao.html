@@ -1,0 +1,284 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Métricas contra o gabarito</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style>
+/* Layout: da causa (q, τ) ao erro (mistura ou fragmentação) e às métricas; cada erro tem uma cor fixa na página toda (âmbar = mistura, azul = fragmentação) */
+:root {
+  --bg: #f5f6f3; --surface: #ffffff; --fg: #1d2420; --muted: #5d6862; --line: #d9ddd7;
+  --accent: #2f6b4f; --accent-bg: #e3efe8;
+  --mix: #9a5200; --mix-bg: #fff1dc; --mix-line: #e3b878;
+  --frag: #2a5fa8; --frag-bg: #e6eefa; --frag-line: #9db8de;
+  --display: "Fraunces", Georgia, serif; --body: "IBM Plex Sans", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141816; --surface: #1c211e; --fg: #e3e8e4; --muted: #98a39c; --line: #2f3632;
+  --accent: #7cc4a0; --accent-bg: #1b2d24;
+  --mix: #f0b45a; --mix-bg: #2e2412; --mix-line: #6b4f1f;
+  --frag: #8fb4ee; --frag-bg: #17243a; --frag-line: #35507c; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141816; --surface: #1c211e; --fg: #e3e8e4; --muted: #98a39c; --line: #2f3632;
+  --accent: #7cc4a0; --accent-bg: #1b2d24;
+  --mix: #f0b45a; --mix-bg: #2e2412; --mix-line: #6b4f1f;
+  --frag: #8fb4ee; --frag-bg: #17243a; --frag-line: #35507c; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 40px 64px; display: flex; flex-direction: column; gap: 44px; }
+h1, h2 { font-family: var(--display); font-weight: 600; text-wrap: balance; margin: 0; }
+h1 { font-size: 32px; line-height: 1.15; }
+h2 { font-size: 22px; line-height: 1.25; }
+p { margin: 0; }
+code, .mono { font-family: var(--mono); font-size: 0.9em; }
+.lead { color: var(--muted); max-width: 68ch; margin-top: 10px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sub { color: var(--muted); max-width: 72ch; }
+.eyebrow { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* cadeia causal */
+.passos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.card h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.card p { font-size: 14px; color: var(--muted); }
+.card p b { color: var(--fg); font-weight: 500; }
+.passo { position: relative; }
+.passo:not(:last-child)::after { content: "→"; position: absolute; right: -24px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 18px; }
+.ponte { text-align: center; color: var(--muted); font-size: 13px; }
+.ponte::before { content: "↓ "; }
+.bifurca { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.card.mix { background: var(--mix-bg); border-color: var(--mix-line); }
+.card.mix h3 { color: var(--mix); }
+.card.frag { background: var(--frag-bg); border-color: var(--frag-line); }
+.card.frag h3 { color: var(--frag); }
+.card.cfl { border-color: var(--accent); }
+.card.cfl h3 { color: var(--accent); }
+
+/* tabelas */
+.rolagem { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; white-space: nowrap; background: var(--bg); }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td .nome { font-weight: 600; }
+td .tag { display: block; font-family: var(--mono); font-size: 12px; color: var(--muted); margin-top: 2px; }
+.chip { display: inline-block; font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+.chip.mix { background: var(--mix-bg); border-color: var(--mix-line); color: var(--mix); }
+.chip.frag { background: var(--frag-bg); border-color: var(--frag-line); color: var(--frag); }
+.chip.ambos { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+.chip.nada { color: var(--muted); }
+.letra { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--fg); color: var(--bg); font-weight: 600; font-size: 13px; }
+.min { min-width: 15rem; }
+.larga { min-width: 17rem; }
+
+/* plano pureza x completude */
+.plano { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+figcaption { font-size: 13px; color: var(--muted); }
+svg { display: block; width: 100%; max-width: 640px; height: auto; }
+.zf { fill: var(--frag-bg); fill-opacity: 0.75; }
+.zm { fill: var(--mix-bg); fill-opacity: 0.75; }
+.moldura { fill: none; stroke: var(--line); }
+.grade { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }
+.tk { fill: var(--muted); font: 12px var(--body); }
+.eixo { fill: var(--fg); font: 500 13px var(--body); }
+.zt { font: 600 13px var(--body); }
+.zt.f { fill: var(--frag); } .zt.m { fill: var(--mix); } .zt.o { fill: var(--accent); } .zt.fm { fill: var(--muted); }
+.pt { fill: var(--fg); stroke: var(--bg); stroke-width: 2; }
+.pl { fill: var(--bg); font: 600 13px var(--body); text-anchor: middle; dominant-baseline: central; }
+.leitura { display: flex; flex-direction: column; gap: 12px; }
+.leitura p { font-size: 14px; }
+.leitura b.f { color: var(--frag); } .leitura b.m { color: var(--mix); }
+
+ol.ordem { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; counter-reset: p; }
+ol.ordem li { counter-increment: p; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+ol.ordem li::before { content: "Passo " counter(p); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+ol.ordem b { font-weight: 600; }
+.fonte { font-size: 13px; color: var(--muted); max-width: 80ch; }
+
+@media (max-width: 760px) {
+  .passos, .bifurca, .plano, ol.ordem { grid-template-columns: minmax(0, 1fr); }
+  .passos { gap: 28px; }
+  .passo:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -26px; transform: translateX(-50%); }
+  h1 { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">StoCFL, CFL e StoCFL + CFL tardio · D-098 e D-109</div>
+  <h1>Métricas contra o gabarito</h1>
+  <p class="lead">Como o <code>q</code> e o <code>τ</code> levam a dois tipos de erro, mistura de grupos e fragmentação de grupos, e o que o nº de clusters, a pureza, a completude e o ARI mostram de cada um. Os números são das execuções reais do notebook <code>cenarios-gabarito</code>.</p>
+</header>
+
+<section id="cadeia">
+  <h2>Do <code>q</code> à partição</h2>
+  <p class="sub">O <code>q</code> é a dificuldade do problema, e o <code>τ</code> é a escolha do algoritmo. Os dois juntos decidem qual erro aparece.</p>
+
+  <div class="passos">
+    <div class="card passo">
+      <h3><code>q</code> sobe</h3>
+      <p>Cada cliente passa a ter uma fração <code>q</code> dos dados tirada do conjunto inteiro, em vez dos rótulos do seu grupo. Com <code>q</code> alto, os grupos ficam quase indistinguíveis.</p>
+    </div>
+    <div class="card passo">
+      <h3>Os <code>ψ</code> dos grupos se aproximam</h3>
+      <p>No MNIST, o cosseno mediano entre clientes de grupos diferentes vai de <b class="tnum">−0,26</b> (<code>q</code> = 0) a <b class="tnum">0,64</b> (<code>q</code> = 0,9). Dentro do grupo, cai de 0,99 para 0,80.</p>
+    </div>
+    <div class="card passo">
+      <h3>A folga do <code>τ</code> some</h3>
+      <p>A distância entre o <code>τ</code> que junta tudo e o <code>τ</code> ótimo cai de <b class="tnum">0,65</b> com <code>q</code> = 0 para <b class="tnum">0,05</b> com <code>q</code> = 0,9. Com <code>q</code> = 0,9, o <code>τ</code> 0,80 ainda junta quase tudo (ARI 0), e o 0,85 já deixa 12 clientes soltos.</p>
+    </div>
+  </div>
+
+  <div class="ponte">o <code>τ</code> decide qual erro aparece</div>
+
+  <div class="bifurca">
+    <div class="card mix">
+      <h3><code>τ</code> baixo demais: mistura</h3>
+      <p>O StoCFL funde grupos diferentes, e uma fusão não se desfaz. <b>A pureza e a precisão de pares caem.</b> Tudo fundido dá pureza 1/<i>k</i> e ARI 0. A completude vira 1 e não avisa.</p>
+    </div>
+    <div class="card frag">
+      <h3><code>τ</code> alto demais: fragmentação</h3>
+      <p>Clientes do mesmo grupo ficam abaixo de <code>τ</code> e não se fundem. <b>A completude e a revocação de pares caem.</b> Com poucos clientes soltos, o ARI ainda fica alto: 0,93 com 16 clusters (<code>q</code> = 0,9).</p>
+    </div>
+  </div>
+
+  <div class="card cfl">
+    <h3>O CFL só divide, e só ajuda quando a divisão segue os grupos</h3>
+    <p>Depois de uma fusão total, a divisão corrige: no MNIST com <code>q</code> = 0 e <code>τ</code> fundido, o StoCFL sozinho fica com 1 cluster e ARI 0, e o tardio chega a 3 clusters e ARI 0,71. Quando os <code>ψ</code> não separam os grupos (<code>q</code> = 0,8), ele divide sem seguir os grupos: em 2 das 3 seeds sobram 13 e 21 clusters, com ARI 0. Aí as duas métricas caem juntas.</p>
+  </div>
+
+  <div class="rolagem">
+    <table>
+      <thead><tr>
+        <th>q</th><th class="n">cosseno, mesmo grupo</th><th class="n">cosseno, entre grupos</th><th class="n"><code>τ</code> fundido</th><th class="n"><code>τ</code> ótimo</th>
+        <th class="n">clusters (ótimo)</th><th class="n">completude (ótimo)</th><th class="n">ARI (ótimo)</th>
+      </tr></thead>
+      <tbody>
+        <tr><td class="tnum">0</td><td class="n">0,99</td><td class="n">−0,26</td><td class="n">−0,25</td><td class="n">0,40</td><td class="n">4</td><td class="n">1,00</td><td class="n">1,00</td></tr>
+        <tr><td class="tnum">0,5</td><td class="n">0,95</td><td class="n">−0,08</td><td class="n">−0,05</td><td class="n">0,50</td><td class="n">4</td><td class="n">1,00</td><td class="n">1,00</td></tr>
+        <tr><td class="tnum">0,8</td><td class="n">0,85</td><td class="n">0,39</td><td class="n">0,50</td><td class="n">0,70</td><td class="n">4</td><td class="n">1,00</td><td class="n">1,00</td></tr>
+        <tr><td class="tnum">0,9</td><td class="n">0,80</td><td class="n">0,64</td><td class="n">0,80</td><td class="n">0,85</td><td class="n">16</td><td class="n">0,85</td><td class="n">0,93</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="fonte">MNIST <i>k</i> = 4, StoCFL, seed 0. Os cossenos são as medianas dos pares de clientes na rodada 1. O <code>τ</code> fundido é o maior <code>τ</code> da grade abaixo da faixa boa com ARI médio ≤ 0,05, e o <code>τ</code> ótimo é o centro do platô de maior ARI (D-105).</p>
+</section>
+
+<section id="metricas">
+  <h2>O que cada métrica pergunta</h2>
+  <p class="sub">Cada métrica vê um dos dois erros, ou os dois. A coluna "Vê" mostra qual, e "Não vê" mostra o ponto cego.</p>
+  <div class="rolagem">
+    <table>
+      <thead><tr><th>Métrica</th><th>Vê</th><th class="min">Pergunta</th><th class="min">Não vê</th></tr></thead>
+      <tbody>
+        <tr><td><span class="nome">Nº de clusters</span><span class="tag">clusters</span></td><td><span class="chip nada">só a contagem</span></td>
+          <td>Quantos clusters há? O certo é <i>k</i>.</td><td>Se os clusters estão certos. 4 clusters podem estar errados, e 16 podem estar quase certos.</td></tr>
+        <tr><td><span class="nome">Pureza</span><span class="tag">pureza</span></td><td><span class="chip mix">mistura</span></td>
+          <td>Cada cluster tem um grupo só? Fração dos clientes que estão no grupo majoritário do cluster.</td><td>Fragmentação. Cada cliente num cluster dá pureza 1.</td></tr>
+        <tr><td><span class="nome">Completude</span><span class="tag">completude (calculada no notebook)</span></td><td><span class="chip frag">fragmentação</span></td>
+          <td>Cada grupo cabe num cluster só? 1 menos a entropia do cluster dado o grupo, sobre a entropia do cluster.</td><td>Mistura. Tudo num cluster só dá completude 1.</td></tr>
+        <tr><td><span class="nome">Precisão de pares</span><span class="tag">precisao_pares (no JSON)</span></td><td><span class="chip mix">mistura</span></td>
+          <td>Dos pares de clientes que estão juntos num cluster, quantos são do mesmo grupo? É a pureza contada em pares.</td><td>Fragmentação.</td></tr>
+        <tr><td><span class="nome">Revocação de pares</span><span class="tag">revocacao_pares (no JSON)</span></td><td><span class="chip frag">fragmentação</span></td>
+          <td>Dos pares do mesmo grupo, quantos continuam juntos? É a completude contada em pares.</td><td>Mistura. Tudo junto dá revocação 1.</td></tr>
+        <tr><td><span class="nome">ARI</span><span class="tag">ari</span></td><td><span class="chip ambos">os dois</span></td>
+          <td>Os pares concordam com o gabarito, corrigido pelo acaso? Cada par errado pesa igual, e o nº de pares cresce com o quadrado do tamanho do cluster.</td><td>Clientes soltos. 12 clientes isolados custam 10% dos pares do mesmo grupo (ARI 0,93).</td></tr>
+        <tr><td><span class="nome">V-measure</span><span class="tag">proposta, fora do notebook</span></td><td><span class="chip ambos">os dois</span></td>
+          <td>Média harmônica da completude e da homogeneidade (a pureza por entropia). Dá 0 com tudo junto e com cada cliente isolado.</td><td>Ainda não está calculada nem plotada.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="plano">
+  <h2>Pureza e completude, juntas</h2>
+  <p class="sub">Cada ponto é uma execução real, no plano das duas métricas. A pureza só cai com mistura, e a completude só cai com fragmentação. Só o canto de cima à direita é igual ao gabarito.</p>
+  <div class="plano">
+    <figure>
+      <svg viewBox="0 0 520 424" role="img" aria-label="Plano com a completude no eixo horizontal e a pureza no vertical. A igual ao gabarito fica em (1, 1). B, tudo fundido, em (1, 0,25). C, poucos clientes soltos, em (0,85, 1). D, dois grupos fundidos, em (1, 0,75). E, grupos partidos em pedaços grandes, em (0,51, 1). F, fragmentação extrema, em (0,27, 0,91). G, mistura e fragmentação, em (0,22, 0,30).">
+        <!-- x = 64 + 432·completude; y = 28 + 344·(1 − pureza) -->
+        <rect class="zf" x="64" y="28" width="302.4" height="344"/>
+        <rect class="zm" x="64" y="131.2" width="432" height="240.8"/>
+        <line class="grade" x1="172" y1="28" x2="172" y2="372"/><line class="grade" x1="280" y1="28" x2="280" y2="372"/><line class="grade" x1="388" y1="28" x2="388" y2="372"/>
+        <line class="grade" x1="64" y1="114" x2="496" y2="114"/><line class="grade" x1="64" y1="200" x2="496" y2="200"/><line class="grade" x1="64" y1="286" x2="496" y2="286"/>
+        <rect class="moldura" x="64" y="28" width="432" height="344"/>
+
+        <text class="tk" x="64" y="390" text-anchor="middle">0</text><text class="tk" x="172" y="390" text-anchor="middle">0,25</text><text class="tk" x="280" y="390" text-anchor="middle">0,5</text><text class="tk" x="388" y="390" text-anchor="middle">0,75</text><text class="tk" x="496" y="390" text-anchor="middle">1</text>
+        <text class="tk" x="56" y="376" text-anchor="end">0</text><text class="tk" x="56" y="290" text-anchor="end">0,25</text><text class="tk" x="56" y="204" text-anchor="end">0,5</text><text class="tk" x="56" y="118" text-anchor="end">0,75</text><text class="tk" x="56" y="32" text-anchor="end">1</text>
+        <text class="eixo" x="280" y="414" text-anchor="middle">Completude: cada grupo fica num cluster só?</text>
+        <text class="eixo" transform="translate(14 200) rotate(-90)" text-anchor="middle">Pureza: cada cluster tem um grupo só?</text>
+
+        <text class="zt f" x="72" y="48">fragmentação</text>
+        <text class="zt m" x="488" y="364" text-anchor="end">mistura</text>
+        <text class="zt fm" x="72" y="364">mistura + fragmentação</text>
+        <text class="zt o" x="488" y="78" text-anchor="end">igual ao gabarito</text>
+
+        <g>
+          <circle class="pt" cx="496" cy="28" r="11"/><text class="pl" x="496" y="28">A</text>
+          <circle class="pt" cx="496" cy="286" r="11"/><text class="pl" x="496" y="286">B</text>
+          <circle class="pt" cx="429.5" cy="28" r="11"/><text class="pl" x="429.5" y="28">C</text>
+          <circle class="pt" cx="496" cy="114" r="11"/><text class="pl" x="496" y="114">D</text>
+          <circle class="pt" cx="283.5" cy="28" r="11"/><text class="pl" x="283.5" y="28">E</text>
+          <circle class="pt" cx="180.2" cy="58.1" r="11"/><text class="pl" x="180.2" y="58.1">F</text>
+          <circle class="pt" cx="158.6" cy="270.2" r="11"/><text class="pl" x="158.6" y="270.2">G</text>
+        </g>
+      </svg>
+      <figcaption>As faixas azul (completude abaixo de 0,7) e âmbar (pureza abaixo de 0,7) são ilustrativas. As letras são as linhas da tabela abaixo.</figcaption>
+    </figure>
+
+    <div class="leitura">
+      <p><b class="m">Descer</b> no plano é misturar grupos. B está embaixo porque os 240 clientes estão num cluster só.</p>
+      <p><b class="f">Ir para a esquerda</b> é espalhar grupos. C perde pouco (12 clientes soltos), e E perde muito (grupos de 60 clientes partidos em pedaços de ~40).</p>
+      <p>B tem completude máxima, e uma partição com cada cliente isolado teria pureza máxima. Cada métrica, sozinha, dá nota máxima a uma partição ruim. O ARI de B é 0.</p>
+      <p>G mostra os dois erros juntos: um cluster de 227 clientes que mistura grupos, mais clientes isolados.</p>
+    </div>
+  </div>
+</section>
+
+<section id="combinacoes">
+  <h2>O que cada combinação significa</h2>
+  <p class="sub">Uma execução real para cada situação. Precisão e revocação de pares vêm do JSON e mostram de onde sai o ARI.</p>
+  <div class="rolagem">
+    <table>
+      <thead><tr>
+        <th></th><th class="larga">Execução</th><th class="n">Clusters</th><th class="n">Pureza</th><th class="n">Completude</th><th class="n">ARI</th><th class="n">Prec. pares</th><th class="n">Rev. pares</th><th class="larga">Leitura</th>
+      </tr></thead>
+      <tbody>
+        <tr><td><span class="letra">A</span></td><td>MNIST, <code>q</code> = 0,5, StoCFL, <code>τ</code> ótimo (0,50)</td><td class="n">4 de 4</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,00</td>
+          <td>Partição igual ao gabarito.</td></tr>
+        <tr><td><span class="letra">B</span></td><td>MNIST, <code>q</code> = 0,5, StoCFL, <code>τ</code> fundido (−0,05)</td><td class="n">1 de 4</td><td class="n">0,25</td><td class="n">1,00</td><td class="n">0,00</td><td class="n">0,25</td><td class="n">1,00</td>
+          <td><span class="chip mix">mistura</span> Tudo num cluster só. A completude e a revocação dizem "ótimo" e erram.</td></tr>
+        <tr><td><span class="letra">C</span></td><td>MNIST, <code>q</code> = 0,9, StoCFL, <code>τ</code> ótimo (0,85)</td><td class="n">16 de 4</td><td class="n">1,00</td><td class="n">0,85</td><td class="n">0,93</td><td class="n">1,00</td><td class="n">0,90</td>
+          <td><span class="chip frag">fragmentação</span> 4 grupos quase inteiros (60, 58, 56 e 54 clientes) e 12 clientes isolados. O ARI quase não nota.</td></tr>
+        <tr><td><span class="letra">D</span></td><td>MNIST, <code>q</code> = 0, StoCFL + CFL tardio, <code>τ</code> fundido (−0,25)</td><td class="n">3 de 4</td><td class="n">0,75</td><td class="n">1,00</td><td class="n">0,71</td><td class="n">0,66</td><td class="n">1,00</td>
+          <td><span class="chip mix">mistura</span> Dois grupos ainda juntos num cluster de 120. O CFL desfez parte da fusão total.</td></tr>
+        <tr><td><span class="letra">E</span></td><td>CIFAR-10, <code>q</code> = 0,9, StoCFL + CFL tardio, <code>τ</code> ótimo (0,65)</td><td class="n">61 de 4</td><td class="n">1,00</td><td class="n">0,51</td><td class="n">0,61</td><td class="n">1,00</td><td class="n">0,51</td>
+          <td><span class="chip frag">fragmentação</span> Clusters puros, mas cada grupo está partido (4 clusters de ~40 clientes e 57 pequenos). Os pedaços são grandes, e o ARI cai.</td></tr>
+        <tr><td><span class="letra">F</span></td><td>CIFAR-100 <i>k</i> = 4, <code>q</code> = 0,9, StoCFL, <code>τ</code> 0,30</td><td class="n">151 de 4</td><td class="n">0,91</td><td class="n">0,27</td><td class="n">0,09</td><td class="n">0,64</td><td class="n">0,07</td>
+          <td><span class="chip frag">fragmentação</span> Cada grupo está espalhado em dezenas de clusters. A pureza fica alta porque os clusters são pequenos.</td></tr>
+        <tr><td><span class="letra">G</span></td><td>MNIST, <code>q</code> = 0,8, StoCFL + CFL tardio, <code>τ</code> fundido (0,50)</td><td class="n">13 de 4</td><td class="n">0,30</td><td class="n">0,22</td><td class="n">0,00</td><td class="n">0,25</td><td class="n">0,89</td>
+          <td><span class="chip mix">mistura</span> <span class="chip frag">fragmentação</span> Um cluster de 227 clientes misturado, mais clientes soltos. O CFL dividiu sem seguir os grupos.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="ordem">
+  <h2>Ordem de leitura</h2>
+  <ol class="ordem">
+    <li><b>Nº de clusters contra <i>k</i>.</b> Muito acima de <i>k</i> indica fragmentação ou clientes soltos, e abaixo indica fusão.</li>
+    <li><b>Pureza.</b> Abaixo de 1, algum cluster mistura grupos. A precisão de pares acompanha.</li>
+    <li><b>Completude.</b> Abaixo de 1, algum grupo está espalhado. A revocação de pares acompanha.</li>
+    <li><b>ARI, por último.</b> Resume os dois erros em pares. ARI alto exige as duas boas, mas 0,93 ainda esconde 12 clientes soltos.</li>
+  </ol>
+  <p class="fonte">Números das 240 execuções da D-098 (<code>logs/resultados-gabarito-cenarios.json.gz</code>), seed 0 nos exemplos e <i>k</i> = 4 salvo indicação, com o gabarito <code>np.arange(240) · k // 240</code>. A completude está no notebook desde a D-109. A V-measure é uma proposta. Fonte desta página: <code>docs/metricas-clusterizacao.html</code>.</p>
+</section>
+
+</div>

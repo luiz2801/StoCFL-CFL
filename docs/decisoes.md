@@ -1971,3 +1971,15 @@ Para cada decisão, a entrada segue este modelo:
   - Completude por rodada, junto com o ARI na evolução: não feita; não foi pedida. O JSON tem a partição de cada rodada, então dá para acrescentar depois.
   - Gravar a completude no JSON: descartada; o notebook não regrava os JSONs (política 7), e a conta sai dos dados brutos que já estão nele.
   - Usar `sklearn.metrics.completeness_score` no notebook: descartada para não acrescentar uma dependência ao notebook; o scikit-learn serviu só para conferir a conta.
+
+## D-110: Página "Métricas contra o gabarito"
+
+- **Data:** 2026-11-26
+- **Decidido por:** o usuário pediu "um esquema que explique como completude, ARI, q e mais se relacionam e o que cada combinação de métricas significa". **Claude:** o formato (página HTML publicada como artefato, com a fonte no repositório), o conteúdo e os exemplos (triviais e reversíveis, só documentação; nenhum algoritmo nem notebook mudou).
+- **Contexto:** depois da D-109, a conversa mostrou que cada métrica enxerga só um tipo de erro: a pureza vê a mistura de grupos e a completude vê a fragmentação, enquanto o ARI mistura os dois em pares e quase não nota clientes soltos. Faltava um lugar que ligasse isso ao `q` e ao `τ` e dissesse o que cada combinação de valores quer dizer.
+- **Decisão:** a página <https://claude.ai/artifact/Nif6xaS9B7t7V19JXCHGAJ> (privada até ser compartilhada), com a fonte em `docs/metricas-clusterizacao.html`, que abre direto no navegador. Tem: a cadeia do `q` ao erro (`q` → cossenos dos `ψ` → folga do `τ` → mistura ou fragmentação, e o papel do CFL), a tabela do que cada métrica pergunta e não vê, o plano pureza × completude com 7 execuções reais (A a G) e a tabela das combinações, e uma ordem de leitura. **Claude:** todos os números saem das 240 execuções do `resultados-gabarito-cenarios.json.gz` (seed 0 nos exemplos), com o gabarito da D-109; os cossenos entre `ψ` são as medianas dos pares na rodada 1 do MNIST. **Claude:** as cores são fixas (âmbar = mistura, azul = fragmentação) e a página repete a família de fontes do `docs/maquinas.html`. **Claude:** a V-measure aparece como proposta e sem números, porque ela não está no notebook. As faixas do plano (completude e pureza abaixo de 0,7) são ilustrativas e a legenda diz isso.
+- **Alternativas consideradas:**
+  - Diagrama Mermaid em `docs/`, como os diagramas dos algoritmos: descartada; não mostra o plano com os pontos reais nem as tabelas com números.
+  - Um gráfico com as 240 execuções: não feita; sete casos escolhidos explicam cada combinação, e a página não é uma análise de resultados.
+  - Acrescentar a V-measure e a homogeneidade ao notebook junto com a página: não feita; foi oferecida e o usuário não respondeu.
+  - Só a tabela de combinações, sem a cadeia do `q` e do `τ`: descartada; o usuário pediu a relação com o `q`.
