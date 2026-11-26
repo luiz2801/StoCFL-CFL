@@ -1939,6 +1939,8 @@ Para cada decisão, a entrada segue este modelo:
 
 ## D-107: Legenda dos gráficos do notebook dos três cenários presa à borda da figura
 
+- **Situação:** substituída pela D-108 (a legenda presa à borda continuou sem aparecer).
+
 - **Data:** 2026-11-26
 - **Decidido por:** o usuário avisou que as legendas não apareciam nos gráficos (nem na pureza da D-106 nem nos outros), então não dava para saber qual curva era qual. **Claude:** a posição da legenda e o tamanho da margem (triviais e reversíveis, sem efeito sobre os algoritmos).
 - **Contexto:** os gráficos por `q`, a evolução por rodada e as divisões acumuladas usavam `legend=dict(orientation="h", y=-0.25)` (e `-0.1`, `-0.06`), com `y` relativo à área do gráfico. Com a altura fixa, esse `y` põe a legenda abaixo da margem inferior padrão, fora da figura, e ela fica cortada.
@@ -1946,3 +1948,13 @@ Para cada decisão, a entrada segue este modelo:
 - **Alternativas consideradas:**
   - Legenda vertical à direita (a posição padrão do Plotly): não escolhida; com 4 figuras lado a lado e nomes longos, tiraria largura dos gráficos. É o plano B se a nova posição ainda cortar.
   - Só aumentar a margem e manter o `y` relativo: descartada; o corte voltaria se a altura mudasse.
+
+## D-108: Legenda vertical à direita nos gráficos do notebook dos três cenários
+
+- **Data:** 2026-11-26
+- **Decidido por:** o usuário mandou uma imagem do gráfico da pureza dizendo "ainda tá sem" legenda, depois da D-107. **Claude:** a posição da legenda (trivial e reversível, sem efeito sobre os algoritmos).
+- **Contexto:** a legenda horizontal embaixo, presa ao gráfico (D-072 antiga, `y=-0.25`) e depois à borda da figura (D-107), não aparece na tela do usuário. A imagem enviada também não mostra o título da figura, então o que o usuário vê pode estar cortado, ou ser a saída antiga, e não consegui renderizar a imagem aqui para conferir.
+- **Decisão:** `LEGENDA = dict(orientation="v", title=dict(text="Cenário"))`, a posição padrão do Plotly (à direita), que reserva a própria margem e não depende de `y` nem de `margin`. Sem a margem inferior extra, e a altura dos gráficos por `q` voltou a 460. Conferido só pelo layout da cópia executada.
+- **Alternativas consideradas:**
+  - Legenda horizontal em cima, presa à borda da figura: descartada; usa o mesmo mecanismo (`yref="container"`) que não funcionou embaixo.
+  - Nomes direto nas pontas das linhas (anotações): não feita; mais trabalho e polui o gráfico com 5 séries.
