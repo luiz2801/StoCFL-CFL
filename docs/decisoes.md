@@ -1999,6 +1999,8 @@ Para cada decisão, a entrada segue este modelo:
 
 ## D-112: O StoCFL + CFL tardio com `τ` ótimo na página das métricas
 
+- **Situação:** corrigida em parte pela D-113 (as 10 diferenças entre o tardio e o StoCFL não eram todas do CFL: em 2 ele não dividiu).
+
 - **Data:** 2026-11-26
 - **Decidido por:** o usuário perguntou onde estava o StoCFL + CFL com `τ` ótimo na página. **Claude:** a forma de mostrar (triviais e reversíveis, só documentação).
 - **Contexto:** a página (D-110 e D-111) tinha o tardio com `τ` ótimo só no caso E. Os outros casos do tardio (D, G, I e K) usavam o `τ` fundido, então quem lia a página não via o que o CFL faz quando o StoCFL já acerta.
@@ -2007,3 +2009,14 @@ Para cada decisão, a entrada segue este modelo:
   - Só trocar o caso E pelo par StoCFL × tardio: descartada; o resultado depende da montagem e do `q`, e quatro pares mostram isso.
   - Acrescentar os pontos do StoCFL ao plano pureza × completude: não feita; o StoCFL no CIFAR-10 `q` = 0,9 (completude 0,95) cairia sobre A e J, e o plano ficaria ilegível.
   - Listar as 10 combinações em que o tardio difere: não feita; o resumo e os quatro pares bastam, e a lista está no JSON.
+
+## D-113: CIFAR-100 na seção do tardio com `τ` ótimo, e correção da D-112
+
+- **Data:** 2026-11-26
+- **Decidido por:** o usuário avisou que o CIFAR-100 não aparecia na seção do StoCFL + CFL com `τ` ótimo. **Claude:** a correção e a forma de mostrar (triviais e reversíveis, só documentação).
+- **Contexto:** a D-112 mostrava MNIST e CIFAR-10 e dizia que, nas 10 combinações em que o tardio difere do StoCFL no `τ` ótimo, "o ARI piora em 9 e melhora 0,001 em 1", como se todas fossem obra do CFL. Ao olhar o CIFAR-100, vi que em todas as 24 combinações (`k` = 4 e `k` = 20) as divisões aceitas são 0, os eventos (`splits`, `remerges`, `blocked`, `reanchors`) são 0 e o critério de normas nunca disparou (`disparos` = 0), mesmo com até 600 candidatos avaliados. Duas das 10 diferenças são do CIFAR-100 `k` = 4 com `q` = 0,9 (seeds 0 e 1), então não podem vir do CFL.
+- **Decisão:** a contagem correta das 48 combinações é: **38** idênticas e sem divisão; **8** em que o CFL aceitou divisões (CIFAR-10 `q` 0,8 e 0,9, nas 3 seeds, e MNIST `q` = 0,9, seeds 1 e 2) e o ARI piorou nas 8; **2** em que o CFL não dividiu e as partições diferem mesmo assim (CIFAR-100 `k` = 4, `q` = 0,9: seed 0 com 179 contra 176 clusters, ARI 0,021 contra 0,022; seed 1 com 151 contra 147, ARI 0,085 contra 0,072). A página ganhou dois pares: CIFAR-100 `k` = 20 com `q` = 0,9 (caso J, partição idêntica, 600 candidatos e nenhum disparo) e CIFAR-100 `k` = 4 com `q` = 0,9 (o StoCFL já fragmenta em ~180 clusters, e o CFL, que só divide, não corrige). **Claude:** a explicação das 2 diferenças sem divisão é uma leitura, e não um teste: as duas execuções de cada par rodaram em máquinas diferentes (esdras e local, remoto e local) e a D-076 mostrou que GPUs diferentes se separam depois de algumas rodadas; mas há pares em máquinas diferentes que saíram idênticos, então a máquina não é prova. A frase de que a pureza fica em 1,00 passou a valer só para os pares em que o CFL dividiu.
+- **Alternativas consideradas:**
+  - Mostrar só o par de `k` = 20, que é idêntico: descartada; o `k` = 4 com `q` = 0,9 é o caso de CIFAR-100 em que o `τ` ótimo é ruim (D-105) e o tardio não tem o que corrigir.
+  - Dizer que as 2 diferenças vêm da máquina: descartada; não foi testado, e há pares em máquinas diferentes que saíram idênticos.
+  - Repetir as 2 execuções na mesma máquina para tirar a dúvida: não feita; seria uma simulação nova, e o usuário não pediu (política 9 pede máquina fixa por job).

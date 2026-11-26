@@ -293,7 +293,7 @@ ol.ordem b { font-weight: 600; }
 
 <section id="tardio-otimo">
   <h2>StoCFL + CFL tardio no <code>τ</code> ótimo</h2>
-  <p class="sub">Com o <code>τ</code> ótimo o StoCFL já acerta ou quase, e o CFL só sabe dividir. Em <b class="tnum">38 das 48</b> combinações (4 montagens × 4 <code>q</code> × 3 seeds), a partição final do tardio é idêntica à do StoCFL e o CFL não aceitou nenhuma divisão. Nas outras 10, o ARI piora em 9 e melhora 0,001 em 1. Isso bate com a hipótese da D-096: a divisão só pode ajudar abaixo da faixa boa de <code>τ</code>.</p>
+  <p class="sub">Com o <code>τ</code> ótimo o StoCFL já acerta ou quase, e o CFL só sabe dividir. Em <b class="tnum">38 das 48</b> combinações (4 montagens × 4 <code>q</code> × 3 seeds), a partição final do tardio é idêntica à do StoCFL e o CFL não aceitou nenhuma divisão. Em outras <b class="tnum">8</b>, o CFL aceitou divisões e o ARI piorou nas 8. Nas <b class="tnum">2</b> restantes (CIFAR-100 <i>k</i> = 4, <code>q</code> = 0,9, seeds 0 e 1), o CFL não dividiu e as partições diferem mesmo assim. Nenhuma divisão do CFL melhorou o ARI. Isso bate com a hipótese da D-096: a divisão só pode ajudar abaixo da faixa boa de <code>τ</code>.</p>
   <div class="rolagem">
     <table>
       <thead><tr>
@@ -315,10 +315,17 @@ ol.ordem b { font-weight: 600; }
         <tr><td rowspan="2">MNIST, <code>q</code> = 0,9, <code>τ</code> 0,85 (seed 2)</td><td>StoCFL</td><td class="n">16</td><td class="n">0</td><td class="n">1,00</td><td class="n">0,85</td><td class="n">0,93</td>
           <td rowspan="2"><span class="chip frag">fragmentação</span> O CFL acrescenta 10 clusters a uma partição que já era pura, e o ARI cai de 0,93 para 0,86.</td></tr>
         <tr><td>StoCFL + CFL tardio</td><td class="n">26</td><td class="n">10</td><td class="n">1,00</td><td class="n">0,73</td><td class="n">0,86</td></tr>
+        <tr><td rowspan="2">CIFAR-100 <i>k</i> = 20, <code>q</code> = 0,9, <code>τ</code> 0,35 (caso J)</td><td>StoCFL</td><td class="n">27</td><td class="n">0</td><td class="n">1,00</td><td class="n">0,97</td><td class="n">0,97</td>
+          <td rowspan="2">Mesma partição. O CFL avaliou 600 candidatos e o critério de normas nunca disparou, então os 7 clientes isolados continuam.</td></tr>
+        <tr><td>StoCFL + CFL tardio</td><td class="n">27</td><td class="n">0</td><td class="n">1,00</td><td class="n">0,97</td><td class="n">0,97</td></tr>
+
+        <tr><td rowspan="2">CIFAR-100 <i>k</i> = 4, <code>q</code> = 0,9, <code>τ</code> 0,30</td><td>StoCFL</td><td class="n">179</td><td class="n">0</td><td class="n">0,94</td><td class="n">0,25</td><td class="n">0,02</td>
+          <td rowspan="2"><span class="chip frag">fragmentação</span> O StoCFL já fragmenta em ~180 clusters, e o CFL, que só divide, não tem como corrigir. Ele não dividiu (0 divisões). A diferença de 3 clusters não vem dele: as duas execuções rodaram em máquinas diferentes, e a D-076 mostrou que isso separa execuções iguais.</td></tr>
+        <tr><td>StoCFL + CFL tardio</td><td class="n">176</td><td class="n">0</td><td class="n">0,94</td><td class="n">0,25</td><td class="n">0,02</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="fonte">A pureza fica em 1,00 nos dois cenários de cada caso: o tardio só piora a completude, porque divide clusters que já estavam dentro de um grupo. Os <code>ε1</code> e <code>ε2</code> são os escolhidos no Monte Carlo da D-098. Nas 38 combinações idênticas, o CFL não aceitou nenhuma divisão (em algumas, nem teve candidatos).</p>
+  <p class="fonte">Nos pares em que o CFL dividiu (CIFAR-10 e MNIST), a pureza fica em 1,00 nos dois cenários: o tardio só piora a completude, porque divide clusters que já estavam dentro de um grupo. Os <code>ε1</code> e <code>ε2</code> são os escolhidos no Monte Carlo da D-098. Nas 38 combinações idênticas, o CFL não aceitou nenhuma divisão (em algumas, nem teve candidatos). No CIFAR-100 (24 combinações, <i>k</i> = 4 e <i>k</i> = 20), o critério de normas nunca disparou.</p>
 </section>
 
 <section id="ordem">
