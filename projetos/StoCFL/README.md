@@ -32,7 +32,7 @@ Os três cenários, as flags e os testes estão no [README do projeto](../cluste
 
 Os notebooks ficam em [notebooks/](notebooks/README.md), por tema, com um índice do que cada um faz, de onde lê os resultados e as decisões de cada um (D-085). Eles rodam abertos da própria pasta, e as cópias executadas ficam em `logs/notebooks-executados/`. Os que lançam simulações chamam o pipeline por `subprocess` (cenário `stocfl`).
 
-O notebook [notebooks/clusterizacao/cenarios-gabarito.ipynb](notebooks/clusterizacao/cenarios-gabarito.ipynb) mostra os resultados da D-098 (o CFL, o StoCFL e o StoCFL + CFL tardio contra o gabarito, no MNIST, no CIFAR-10 e no CIFAR-100), lidos só de `logs/resultados-gabarito-mc-eps.json.gz` e `logs/resultados-gabarito-cenarios.json.gz`, em gráficos do Plotly (D-102).
+O notebook [notebooks/clusterizacao/cenarios-gabarito.ipynb](notebooks/clusterizacao/cenarios-gabarito.ipynb) mostra os resultados da D-098 (o CFL, o StoCFL e o StoCFL + CFL tardio contra o gabarito, no MNIST, no CIFAR-10 e no CIFAR-100), lidos só de `logs/resultados-gabarito-mc-eps.json.gz` e `logs/resultados-gabarito-cenarios.json.gz`, em gráficos do Plotly (D-102). Abre com um dicionário (D-104) dos termos, das métricas e das variáveis do notebook.
 
 > **Nomes antigos nos relatos abaixo.** Os estudos datados citam os scripts de antes da D-103 (`StoCFL-FCC+CFL.py`, `StoCFL-FCC+CFL-split.py`) e as pastas de logs `runs-rotated-...`. O pipeline atual grava `runs-split-...` (com o `τ`, a variante e os segundos no nome), e o [mapa dos nomes](../clusterizacao-fl/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz o resto.
 

@@ -1900,3 +1900,14 @@ Para cada decisão, a entrada segue este modelo:
   - Apagar o CFL original: descartada pelo usuário, que quis manter a referência fiel ao código dos autores.
   - Trabalhar na `dropout-stocfl`: descartada pelo usuário, em favor de uma branch própria, que pode ser descartada inteira.
   - Deixar o `cenarios-gabarito.ipynb` para o usuário: descartada; ele preferiu que a execução fosse guardada e o arquivo limpo.
+
+## D-104: Dicionário dentro do notebook dos três cenários
+
+- **Data:** 2026-11-26
+- **Decidido por:** o usuário pediu "um dicionário para ajudar a entender o notebook" e, nas perguntas, escolheu o formato (células dentro do notebook) e o nível de detalhe (conceitos e variáveis). Claude decidiu o que está marcado como "Claude" (trivial e reversível).
+- **Contexto:** o `notebooks/clusterizacao/cenarios-gabarito.ipynb` (D-102) usa muitos termos (gabarito, `q`, `τ` fundido e ótimo, `ε1` e `ε2`, `reanchor`, ARI, nota) e variáveis (`DF`, `EXEC`, `ESCOLHIDO`...) que só se entendem lendo o guia, as decisões D-092 a D-098 e o código dos relatórios.
+- **Decisão:** cinco células Markdown depois da introdução do notebook: dados e gabarito, cenários e parâmetros dos algoritmos, métricas, variáveis e funções do notebook, e como ler os gráficos. **Claude:** as definições seguem o guia (4.2, 4.9 e 4.10), a D-096 e a D-098 e foram conferidas contra os campos dos JSONs e contra o `relatorio_cenarios.py` e o `relatorio_gabarito.py` (por exemplo, a pureza e a rodada do ARI = 1). **Claude:** o commit leva o notebook sem as saídas executadas que estão na cópia de trabalho (D-085 e política 6), então essas saídas continuam só no arquivo local, não commitadas.
+- **Alternativas consideradas:**
+  - Arquivo `docs/dicionario-cenarios-gabarito.md`: oferecida e não escolhida; o usuário preferiu o dicionário junto do código.
+  - Página HTML publicada como artefato: oferecida e não escolhida, por dar mais trabalho de manter.
+  - Só os conceitos, ou também as chaves do JSON: oferecidas e não escolhidas; as chaves do JSON só aparecem onde o código do notebook as lê (`EXEC`, `X`).
