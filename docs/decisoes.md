@@ -1996,3 +1996,14 @@ Para cada decisão, a entrada segue este modelo:
   - Mais execuções de `k` = 20, como CIFAR-100 `k` = 20 com `q` = 0,5 e CFL isolado (23 clusters, ARI 0,98): não incluídas; repetem o padrão de J e o plano ficaria lotado.
   - Mostrar J na posição exata, sobreposto a A: descartada; os dois pontos ficam ilegíveis.
   - Ampliar o plano para dar espaço aos pontos: descartada; o texto ficaria pequeno no celular.
+
+## D-112: O StoCFL + CFL tardio com `τ` ótimo na página das métricas
+
+- **Data:** 2026-11-26
+- **Decidido por:** o usuário perguntou onde estava o StoCFL + CFL com `τ` ótimo na página. **Claude:** a forma de mostrar (triviais e reversíveis, só documentação).
+- **Contexto:** a página (D-110 e D-111) tinha o tardio com `τ` ótimo só no caso E. Os outros casos do tardio (D, G, I e K) usavam o `τ` fundido, então quem lia a página não via o que o CFL faz quando o StoCFL já acerta.
+- **Decisão:** uma seção nova, "StoCFL + CFL tardio no `τ` ótimo", com quatro pares StoCFL × tardio (MNIST `q` = 0,5, CIFAR-10 `q` = 0,8, CIFAR-10 `q` = 0,9, que é o caso E, e MNIST `q` = 0,9 na seed 2), e uma frase no cartão do CFL que aponta para ela. Números das 48 combinações (4 montagens × 4 `q` × 3 seeds) do `resultados-gabarito-cenarios.json.gz`: em **38** a partição final do tardio é idêntica à do StoCFL e o CFL não aceitou nenhuma divisão; nas **10** restantes (CIFAR-10 `q` 0,8 e 0,9, CIFAR-100 `k` = 4 com `q` = 0,9 e MNIST `q` = 0,9 nas seeds 1 e 2) o ARI piora em 9 e melhora 0,001 em 1. Nos pares mostrados a pureza fica em 1,00 e só a completude cai (CIFAR-10 `q` = 0,9: de 7 clusters e ARI 0,98 para 61 clusters e ARI 0,61). **Claude:** a leitura é que o CFL divide clusters que já estavam dentro de um grupo, o que bate com a hipótese da D-096 (a divisão só pode ajudar abaixo da faixa boa de `τ`); os dados mostram o efeito, e não testam a hipótese.
+- **Alternativas consideradas:**
+  - Só trocar o caso E pelo par StoCFL × tardio: descartada; o resultado depende da montagem e do `q`, e quatro pares mostram isso.
+  - Acrescentar os pontos do StoCFL ao plano pureza × completude: não feita; o StoCFL no CIFAR-10 `q` = 0,9 (completude 0,95) cairia sobre A e J, e o plano ficaria ilegível.
+  - Listar as 10 combinações em que o tardio difere: não feita; o resumo e os quatro pares bastam, e a lista está no JSON.
