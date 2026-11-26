@@ -1974,6 +1974,8 @@ Para cada decisão, a entrada segue este modelo:
 
 ## D-110: Página "Métricas contra o gabarito"
 
+- **Situação:** estendida pela D-111 (casos do CIFAR-100 com `k` = 20; a página passou de 7 para 11 execuções, A a K).
+
 - **Data:** 2026-11-26
 - **Decidido por:** o usuário pediu "um esquema que explique como completude, ARI, q e mais se relacionam e o que cada combinação de métricas significa". **Claude:** o formato (página HTML publicada como artefato, com a fonte no repositório), o conteúdo e os exemplos (triviais e reversíveis, só documentação; nenhum algoritmo nem notebook mudou).
 - **Contexto:** depois da D-109, a conversa mostrou que cada métrica enxerga só um tipo de erro: a pureza vê a mistura de grupos e a completude vê a fragmentação, enquanto o ARI mistura os dois em pares e quase não nota clientes soltos. Faltava um lugar que ligasse isso ao `q` e ao `τ` e dissesse o que cada combinação de valores quer dizer.
@@ -1983,3 +1985,14 @@ Para cada decisão, a entrada segue este modelo:
   - Um gráfico com as 240 execuções: não feita; sete casos escolhidos explicam cada combinação, e a página não é uma análise de resultados.
   - Acrescentar a V-measure e a homogeneidade ao notebook junto com a página: não feita; foi oferecida e o usuário não respondeu.
   - Só a tabela de combinações, sem a cadeia do `q` e do `τ`: descartada; o usuário pediu a relação com o `q`.
+
+## D-111: Casos do CIFAR-100 com `k` = 20 na página das métricas
+
+- **Data:** 2026-11-26
+- **Decidido por:** o usuário avisou que faltavam cenários do CIFAR-100 e que não havia nenhum com `k` = 20. **Claude:** quais execuções incluir e como desenhá-las (triviais e reversíveis, só documentação).
+- **Contexto:** a D-110 trazia 7 execuções (A a G), todas de MNIST ou CIFAR com `k` = 4, e só uma de CIFAR-100 (F, `k` = 4). A montagem de `k` = 20 (grupos de 12 clientes) tem perfis que as outras não têm: a pureza de tudo fundido vale 0,05, a fusão parcial tem muitas formas, e a faixa de `τ` se fecha por outro lado (cai o cosseno dentro do grupo, em vez de subir o cosseno entre grupos).
+- **Decisão:** quatro execuções novas, todas de CIFAR-100 `k` = 20 e seed 0, na tabela e no plano: **H** (tudo fundido, `q` = 0,5, StoCFL, `τ` 0,05: 1 cluster, pureza 0,05), **I** (fusão parcial, `q` = 0, tardio, `τ` 0,00: 10 clusters, pureza 0,50, ARI 0,56; 7 dos 10 clusters juntam 2 ou 3 grupos), **J** (poucos clientes soltos, `q` = 0,9, StoCFL, `τ` 0,35: 27 clusters, 7 clientes isolados, completude 0,97, ARI 0,97) e **K** (mistura e fragmentação, `q` = 0,9, tardio, `τ` 0,25: um cluster de 225 clientes e 15 isolados). A tabela do `q` ganhou a coluna da montagem e quatro linhas de CIFAR-100 `k` = 20 (cossenos entre `ψ` da rodada 1, `τ` fundido e ótimo, clusters, completude e ARI), e o texto dos passos 2 e 3 passou a citar as duas montagens: a folga entre o `τ` fundido e o ótimo cai de 0,65 para 0,05 no MNIST e de 0,55 para 0,10 no CIFAR-100 `k` = 20. A frase do CFL ganhou o caso do CIFAR-100 `k` = 20 com `q` = 0,8 (26 a 31 clusters, um de ~200 clientes, ARI perto de 0). **Claude:** o ponto J cai quase em cima de A no plano (completude 0,97), então é desenhado ao lado, ligado ao seu ponto verdadeiro por uma linha, e a legenda diz isso. **Claude:** todos os números saem do `resultados-gabarito-cenarios.json.gz`, com o gabarito da D-109.
+- **Alternativas consideradas:**
+  - Mais execuções de `k` = 20, como CIFAR-100 `k` = 20 com `q` = 0,5 e CFL isolado (23 clusters, ARI 0,98): não incluídas; repetem o padrão de J e o plano ficaria lotado.
+  - Mostrar J na posição exata, sobreposto a A: descartada; os dois pontos ficam ilegíveis.
+  - Ampliar o plano para dar espaço aos pontos: descartada; o texto ficaria pequeno no celular.

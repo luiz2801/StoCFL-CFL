@@ -89,6 +89,7 @@ svg { display: block; width: 100%; max-width: 640px; height: auto; }
 .zt { font: 600 13px var(--body); }
 .zt.f { fill: var(--frag); } .zt.m { fill: var(--mix); } .zt.o { fill: var(--accent); } .zt.fm { fill: var(--muted); }
 .pt { fill: var(--fg); stroke: var(--bg); stroke-width: 2; }
+.lig { stroke: var(--fg); stroke-width: 1.5; }
 .pl { fill: var(--bg); font: 600 13px var(--body); text-anchor: middle; dominant-baseline: central; }
 .leitura { display: flex; flex-direction: column; gap: 12px; }
 .leitura p { font-size: 14px; }
@@ -128,11 +129,11 @@ ol.ordem b { font-weight: 600; }
     </div>
     <div class="card passo">
       <h3>Os <code>ψ</code> dos grupos se aproximam</h3>
-      <p>No MNIST, o cosseno mediano entre clientes de grupos diferentes vai de <b class="tnum">−0,26</b> (<code>q</code> = 0) a <b class="tnum">0,64</b> (<code>q</code> = 0,9). Dentro do grupo, cai de 0,99 para 0,80.</p>
+      <p>A diferença entre o cosseno dentro do grupo e entre grupos se fecha. No MNIST, o cosseno mediano entre grupos sobe de <b class="tnum">−0,26</b> (<code>q</code> = 0) a <b class="tnum">0,64</b> (<code>q</code> = 0,9). No CIFAR-100 com <i>k</i> = 20, é o cosseno dentro do grupo que cai, de <b class="tnum">0,98</b> para <b class="tnum">0,29</b>.</p>
     </div>
     <div class="card passo">
       <h3>A folga do <code>τ</code> some</h3>
-      <p>A distância entre o <code>τ</code> que junta tudo e o <code>τ</code> ótimo cai de <b class="tnum">0,65</b> com <code>q</code> = 0 para <b class="tnum">0,05</b> com <code>q</code> = 0,9. Com <code>q</code> = 0,9, o <code>τ</code> 0,80 ainda junta quase tudo (ARI 0), e o 0,85 já deixa 12 clientes soltos.</p>
+      <p>A distância entre o <code>τ</code> que junta tudo e o <code>τ</code> ótimo cai de <b class="tnum">0,65</b> com <code>q</code> = 0 para <b class="tnum">0,05</b> com <code>q</code> = 0,9 no MNIST, e de <b class="tnum">0,55</b> para <b class="tnum">0,10</b> no CIFAR-100 com <i>k</i> = 20. No MNIST com <code>q</code> = 0,9, o <code>τ</code> 0,80 ainda junta quase tudo (ARI 0), e o 0,85 já deixa 12 clientes soltos.</p>
     </div>
   </div>
 
@@ -151,24 +152,28 @@ ol.ordem b { font-weight: 600; }
 
   <div class="card cfl">
     <h3>O CFL só divide, e só ajuda quando a divisão segue os grupos</h3>
-    <p>Depois de uma fusão total, a divisão corrige: no MNIST com <code>q</code> = 0 e <code>τ</code> fundido, o StoCFL sozinho fica com 1 cluster e ARI 0, e o tardio chega a 3 clusters e ARI 0,71. Quando os <code>ψ</code> não separam os grupos (<code>q</code> = 0,8), ele divide sem seguir os grupos: em 2 das 3 seeds sobram 13 e 21 clusters, com ARI 0. Aí as duas métricas caem juntas.</p>
+    <p>Depois de uma fusão total, a divisão corrige: no MNIST com <code>q</code> = 0 e <code>τ</code> fundido, o StoCFL sozinho fica com 1 cluster e ARI 0, e o tardio chega a 3 clusters e ARI 0,71. Quando os <code>ψ</code> não separam os grupos (<code>q</code> = 0,8), ele divide sem seguir os grupos: em 2 das 3 seeds sobram 13 e 21 clusters, com ARI 0. Aí as duas métricas caem juntas. No CIFAR-100 com <i>k</i> = 20 e <code>q</code> = 0,8, o CFL isolado termina com 26 a 31 clusters, um deles com ~200 clientes, e ARI perto de 0.</p>
   </div>
 
   <div class="rolagem">
     <table>
       <thead><tr>
-        <th>q</th><th class="n">cosseno, mesmo grupo</th><th class="n">cosseno, entre grupos</th><th class="n"><code>τ</code> fundido</th><th class="n"><code>τ</code> ótimo</th>
+        <th>Montagem</th><th>q</th><th class="n">cosseno, mesmo grupo</th><th class="n">cosseno, entre grupos</th><th class="n"><code>τ</code> fundido</th><th class="n"><code>τ</code> ótimo</th>
         <th class="n">clusters (ótimo)</th><th class="n">completude (ótimo)</th><th class="n">ARI (ótimo)</th>
       </tr></thead>
       <tbody>
-        <tr><td class="tnum">0</td><td class="n">0,99</td><td class="n">−0,26</td><td class="n">−0,25</td><td class="n">0,40</td><td class="n">4</td><td class="n">1,00</td><td class="n">1,00</td></tr>
-        <tr><td class="tnum">0,5</td><td class="n">0,95</td><td class="n">−0,08</td><td class="n">−0,05</td><td class="n">0,50</td><td class="n">4</td><td class="n">1,00</td><td class="n">1,00</td></tr>
-        <tr><td class="tnum">0,8</td><td class="n">0,85</td><td class="n">0,39</td><td class="n">0,50</td><td class="n">0,70</td><td class="n">4</td><td class="n">1,00</td><td class="n">1,00</td></tr>
-        <tr><td class="tnum">0,9</td><td class="n">0,80</td><td class="n">0,64</td><td class="n">0,80</td><td class="n">0,85</td><td class="n">16</td><td class="n">0,85</td><td class="n">0,93</td></tr>
+        <tr><td>MNIST <i>k</i> = 4</td><td class="tnum">0</td><td class="n">0,99</td><td class="n">−0,26</td><td class="n">−0,25</td><td class="n">0,40</td><td class="n">4</td><td class="n">1,00</td><td class="n">1,00</td></tr>
+        <tr><td>MNIST <i>k</i> = 4</td><td class="tnum">0,5</td><td class="n">0,95</td><td class="n">−0,08</td><td class="n">−0,05</td><td class="n">0,50</td><td class="n">4</td><td class="n">1,00</td><td class="n">1,00</td></tr>
+        <tr><td>MNIST <i>k</i> = 4</td><td class="tnum">0,8</td><td class="n">0,85</td><td class="n">0,39</td><td class="n">0,50</td><td class="n">0,70</td><td class="n">4</td><td class="n">1,00</td><td class="n">1,00</td></tr>
+        <tr><td>MNIST <i>k</i> = 4</td><td class="tnum">0,9</td><td class="n">0,80</td><td class="n">0,64</td><td class="n">0,80</td><td class="n">0,85</td><td class="n">16</td><td class="n">0,85</td><td class="n">0,93</td></tr>
+        <tr><td>CIFAR-100 <i>k</i> = 20</td><td class="tnum">0</td><td class="n">0,98</td><td class="n">−0,05</td><td class="n">0,00</td><td class="n">0,55</td><td class="n">20</td><td class="n">1,00</td><td class="n">1,00</td></tr>
+        <tr><td>CIFAR-100 <i>k</i> = 20</td><td class="tnum">0,5</td><td class="n">0,91</td><td class="n">−0,04</td><td class="n">0,05</td><td class="n">0,50</td><td class="n">20</td><td class="n">1,00</td><td class="n">1,00</td></tr>
+        <tr><td>CIFAR-100 <i>k</i> = 20</td><td class="tnum">0,8</td><td class="n">0,61</td><td class="n">−0,01</td><td class="n">0,15</td><td class="n">0,45</td><td class="n">20</td><td class="n">1,00</td><td class="n">1,00</td></tr>
+        <tr><td>CIFAR-100 <i>k</i> = 20</td><td class="tnum">0,9</td><td class="n">0,29</td><td class="n">0,02</td><td class="n">0,25</td><td class="n">0,35</td><td class="n">27</td><td class="n">0,97</td><td class="n">0,97</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="fonte">MNIST <i>k</i> = 4, StoCFL, seed 0. Os cossenos são as medianas dos pares de clientes na rodada 1. O <code>τ</code> fundido é o maior <code>τ</code> da grade abaixo da faixa boa com ARI médio ≤ 0,05, e o <code>τ</code> ótimo é o centro do platô de maior ARI (D-105).</p>
+  <p class="fonte">StoCFL, seed 0. Os cossenos são as medianas dos pares de clientes na rodada 1. O <code>τ</code> fundido é o maior <code>τ</code> da grade abaixo da faixa boa com ARI médio ≤ 0,05, e o <code>τ</code> ótimo é o centro do platô de maior ARI (D-105).</p>
 </section>
 
 <section id="metricas">
@@ -199,10 +204,10 @@ ol.ordem b { font-weight: 600; }
 
 <section id="plano">
   <h2>Pureza e completude, juntas</h2>
-  <p class="sub">Cada ponto é uma execução real, no plano das duas métricas. A pureza só cai com mistura, e a completude só cai com fragmentação. Só o canto de cima à direita é igual ao gabarito.</p>
+  <p class="sub">Cada ponto é uma execução real (A a K), no plano das duas métricas. A pureza só cai com mistura, e a completude só cai com fragmentação. Só o canto de cima à direita é igual ao gabarito.</p>
   <div class="plano">
     <figure>
-      <svg viewBox="0 0 520 424" role="img" aria-label="Plano com a completude no eixo horizontal e a pureza no vertical. A igual ao gabarito fica em (1, 1). B, tudo fundido, em (1, 0,25). C, poucos clientes soltos, em (0,85, 1). D, dois grupos fundidos, em (1, 0,75). E, grupos partidos em pedaços grandes, em (0,51, 1). F, fragmentação extrema, em (0,27, 0,91). G, mistura e fragmentação, em (0,22, 0,30).">
+      <svg viewBox="0 0 520 424" role="img" aria-label="Plano com a completude no eixo horizontal e a pureza no vertical. A igual ao gabarito fica em (1, 1). B, tudo fundido, em (1, 0,25). C, poucos clientes soltos, em (0,85, 1). D, dois grupos fundidos, em (1, 0,75). E, grupos partidos em pedaços grandes, em (0,51, 1). F, fragmentação extrema, em (0,27, 0,91). G, mistura e fragmentação, em (0,22, 0,30). H, tudo fundido com k = 20, em (1, 0,05). I, grupos fundidos em pares e trios, em (1, 0,50). J, poucos clientes soltos com k = 20, em (0,97, 1), quase em cima de A. K, mistura e fragmentação com k = 20, em (0,47, 0,11).">
         <!-- x = 64 + 432·completude; y = 28 + 344·(1 − pureza) -->
         <rect class="zf" x="64" y="28" width="302.4" height="344"/>
         <rect class="zm" x="64" y="131.2" width="432" height="240.8"/>
@@ -216,9 +221,9 @@ ol.ordem b { font-weight: 600; }
         <text class="eixo" transform="translate(14 200) rotate(-90)" text-anchor="middle">Pureza: cada cluster tem um grupo só?</text>
 
         <text class="zt f" x="72" y="48">fragmentação</text>
-        <text class="zt m" x="488" y="364" text-anchor="end">mistura</text>
+        <text class="zt m" x="470" y="364" text-anchor="end">mistura</text>
         <text class="zt fm" x="72" y="364">mistura + fragmentação</text>
-        <text class="zt o" x="488" y="78" text-anchor="end">igual ao gabarito</text>
+        <text class="zt o" x="488" y="88" text-anchor="end">igual ao gabarito</text>
 
         <g>
           <circle class="pt" cx="496" cy="28" r="11"/><text class="pl" x="496" y="28">A</text>
@@ -228,23 +233,31 @@ ol.ordem b { font-weight: 600; }
           <circle class="pt" cx="283.5" cy="28" r="11"/><text class="pl" x="283.5" y="28">E</text>
           <circle class="pt" cx="180.2" cy="58.1" r="11"/><text class="pl" x="180.2" y="58.1">F</text>
           <circle class="pt" cx="158.6" cy="270.2" r="11"/><text class="pl" x="158.6" y="270.2">G</text>
+          <circle class="pt" cx="496" cy="354.8" r="11"/><text class="pl" x="496" y="354.8">H</text>
+          <circle class="pt" cx="496" cy="200" r="11"/><text class="pl" x="496" y="200">I</text>
+          <circle class="pt" cx="267" cy="333.3" r="11"/><text class="pl" x="267" y="333.3">K</text>
+          <line class="lig" x1="482.2" y1="28" x2="462" y2="46"/>
+          <circle class="pt" cx="455" cy="53" r="11"/><text class="pl" x="455" y="53">J</text>
+          <circle class="pt" cx="482.2" cy="28" r="3"/>
         </g>
       </svg>
-      <figcaption>As faixas azul (completude abaixo de 0,7) e âmbar (pureza abaixo de 0,7) são ilustrativas. As letras são as linhas da tabela abaixo.</figcaption>
+      <figcaption>As faixas azul (completude abaixo de 0,7) e âmbar (pureza abaixo de 0,7) são ilustrativas. As letras são as linhas da tabela abaixo. J está quase em cima de A (completude 0,97), e por isso aparece ao lado, ligado ao seu ponto por uma linha.</figcaption>
     </figure>
 
     <div class="leitura">
       <p><b class="m">Descer</b> no plano é misturar grupos. B está embaixo porque os 240 clientes estão num cluster só.</p>
       <p><b class="f">Ir para a esquerda</b> é espalhar grupos. C perde pouco (12 clientes soltos), e E perde muito (grupos de 60 clientes partidos em pedaços de ~40).</p>
       <p>B tem completude máxima, e uma partição com cada cliente isolado teria pureza máxima. Cada métrica, sozinha, dá nota máxima a uma partição ruim. O ARI de B é 0.</p>
-      <p>G mostra os dois erros juntos: um cluster de 227 clientes que mistura grupos, mais clientes isolados.</p>
+      <p>G mostra os dois erros juntos: um cluster de 227 clientes que mistura grupos, mais clientes isolados. K é o mesmo caso no CIFAR-100 com <i>k</i> = 20.</p>
+      <p>Tudo fundido é B com <i>k</i> = 4 e H com <i>k</i> = 20. O erro é o mesmo, mas o piso da pureza é 1/<i>k</i>: 0,25 num caso e 0,05 no outro.</p>
+      <p>Com 20 grupos a fusão parcial tem mais formas. Em I, 7 dos 10 clusters juntam 2 ou 3 grupos, e o ARI é 0,56 com metade dos clusters que deveria haver.</p>
     </div>
   </div>
 </section>
 
 <section id="combinacoes">
   <h2>O que cada combinação significa</h2>
-  <p class="sub">Uma execução real para cada situação. Precisão e revocação de pares vêm do JSON e mostram de onde sai o ARI.</p>
+  <p class="sub">Uma execução real para cada situação, no MNIST, no CIFAR-10 e no CIFAR-100 com <i>k</i> = 4 e <i>k</i> = 20. Precisão e revocação de pares vêm do JSON e mostram de onde sai o ARI.</p>
   <div class="rolagem">
     <table>
       <thead><tr>
@@ -265,6 +278,14 @@ ol.ordem b { font-weight: 600; }
           <td><span class="chip frag">fragmentação</span> Cada grupo está espalhado em dezenas de clusters. A pureza fica alta porque os clusters são pequenos.</td></tr>
         <tr><td><span class="letra">G</span></td><td>MNIST, <code>q</code> = 0,8, StoCFL + CFL tardio, <code>τ</code> fundido (0,50)</td><td class="n">13 de 4</td><td class="n">0,30</td><td class="n">0,22</td><td class="n">0,00</td><td class="n">0,25</td><td class="n">0,89</td>
           <td><span class="chip mix">mistura</span> <span class="chip frag">fragmentação</span> Um cluster de 227 clientes misturado, mais clientes soltos. O CFL dividiu sem seguir os grupos.</td></tr>
+        <tr><td><span class="letra">H</span></td><td>CIFAR-100 <i>k</i> = 20, <code>q</code> = 0,5, StoCFL, <code>τ</code> fundido (0,05)</td><td class="n">1 de 20</td><td class="n">0,05</td><td class="n">1,00</td><td class="n">0,00</td><td class="n">0,05</td><td class="n">1,00</td>
+          <td><span class="chip mix">mistura</span> Tudo num cluster só, como em B. A pureza vale 1/<i>k</i> = 0,05.</td></tr>
+        <tr><td><span class="letra">I</span></td><td>CIFAR-100 <i>k</i> = 20, <code>q</code> = 0, StoCFL + CFL tardio, <code>τ</code> fundido (0,00)</td><td class="n">10 de 20</td><td class="n">0,50</td><td class="n">1,00</td><td class="n">0,56</td><td class="n">0,41</td><td class="n">1,00</td>
+          <td><span class="chip mix">mistura</span> 3 clusters de um grupo só (12 clientes), 4 de dois grupos (24) e 3 de três grupos (36). O tardio já desfez a fusão total, mas não até o fim.</td></tr>
+        <tr><td><span class="letra">J</span></td><td>CIFAR-100 <i>k</i> = 20, <code>q</code> = 0,9, StoCFL, <code>τ</code> ótimo (0,35)</td><td class="n">27 de 20</td><td class="n">1,00</td><td class="n">0,97</td><td class="n">0,97</td><td class="n">1,00</td><td class="n">0,94</td>
+          <td><span class="chip frag">fragmentação</span> 15 grupos inteiros e 5 grupos que perderam de 1 a 3 clientes, ao todo 7 clientes isolados. É o padrão de C, com grupos de 12 clientes.</td></tr>
+        <tr><td><span class="letra">K</span></td><td>CIFAR-100 <i>k</i> = 20, <code>q</code> = 0,9, StoCFL + CFL tardio, <code>τ</code> fundido (0,25)</td><td class="n">16 de 20</td><td class="n">0,11</td><td class="n">0,47</td><td class="n">0,00</td><td class="n">0,05</td><td class="n">0,88</td>
+          <td><span class="chip mix">mistura</span> <span class="chip frag">fragmentação</span> Um cluster de 225 clientes com todos os grupos e 15 clientes isolados, como em G.</td></tr>
       </tbody>
     </table>
   </div>
@@ -278,7 +299,7 @@ ol.ordem b { font-weight: 600; }
     <li><b>Completude.</b> Abaixo de 1, algum grupo está espalhado. A revocação de pares acompanha.</li>
     <li><b>ARI, por último.</b> Resume os dois erros em pares. ARI alto exige as duas boas, mas 0,93 ainda esconde 12 clientes soltos.</li>
   </ol>
-  <p class="fonte">Números das 240 execuções da D-098 (<code>logs/resultados-gabarito-cenarios.json.gz</code>), seed 0 nos exemplos e <i>k</i> = 4 salvo indicação, com o gabarito <code>np.arange(240) · k // 240</code>. A completude está no notebook desde a D-109. A V-measure é uma proposta. Fonte desta página: <code>docs/metricas-clusterizacao.html</code>.</p>
+  <p class="fonte">Números das 240 execuções da D-098 (<code>logs/resultados-gabarito-cenarios.json.gz</code>), seed 0 nos exemplos, com o gabarito <code>np.arange(240) · k // 240</code>. A completude está no notebook desde a D-109. A V-measure é uma proposta. Fonte desta página: <code>docs/metricas-clusterizacao.html</code>.</p>
 </section>
 
 </div>
