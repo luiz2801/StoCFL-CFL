@@ -115,7 +115,7 @@ ol.ordem b { font-weight: 600; }
 <header>
   <div class="eyebrow">StoCFL, CFL e StoCFL + CFL tardio · D-098 e D-109</div>
   <h1>Métricas contra o gabarito</h1>
-  <p class="lead">Como o <code>q</code> e o <code>τ</code> levam a dois tipos de erro, mistura de grupos e fragmentação de grupos, e o que o nº de clusters, a pureza, a completude e o ARI mostram de cada um. Os números são das execuções reais do notebook <code>cenarios-gabarito</code>.</p>
+  <p class="lead">Como o <code>q</code> e o <code>τ</code> levam a dois tipos de erro, mistura de grupos e fragmentação de grupos, e o que o nº de clusters, a pureza, a completude e o ARI mostram de cada um. Os números são das execuções reais do notebook <code>cenarios-gabarito</code>. Cada cenário é a média das 3 seeds, como nos gráficos do notebook.</p>
 </header>
 
 <section id="cadeia">
@@ -164,16 +164,16 @@ ol.ordem b { font-weight: 600; }
       <tbody>
         <tr><td>MNIST <i>k</i> = 4</td><td class="tnum">0</td><td class="n">0,99</td><td class="n">−0,26</td><td class="n">−0,25</td><td class="n">0,40</td><td class="n">4</td><td class="n">1,00</td><td class="n">1,00</td></tr>
         <tr><td>MNIST <i>k</i> = 4</td><td class="tnum">0,5</td><td class="n">0,95</td><td class="n">−0,08</td><td class="n">−0,05</td><td class="n">0,50</td><td class="n">4</td><td class="n">1,00</td><td class="n">1,00</td></tr>
-        <tr><td>MNIST <i>k</i> = 4</td><td class="tnum">0,8</td><td class="n">0,85</td><td class="n">0,39</td><td class="n">0,50</td><td class="n">0,70</td><td class="n">4</td><td class="n">1,00</td><td class="n">1,00</td></tr>
+        <tr><td>MNIST <i>k</i> = 4</td><td class="tnum">0,8</td><td class="n">0,85</td><td class="n">0,38</td><td class="n">0,50</td><td class="n">0,70</td><td class="n">4</td><td class="n">1,00</td><td class="n">1,00</td></tr>
         <tr><td>MNIST <i>k</i> = 4</td><td class="tnum">0,9</td><td class="n">0,80</td><td class="n">0,64</td><td class="n">0,80</td><td class="n">0,85</td><td class="n">16</td><td class="n">0,85</td><td class="n">0,93</td></tr>
         <tr><td>CIFAR-100 <i>k</i> = 20</td><td class="tnum">0</td><td class="n">0,98</td><td class="n">−0,05</td><td class="n">0,00</td><td class="n">0,55</td><td class="n">20</td><td class="n">1,00</td><td class="n">1,00</td></tr>
         <tr><td>CIFAR-100 <i>k</i> = 20</td><td class="tnum">0,5</td><td class="n">0,91</td><td class="n">−0,04</td><td class="n">0,05</td><td class="n">0,50</td><td class="n">20</td><td class="n">1,00</td><td class="n">1,00</td></tr>
-        <tr><td>CIFAR-100 <i>k</i> = 20</td><td class="tnum">0,8</td><td class="n">0,61</td><td class="n">−0,01</td><td class="n">0,15</td><td class="n">0,45</td><td class="n">20</td><td class="n">1,00</td><td class="n">1,00</td></tr>
-        <tr><td>CIFAR-100 <i>k</i> = 20</td><td class="tnum">0,9</td><td class="n">0,29</td><td class="n">0,02</td><td class="n">0,25</td><td class="n">0,35</td><td class="n">27</td><td class="n">0,97</td><td class="n">0,97</td></tr>
+        <tr><td>CIFAR-100 <i>k</i> = 20</td><td class="tnum">0,8</td><td class="n">0,60</td><td class="n">−0,01</td><td class="n">0,15</td><td class="n">0,45</td><td class="n">20</td><td class="n">1,00</td><td class="n">1,00</td></tr>
+        <tr><td>CIFAR-100 <i>k</i> = 20</td><td class="tnum">0,9</td><td class="n">0,29</td><td class="n">0,02</td><td class="n">0,25</td><td class="n">0,35</td><td class="n">22,7</td><td class="n">0,99</td><td class="n">0,99</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="fonte">StoCFL, seed 0. Os cossenos são as medianas dos pares de clientes na rodada 1. O <code>τ</code> fundido é o maior <code>τ</code> da grade abaixo da faixa boa com ARI médio ≤ 0,05, e o <code>τ</code> ótimo é o centro do platô de maior ARI (D-105).</p>
+  <p class="fonte">StoCFL, média das 3 seeds. Os cossenos são a média, nas seeds, das medianas dos pares de clientes na rodada 1. O <code>τ</code> fundido é o maior <code>τ</code> da grade abaixo da faixa boa com ARI médio ≤ 0,05, e o <code>τ</code> ótimo é o centro do platô de maior ARI (D-105).</p>
 </section>
 
 <section id="metricas">
@@ -204,10 +204,10 @@ ol.ordem b { font-weight: 600; }
 
 <section id="plano">
   <h2>Pureza e completude, juntas</h2>
-  <p class="sub">Cada ponto é uma execução real (A a M), no plano das duas métricas. A pureza só cai com mistura, e a completude só cai com fragmentação. Só o canto de cima à direita é igual ao gabarito.</p>
+  <p class="sub">Cada ponto é um cenário da tabela abaixo (A a M), com a média das 3 seeds, no plano das duas métricas. A pureza só cai com mistura, e a completude só cai com fragmentação. Só o canto de cima à direita é igual ao gabarito.</p>
   <div class="plano">
     <figure>
-      <svg viewBox="0 0 520 424" role="img" aria-label="Plano com a completude no eixo horizontal e a pureza no vertical. A igual ao gabarito fica em (1, 1). B, tudo fundido, em (1, 0,25). C, poucos clientes soltos, em (0,85, 1). D, dois grupos fundidos, em (1, 0,75). E, grupos partidos em pedaços grandes, em (0,51, 1). F, fragmentação extrema, em (0,27, 0,91). G, mistura e fragmentação, em (0,22, 0,30). H, tudo fundido com k = 20, em (1, 0,05). I, grupos fundidos em pares e trios, em (1, 0,50). J, poucos clientes soltos com k = 20, em (0,97, 1), quase em cima de A. K, mistura e fragmentação com k = 20, em (0,47, 0,11). L, StoCFL + CFL tardio com τ ótimo e k = 20, igual a J, em (0,97, 1). M, StoCFL + CFL tardio com τ ótimo e k = 4, em (0,26, 0,85), ao lado de F.">
+      <svg viewBox="0 0 520 424" role="img" aria-label="Plano com a completude no eixo horizontal e a pureza no vertical, com a média das 3 seeds de cada cenário. A em (1,00, 1,00); B em (1,00, 0,25); C em (0,85, 1,00); D em (1,00, 0,75); E em (0,50, 1,00); G em (0,48, 0,29); H em (1,00, 0,05); I em (1,00, 0,45); K em (0,47, 0,11); F e M no mesmo ponto, em (0,26, 0,93); J e L no mesmo ponto, em (0,99, 1,00), quase em cima de A.">
         <!-- x = 64 + 432·completude; y = 28 + 344·(1 − pureza) -->
         <rect class="zf" x="64" y="28" width="302.4" height="344"/>
         <rect class="zm" x="64" y="131.2" width="432" height="240.8"/>
@@ -220,80 +220,76 @@ ol.ordem b { font-weight: 600; }
         <text class="eixo" x="280" y="414" text-anchor="middle">Completude: cada grupo fica num cluster só?</text>
         <text class="eixo" transform="translate(14 200) rotate(-90)" text-anchor="middle">Pureza: cada cluster tem um grupo só?</text>
 
-        <text class="zt f" x="72" y="48">fragmentação</text>
+        <text class="zt f" x="72" y="96">fragmentação</text>
         <text class="zt m" x="470" y="364" text-anchor="end">mistura</text>
         <text class="zt fm" x="72" y="364">mistura + fragmentação</text>
         <text class="zt o" x="488" y="88" text-anchor="end">igual ao gabarito</text>
 
         <g>
-          <circle class="pt" cx="496" cy="28" r="10"/><text class="pl" x="496" y="28">A</text>
-          <circle class="pt" cx="496" cy="286" r="10"/><text class="pl" x="496" y="286">B</text>
-          <circle class="pt" cx="429.5" cy="28" r="10"/><text class="pl" x="429.5" y="28">C</text>
-          <circle class="pt" cx="496" cy="114" r="10"/><text class="pl" x="496" y="114">D</text>
-          <circle class="pt" cx="283.5" cy="28" r="10"/><text class="pl" x="283.5" y="28">E</text>
-          <circle class="pt" cx="180.2" cy="58.1" r="10"/><text class="pl" x="180.2" y="58.1">F</text>
-          <circle class="pt" cx="158.6" cy="270.2" r="10"/><text class="pl" x="158.6" y="270.2">G</text>
-          <circle class="pt" cx="496" cy="354.8" r="10"/><text class="pl" x="496" y="354.8">H</text>
-          <circle class="pt" cx="496" cy="200" r="10"/><text class="pl" x="496" y="200">I</text>
-          <circle class="pt" cx="267" cy="333.3" r="10"/><text class="pl" x="267" y="333.3">K</text>
-          <circle class="pt" cx="176.9" cy="78.2" r="10"/><text class="pl" x="176.9" y="78.2">M</text>
-          <line class="lig" x1="482.2" y1="28" x2="462" y2="46"/>
-          <line class="lig" x1="482.2" y1="28" x2="478" y2="50"/>
-          <circle class="pt" cx="455" cy="53" r="10"/><text class="pl" x="455" y="53">J</text>
-          <circle class="pt" cx="478" cy="60" r="10"/><text class="pl" x="478" y="60">L</text>
-          <circle class="pt" cx="482.2" cy="28" r="3"/>
+          <circle class="pt" cx="496.0" cy="28.0" r="10"/><text class="pl" x="496.0" y="28.0">A</text>
+          <circle class="pt" cx="496.0" cy="286.0" r="10"/><text class="pl" x="496.0" y="286.0">B</text>
+          <circle class="pt" cx="429.5" cy="28.0" r="10"/><text class="pl" x="429.5" y="28.0">C</text>
+          <circle class="pt" cx="496.0" cy="114.0" r="10"/><text class="pl" x="496.0" y="114.0">D</text>
+          <circle class="pt" cx="281.8" cy="28.0" r="10"/><text class="pl" x="281.8" y="28.0">E</text>
+          <circle class="pt" cx="269.9" cy="272.1" r="10"/><text class="pl" x="269.9" y="272.1">G</text>
+          <circle class="pt" cx="496.0" cy="354.8" r="10"/><text class="pl" x="496.0" y="354.8">H</text>
+          <circle class="pt" cx="496.0" cy="217.2" r="10"/><text class="pl" x="496.0" y="217.2">I</text>
+          <circle class="pt" cx="267.4" cy="335.2" r="10"/><text class="pl" x="267.4" y="335.2">K</text>
+          <rect class="pt" x="156.3" y="44.3" width="40" height="20" rx="10"/><text class="pl" x="176.3" y="54.3">F M</text>
+          <line class="lig" x1="470" y1="50" x2="488" y2="34"/>
+          <rect class="pt" x="430" y="48" width="40" height="20" rx="10"/><text class="pl" x="450" y="58">J L</text>
         </g>
       </svg>
-      <figcaption>As faixas azul (completude abaixo de 0,7) e âmbar (pureza abaixo de 0,7) são ilustrativas. As letras são as linhas da tabela abaixo. J e L têm a mesma partição e ficam quase em cima de A (completude 0,97), por isso aparecem ao lado, ligados ao ponto verdadeiro por uma linha.</figcaption>
+      <figcaption>As faixas azul (completude abaixo de 0,7) e âmbar (pureza abaixo de 0,7) são ilustrativas. F e M ficam no mesmo ponto, porque o CFL não dividiu. J e L (completude 0,99) ficam quase em cima de A, por isso aparecem ao lado, ligados a A por uma linha.</figcaption>
     </figure>
 
     <div class="leitura">
       <p><b class="m">Descer</b> no plano é misturar grupos. B está embaixo porque os 240 clientes estão num cluster só.</p>
-      <p><b class="f">Ir para a esquerda</b> é espalhar grupos. C perde pouco (12 clientes soltos), e E perde muito (grupos de 60 clientes partidos em pedaços de ~40).</p>
+      <p><b class="f">Ir para a esquerda</b> é espalhar grupos. C perde pouco (12 clientes isolados), e E perde muito (clusters puros, mas cada grupo partido em pedaços).</p>
       <p>B tem completude máxima, e uma partição com cada cliente isolado teria pureza máxima. Cada métrica, sozinha, dá nota máxima a uma partição ruim. O ARI de B é 0.</p>
-      <p>G mostra os dois erros juntos: um cluster de 227 clientes que mistura grupos, mais clientes isolados. K é o mesmo caso no CIFAR-100 com <i>k</i> = 20.</p>
+      <p>G mostra os dois erros juntos: em 2 das 3 seeds, um cluster de ~220 clientes que mistura grupos, mais clientes isolados. K é o mesmo caso no CIFAR-100 com <i>k</i> = 20.</p>
       <p>Tudo fundido é B com <i>k</i> = 4 e H com <i>k</i> = 20. O erro é o mesmo, mas o piso da pureza é 1/<i>k</i>: 0,25 num caso e 0,05 no outro.</p>
-      <p>L é o StoCFL + CFL com <code>τ</code> ótimo no CIFAR-100 com <i>k</i> = 20, e M é o mesmo no <i>k</i> = 4. L tem a mesma partição de J, e M é F com o CFL ligado. O CFL não dividiu em nenhum dos dois, e por isso os pontos quase não se mexem.</p>
-      <p>Com 20 grupos a fusão parcial tem mais formas. Em I, 7 dos 10 clusters juntam 2 ou 3 grupos, e o ARI é 0,56 com metade dos clusters que deveria haver.</p>
+      <p>Com 20 grupos a fusão parcial tem mais formas. Em I, os clusters juntam de 1 a 5 grupos inteiros, e o ARI é 0,50 com 9 clusters, menos da metade dos 20 que deveria haver.</p>
+      <p>L é o StoCFL + CFL com <code>τ</code> ótimo no CIFAR-100 com <i>k</i> = 20, e M é o mesmo com <i>k</i> = 4. L tem a mesma partição de J, e M é F com o CFL ligado. O CFL não dividiu em nenhum dos dois, e por isso os pares ficam no mesmo ponto.</p>
     </div>
   </div>
 </section>
 
 <section id="combinacoes">
   <h2>O que cada combinação significa</h2>
-  <p class="sub">Uma execução real para cada situação, no MNIST, no CIFAR-10 e no CIFAR-100 com <i>k</i> = 4 e <i>k</i> = 20. Precisão e revocação de pares vêm do JSON e mostram de onde sai o ARI.</p>
+  <p class="sub">Um cenário para cada situação, no MNIST, no CIFAR-10 e no CIFAR-100 com <i>k</i> = 4 e <i>k</i> = 20. Cada linha é a média das 3 seeds. Precisão e revocação de pares vêm do JSON e mostram de onde sai o ARI.</p>
   <div class="rolagem">
     <table>
       <thead><tr>
-        <th></th><th class="larga">Execução</th><th class="n">Clusters</th><th class="n">Pureza</th><th class="n">Completude</th><th class="n">ARI</th><th class="n">Prec. pares</th><th class="n">Rev. pares</th><th class="larga">Leitura</th>
+        <th></th><th class="larga">Cenário</th><th class="n">Clusters (média)</th><th class="n">Pureza</th><th class="n">Completude</th><th class="n">ARI</th><th class="n">Prec. pares</th><th class="n">Rev. pares</th><th class="larga">Leitura</th>
       </tr></thead>
       <tbody>
         <tr><td><span class="letra">A</span></td><td>MNIST, <code>q</code> = 0,5, StoCFL, <code>τ</code> ótimo (0,50)</td><td class="n">4 de 4</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,00</td>
-          <td>Partição igual ao gabarito.</td></tr>
+          <td>Partição igual ao gabarito nas 3 seeds.</td></tr>
         <tr><td><span class="letra">B</span></td><td>MNIST, <code>q</code> = 0,5, StoCFL, <code>τ</code> fundido (−0,05)</td><td class="n">1 de 4</td><td class="n">0,25</td><td class="n">1,00</td><td class="n">0,00</td><td class="n">0,25</td><td class="n">1,00</td>
-          <td><span class="chip mix">mistura</span> Tudo num cluster só. A completude e a revocação dizem "ótimo" e erram.</td></tr>
+          <td><span class="chip mix">mistura</span> Tudo num cluster só nas 3 seeds. A completude e a revocação dizem "ótimo" e erram.</td></tr>
         <tr><td><span class="letra">C</span></td><td>MNIST, <code>q</code> = 0,9, StoCFL, <code>τ</code> ótimo (0,85)</td><td class="n">16 de 4</td><td class="n">1,00</td><td class="n">0,85</td><td class="n">0,93</td><td class="n">1,00</td><td class="n">0,90</td>
-          <td><span class="chip frag">fragmentação</span> 4 grupos quase inteiros (60, 58, 56 e 54 clientes) e 12 clientes isolados. O ARI quase não nota.</td></tr>
+          <td><span class="chip frag">fragmentação</span> Em cada seed, 4 grupos quase inteiros (53 a 60 clientes) e 12 clientes isolados. O ARI quase não nota.</td></tr>
         <tr><td><span class="letra">D</span></td><td>MNIST, <code>q</code> = 0, StoCFL + CFL tardio, <code>τ</code> fundido (−0,25)</td><td class="n">3 de 4</td><td class="n">0,75</td><td class="n">1,00</td><td class="n">0,71</td><td class="n">0,66</td><td class="n">1,00</td>
-          <td><span class="chip mix">mistura</span> Dois grupos ainda juntos num cluster de 120. O CFL desfez parte da fusão total.</td></tr>
-        <tr><td><span class="letra">E</span></td><td>CIFAR-10, <code>q</code> = 0,9, StoCFL + CFL tardio, <code>τ</code> ótimo (0,65)</td><td class="n">61 de 4</td><td class="n">1,00</td><td class="n">0,51</td><td class="n">0,61</td><td class="n">1,00</td><td class="n">0,51</td>
-          <td><span class="chip frag">fragmentação</span> Clusters puros, mas cada grupo está partido (4 clusters de ~40 clientes e 57 pequenos). Os pedaços são grandes, e o ARI cai.</td></tr>
-        <tr><td><span class="letra">F</span></td><td>CIFAR-100 <i>k</i> = 4, <code>q</code> = 0,9, StoCFL, <code>τ</code> ótimo (0,30), seed 1</td><td class="n">151 de 4</td><td class="n">0,91</td><td class="n">0,27</td><td class="n">0,09</td><td class="n">0,64</td><td class="n">0,07</td>
-          <td><span class="chip frag">fragmentação</span> Cada grupo está espalhado em dezenas de clusters. A pureza fica alta porque os clusters são pequenos.</td></tr>
-        <tr><td><span class="letra">G</span></td><td>MNIST, <code>q</code> = 0,8, StoCFL + CFL tardio, <code>τ</code> fundido (0,50)</td><td class="n">13 de 4</td><td class="n">0,30</td><td class="n">0,22</td><td class="n">0,00</td><td class="n">0,25</td><td class="n">0,89</td>
-          <td><span class="chip mix">mistura</span> <span class="chip frag">fragmentação</span> Um cluster de 227 clientes misturado, mais clientes soltos. O CFL dividiu sem seguir os grupos.</td></tr>
+          <td><span class="chip mix">mistura</span> Em cada seed, um cluster de 120 clientes (dois grupos juntos) e dois de 60. O CFL desfez parte da fusão total.</td></tr>
+        <tr><td><span class="letra">E</span></td><td>CIFAR-10, <code>q</code> = 0,9, StoCFL + CFL tardio, <code>τ</code> ótimo (0,65)</td><td class="n">62,3 de 4</td><td class="n">1,00</td><td class="n">0,50</td><td class="n">0,58</td><td class="n">1,00</td><td class="n">0,49</td>
+          <td><span class="chip frag">fragmentação</span> Clusters puros nas 3 seeds, mas cada grupo está partido: em média 62 clusters, 47 deles de 1 cliente. O ARI cai e varia muito entre as seeds.</td></tr>
+        <tr><td><span class="letra">F</span></td><td>CIFAR-100 <i>k</i> = 4, <code>q</code> = 0,9, StoCFL, <code>τ</code> ótimo (0,30)</td><td class="n">169,3 de 4</td><td class="n">0,93</td><td class="n">0,26</td><td class="n">0,06</td><td class="n">0,65</td><td class="n">0,05</td>
+          <td><span class="chip frag">fragmentação</span> Em média 169 clusters, 147 deles de 1 cliente. A pureza fica alta porque os clusters são pequenos.</td></tr>
+        <tr><td><span class="letra">G</span></td><td>MNIST, <code>q</code> = 0,8, StoCFL + CFL tardio, <code>τ</code> fundido (0,50)</td><td class="n">11,7 de 4</td><td class="n">0,29</td><td class="n">0,48</td><td class="n">0,00</td><td class="n">0,25</td><td class="n">0,91</td>
+          <td><span class="chip mix">mistura</span> <span class="chip frag">fragmentação</span> Em 2 das 3 seeds, um cluster misturado de 218 a 227 clientes e 11 a 18 isolados; na outra, tudo num cluster só. O CFL dividiu sem seguir os grupos.</td></tr>
         <tr><td><span class="letra">H</span></td><td>CIFAR-100 <i>k</i> = 20, <code>q</code> = 0,5, StoCFL, <code>τ</code> fundido (0,05)</td><td class="n">1 de 20</td><td class="n">0,05</td><td class="n">1,00</td><td class="n">0,00</td><td class="n">0,05</td><td class="n">1,00</td>
-          <td><span class="chip mix">mistura</span> Tudo num cluster só, como em B. A pureza vale 1/<i>k</i> = 0,05.</td></tr>
-        <tr><td><span class="letra">I</span></td><td>CIFAR-100 <i>k</i> = 20, <code>q</code> = 0, StoCFL + CFL tardio, <code>τ</code> fundido (0,00)</td><td class="n">10 de 20</td><td class="n">0,50</td><td class="n">1,00</td><td class="n">0,56</td><td class="n">0,41</td><td class="n">1,00</td>
-          <td><span class="chip mix">mistura</span> 3 clusters de um grupo só (12 clientes), 4 de dois grupos (24) e 3 de três grupos (36). O tardio já desfez a fusão total, mas não até o fim.</td></tr>
-        <tr><td><span class="letra">J</span></td><td>CIFAR-100 <i>k</i> = 20, <code>q</code> = 0,9, StoCFL, <code>τ</code> ótimo (0,35)</td><td class="n">27 de 20</td><td class="n">1,00</td><td class="n">0,97</td><td class="n">0,97</td><td class="n">1,00</td><td class="n">0,94</td>
-          <td><span class="chip frag">fragmentação</span> 15 grupos inteiros e 5 grupos que perderam de 1 a 3 clientes, ao todo 7 clientes isolados. É o padrão de C, com grupos de 12 clientes. O StoCFL + CFL dá a mesma partição (L).</td></tr>
-        <tr><td><span class="letra">K</span></td><td>CIFAR-100 <i>k</i> = 20, <code>q</code> = 0,9, StoCFL + CFL tardio, <code>τ</code> fundido (0,25)</td><td class="n">16 de 20</td><td class="n">0,11</td><td class="n">0,47</td><td class="n">0,00</td><td class="n">0,05</td><td class="n">0,88</td>
-          <td><span class="chip mix">mistura</span> <span class="chip frag">fragmentação</span> Um cluster de 225 clientes com todos os grupos e 15 clientes isolados, como em G.</td></tr>
-        <tr><td><span class="letra">L</span></td><td>CIFAR-100 <i>k</i> = 20, <code>q</code> = 0,9, StoCFL + CFL tardio, <code>τ</code> ótimo (0,35)</td><td class="n">27 de 20</td><td class="n">1,00</td><td class="n">0,97</td><td class="n">0,97</td><td class="n">1,00</td><td class="n">0,94</td>
-          <td><span class="chip frag">fragmentação</span> Idêntica a J. O CFL avaliou 600 candidatos e o critério de normas nunca disparou (0 divisões), então os 7 clientes isolados continuam.</td></tr>
-        <tr><td><span class="letra">M</span></td><td>CIFAR-100 <i>k</i> = 4, <code>q</code> = 0,9, StoCFL + CFL tardio, <code>τ</code> ótimo (0,30), seed 1</td><td class="n">147 de 4</td><td class="n">0,85</td><td class="n">0,26</td><td class="n">0,07</td><td class="n">0,41</td><td class="n">0,10</td>
-          <td><span class="chip mix">mistura</span> <span class="chip frag">fragmentação</span> É F com o CFL ligado, e ele não dividiu (0 divisões, 240 candidatos). O maior cluster passou de 27 para 57 clientes, e a precisão de pares caiu de 0,64 para 0,41. Como o CFL não dividiu, a diferença vem de outra fonte.</td></tr>
+          <td><span class="chip mix">mistura</span> Tudo num cluster só nas 3 seeds, como em B. A pureza vale 1/<i>k</i> = 0,05.</td></tr>
+        <tr><td><span class="letra">I</span></td><td>CIFAR-100 <i>k</i> = 20, <code>q</code> = 0, StoCFL + CFL tardio, <code>τ</code> fundido (0,00)</td><td class="n">9 de 20</td><td class="n">0,45</td><td class="n">1,00</td><td class="n">0,50</td><td class="n">0,37</td><td class="n">1,00</td>
+          <td><span class="chip mix">mistura</span> Em média 9 clusters para 20 grupos, cada um com 12 a 60 clientes: juntam de 1 a 5 grupos inteiros e nenhum grupo é partido (completude 1,00). O tardio já desfez a fusão total, mas não até o fim.</td></tr>
+        <tr><td><span class="letra">J</span></td><td>CIFAR-100 <i>k</i> = 20, <code>q</code> = 0,9, StoCFL, <code>τ</code> ótimo (0,35)</td><td class="n">22,7 de 20</td><td class="n">1,00</td><td class="n">0,99</td><td class="n">0,99</td><td class="n">1,00</td><td class="n">0,98</td>
+          <td><span class="chip frag">fragmentação</span> Em 1 das 3 seeds a partição é igual ao gabarito, e nas outras 2 sobram 7 e 1 clientes isolados (2,7 em média). O StoCFL + CFL dá a mesma partição (L).</td></tr>
+        <tr><td><span class="letra">K</span></td><td>CIFAR-100 <i>k</i> = 20, <code>q</code> = 0,9, StoCFL + CFL tardio, <code>τ</code> fundido (0,25)</td><td class="n">14,7 de 20</td><td class="n">0,11</td><td class="n">0,47</td><td class="n">0,00</td><td class="n">0,05</td><td class="n">0,89</td>
+          <td><span class="chip mix">mistura</span> <span class="chip frag">fragmentação</span> Em cada seed, um cluster misturado de 225 a 228 clientes e 12 a 15 clientes isolados, como em G.</td></tr>
+        <tr><td><span class="letra">L</span></td><td>CIFAR-100 <i>k</i> = 20, <code>q</code> = 0,9, StoCFL + CFL tardio, <code>τ</code> ótimo (0,35)</td><td class="n">22,7 de 20</td><td class="n">1,00</td><td class="n">0,99</td><td class="n">0,99</td><td class="n">1,00</td><td class="n">0,98</td>
+          <td><span class="chip frag">fragmentação</span> Idêntica a J nas 3 seeds. O CFL avaliou 600 candidatos por execução e o critério de normas nunca disparou (0 divisões).</td></tr>
+        <tr><td><span class="letra">M</span></td><td>CIFAR-100 <i>k</i> = 4, <code>q</code> = 0,9, StoCFL + CFL tardio, <code>τ</code> ótimo (0,30)</td><td class="n">167 de 4</td><td class="n">0,91</td><td class="n">0,26</td><td class="n">0,05</td><td class="n">0,57</td><td class="n">0,06</td>
+          <td><span class="chip frag">fragmentação</span> É F com o CFL ligado. O CFL não dividiu (0 divisões nas 3 seeds, 250 candidatos em média) e a média quase não mudou (ARI 0,06 para 0,05).</td></tr>
       </tbody>
     </table>
   </div>
@@ -301,39 +297,40 @@ ol.ordem b { font-weight: 600; }
 
 <section id="tardio-otimo">
   <h2>StoCFL + CFL tardio no <code>τ</code> ótimo</h2>
-  <p class="sub">Com o <code>τ</code> ótimo o StoCFL já acerta ou quase, e o CFL só sabe dividir. Em <b class="tnum">38 das 48</b> combinações (4 montagens × 4 <code>q</code> × 3 seeds), a partição final do tardio é idêntica à do StoCFL e o CFL não aceitou nenhuma divisão. Em outras <b class="tnum">8</b>, o CFL aceitou divisões e o ARI piorou nas 8. Nas <b class="tnum">2</b> restantes (CIFAR-100 <i>k</i> = 4, <code>q</code> = 0,9, seeds 0 e 1), o CFL não dividiu e as partições diferem mesmo assim. Nenhuma divisão do CFL melhorou o ARI. Isso bate com a hipótese da D-096: a divisão só pode ajudar abaixo da faixa boa de <code>τ</code>.</p>
+  <p class="sub">Com o <code>τ</code> ótimo o StoCFL já acerta ou quase, e o CFL só sabe dividir. Em <b class="tnum">12 dos 16</b> cenários (4 montagens × 4 <code>q</code>), a partição final do tardio é idêntica à do StoCFL nas 3 seeds e o CFL não aceitou nenhuma divisão. Nos outros 4 o tardio difere. No CIFAR-10 com <code>q</code> = 0,8 e 0,9 e no MNIST com <code>q</code> = 0,9, o CFL dividiu (no MNIST, em 2 das 3 seeds) e o ARI médio piorou. No CIFAR-100 com <i>k</i> = 4 e <code>q</code> = 0,9, o CFL não dividiu e as partições diferem mesmo assim em 2 das 3 seeds. Nenhuma divisão do CFL melhorou o ARI. Isso bate com a hipótese da D-096: a divisão só pode ajudar abaixo da faixa boa de <code>τ</code>.</p>
   <div class="rolagem">
     <table>
       <thead><tr>
-        <th class="larga">Caso (seed 0, salvo indicação)</th><th>Cenário</th><th class="n">Clusters</th><th class="n">Divisões</th><th class="n">Pureza</th><th class="n">Completude</th><th class="n">ARI</th><th class="larga">Leitura</th>
+        <th class="larga">Cenário (média das 3 seeds)</th><th>Variante</th><th class="n">Clusters</th><th class="n">Divisões</th><th class="n">Pureza</th><th class="n">Completude</th><th class="n">ARI</th><th class="larga">Leitura</th>
       </tr></thead>
       <tbody>
         <tr><td rowspan="2">MNIST, <code>q</code> = 0,5, <code>τ</code> 0,50</td><td>StoCFL</td><td class="n">4</td><td class="n">0</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,00</td>
-          <td rowspan="2">Mesma partição. O CFL não aceitou nenhuma divisão, como em 38 das 48 combinações.</td></tr>
+          <td rowspan="2">Mesma partição nas 3 seeds. O CFL não aceitou nenhuma divisão.</td></tr>
         <tr><td>StoCFL + CFL tardio</td><td class="n">4</td><td class="n">0</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,00</td></tr>
 
         <tr><td rowspan="2">CIFAR-10, <code>q</code> = 0,8, <code>τ</code> 0,55</td><td>StoCFL</td><td class="n">4</td><td class="n">0</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,00</td>
           <td rowspan="2"><span class="chip frag">fragmentação</span> O StoCFL já era igual ao gabarito. O CFL divide clusters certos: a pureza continua 1 e a completude cai.</td></tr>
-        <tr><td>StoCFL + CFL tardio</td><td class="n">14</td><td class="n">67</td><td class="n">1,00</td><td class="n">0,87</td><td class="n">0,95</td></tr>
+        <tr><td>StoCFL + CFL tardio</td><td class="n">12,7</td><td class="n">67,7</td><td class="n">1,00</td><td class="n">0,88</td><td class="n">0,95</td></tr>
 
-        <tr><td rowspan="2">CIFAR-10, <code>q</code> = 0,9, <code>τ</code> 0,65 (caso E)</td><td>StoCFL</td><td class="n">7</td><td class="n">0</td><td class="n">1,00</td><td class="n">0,95</td><td class="n">0,98</td>
-          <td rowspan="2"><span class="chip frag">fragmentação</span> O CFL transforma 7 clusters e ARI 0,98 em 61 clusters e ARI 0,61.</td></tr>
-        <tr><td>StoCFL + CFL tardio</td><td class="n">61</td><td class="n">59</td><td class="n">1,00</td><td class="n">0,51</td><td class="n">0,61</td></tr>
+        <tr><td rowspan="2">CIFAR-10, <code>q</code> = 0,9, <code>τ</code> 0,65 (caso E)</td><td>StoCFL</td><td class="n">8,7</td><td class="n">0</td><td class="n">1,00</td><td class="n">0,93</td><td class="n">0,97</td>
+          <td rowspan="2"><span class="chip frag">fragmentação</span> O CFL transforma 8,7 clusters e ARI 0,97 em 62,3 clusters e ARI 0,58.</td></tr>
+        <tr><td>StoCFL + CFL tardio</td><td class="n">62,3</td><td class="n">59</td><td class="n">1,00</td><td class="n">0,50</td><td class="n">0,58</td></tr>
 
-        <tr><td rowspan="2">MNIST, <code>q</code> = 0,9, <code>τ</code> 0,85 (seed 2)</td><td>StoCFL</td><td class="n">16</td><td class="n">0</td><td class="n">1,00</td><td class="n">0,85</td><td class="n">0,93</td>
-          <td rowspan="2"><span class="chip frag">fragmentação</span> O CFL acrescenta 10 clusters a uma partição que já era pura, e o ARI cai de 0,93 para 0,86.</td></tr>
-        <tr><td>StoCFL + CFL tardio</td><td class="n">26</td><td class="n">10</td><td class="n">1,00</td><td class="n">0,73</td><td class="n">0,86</td></tr>
-        <tr><td rowspan="2">CIFAR-100 <i>k</i> = 20, <code>q</code> = 0,9, <code>τ</code> 0,35 (casos J e L)</td><td>StoCFL</td><td class="n">27</td><td class="n">0</td><td class="n">1,00</td><td class="n">0,97</td><td class="n">0,97</td>
-          <td rowspan="2">Mesma partição. O CFL avaliou 600 candidatos e o critério de normas nunca disparou, então os 7 clientes isolados continuam.</td></tr>
-        <tr><td>StoCFL + CFL tardio</td><td class="n">27</td><td class="n">0</td><td class="n">1,00</td><td class="n">0,97</td><td class="n">0,97</td></tr>
+        <tr><td rowspan="2">MNIST, <code>q</code> = 0,9, <code>τ</code> 0,85 (caso C)</td><td>StoCFL</td><td class="n">16</td><td class="n">0</td><td class="n">1,00</td><td class="n">0,85</td><td class="n">0,93</td>
+          <td rowspan="2"><span class="chip frag">fragmentação</span> O CFL dividiu em 2 das 3 seeds e acrescenta 3,7 clusters, em média, a uma partição que já era pura. O ARI cai de 0,93 para 0,91.</td></tr>
+        <tr><td>StoCFL + CFL tardio</td><td class="n">19,7</td><td class="n">3,7</td><td class="n">1,00</td><td class="n">0,80</td><td class="n">0,91</td></tr>
 
-        <tr><td rowspan="2">CIFAR-100 <i>k</i> = 4, <code>q</code> = 0,9, <code>τ</code> 0,30, seed 1 (casos F e M)</td><td>StoCFL</td><td class="n">151</td><td class="n">0</td><td class="n">0,91</td><td class="n">0,27</td><td class="n">0,09</td>
-          <td rowspan="2"><span class="chip frag">fragmentação</span> O StoCFL já fragmenta em ~150 clusters, e o CFL, que só divide, não tem como corrigir. Ele não dividiu (0 divisões, 240 candidatos). A diferença não vem dele. As duas execuções rodaram em máquinas diferentes (remoto e local), e a D-076 mostrou que isso separa execuções iguais.</td></tr>
-        <tr><td>StoCFL + CFL tardio</td><td class="n">147</td><td class="n">0</td><td class="n">0,85</td><td class="n">0,26</td><td class="n">0,07</td></tr>
+        <tr><td rowspan="2">CIFAR-100 <i>k</i> = 20, <code>q</code> = 0,9, <code>τ</code> 0,35 (casos J e L)</td><td>StoCFL</td><td class="n">22,7</td><td class="n">0</td><td class="n">1,00</td><td class="n">0,99</td><td class="n">0,99</td>
+          <td rowspan="2">Mesma partição nas 3 seeds. O CFL avaliou 600 candidatos por execução e o critério de normas nunca disparou, então os clientes isolados continuam.</td></tr>
+        <tr><td>StoCFL + CFL tardio</td><td class="n">22,7</td><td class="n">0</td><td class="n">1,00</td><td class="n">0,99</td><td class="n">0,99</td></tr>
+
+        <tr><td rowspan="2">CIFAR-100 <i>k</i> = 4, <code>q</code> = 0,9, <code>τ</code> 0,30 (casos F e M)</td><td>StoCFL</td><td class="n">169,3</td><td class="n">0</td><td class="n">0,93</td><td class="n">0,26</td><td class="n">0,06</td>
+          <td rowspan="2"><span class="chip frag">fragmentação</span> O StoCFL já fragmenta em ~170 clusters, e o CFL, que só divide, não tem como corrigir. Ele não dividiu (0 divisões nas 3 seeds, 250 candidatos em média). A pequena diferença não vem dele. É compatível com as máquinas diferentes das duas execuções (a D-076 mostrou que isso separa execuções iguais), mas isso não foi testado.</td></tr>
+        <tr><td>StoCFL + CFL tardio</td><td class="n">167</td><td class="n">0</td><td class="n">0,91</td><td class="n">0,26</td><td class="n">0,05</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="fonte">Nos pares em que o CFL dividiu (CIFAR-10 e MNIST), a pureza fica em 1,00 nos dois cenários: o tardio só piora a completude, porque divide clusters que já estavam dentro de um grupo. Os <code>ε1</code> e <code>ε2</code> são os escolhidos no Monte Carlo da D-098. Nas 38 combinações idênticas, o CFL não aceitou nenhuma divisão (em algumas, nem teve candidatos). No CIFAR-100 (24 combinações, <i>k</i> = 4 e <i>k</i> = 20), o critério de normas nunca disparou.</p>
+  <p class="fonte">Nos cenários em que o CFL dividiu (CIFAR-10 e MNIST), a pureza fica em 1,00 nos dois: o tardio só piora a completude, porque divide clusters que já estavam dentro de um grupo. Os <code>ε1</code> e <code>ε2</code> são os escolhidos no Monte Carlo da D-098. Nos 12 cenários idênticos, o CFL não aceitou nenhuma divisão (em alguns, nem teve candidatos). No CIFAR-100 (<i>k</i> = 4 e <i>k</i> = 20, 24 execuções), o critério de normas nunca disparou.</p>
 </section>
 
 <section id="ordem">
@@ -344,7 +341,7 @@ ol.ordem b { font-weight: 600; }
     <li><b>Completude.</b> Abaixo de 1, algum grupo está espalhado. A revocação de pares acompanha.</li>
     <li><b>ARI, por último.</b> Resume os dois erros em pares. ARI alto exige as duas boas, mas 0,93 ainda esconde 12 clientes soltos.</li>
   </ol>
-  <p class="fonte">Números das 240 execuções da D-098 (<code>logs/resultados-gabarito-cenarios.json.gz</code>), seed 0 nos exemplos (F e M são da seed 1), com o gabarito <code>np.arange(240) · k // 240</code>. A completude está no notebook desde a D-109. A V-measure é uma proposta. Fonte desta página: <code>docs/metricas-clusterizacao.html</code>.</p>
+  <p class="fonte">Números das 240 execuções da D-098 (<code>logs/resultados-gabarito-cenarios.json.gz</code>), média das 3 seeds (0 a 2) em cada cenário, com o gabarito <code>np.arange(240) · k // 240</code>. A completude está no notebook desde a D-109. A V-measure é uma proposta. Fonte desta página: <code>docs/metricas-clusterizacao.html</code>.</p>
 </section>
 
 </div>

@@ -1974,6 +1974,7 @@ Para cada decisão, a entrada segue este modelo:
 
 ## D-110: Página "Métricas contra o gabarito"
 
+- **Situação (números):** os valores de uma seed só (seed 0 ou 1) foram substituídos pela média das 3 seeds na D-115.
 - **Situação:** estendida pela D-111 (casos do CIFAR-100 com `k` = 20; a página passou de 7 para 11 execuções, A a K).
 
 - **Data:** 2026-11-26
@@ -1988,6 +1989,7 @@ Para cada decisão, a entrada segue este modelo:
 
 ## D-111: Casos do CIFAR-100 com `k` = 20 na página das métricas
 
+- **Situação (números):** os valores de uma seed só (seed 0 ou 1) foram substituídos pela média das 3 seeds na D-115.
 - **Data:** 2026-11-26
 - **Decidido por:** o usuário avisou que faltavam cenários do CIFAR-100 e que não havia nenhum com `k` = 20. **Claude:** quais execuções incluir e como desenhá-las (triviais e reversíveis, só documentação).
 - **Contexto:** a D-110 trazia 7 execuções (A a G), todas de MNIST ou CIFAR com `k` = 4, e só uma de CIFAR-100 (F, `k` = 4). A montagem de `k` = 20 (grupos de 12 clientes) tem perfis que as outras não têm: a pureza de tudo fundido vale 0,05, a fusão parcial tem muitas formas, e a faixa de `τ` se fecha por outro lado (cai o cosseno dentro do grupo, em vez de subir o cosseno entre grupos).
@@ -1999,6 +2001,7 @@ Para cada decisão, a entrada segue este modelo:
 
 ## D-112: O StoCFL + CFL tardio com `τ` ótimo na página das métricas
 
+- **Situação (números):** os valores de uma seed só (seed 0 ou 1) foram substituídos pela média das 3 seeds na D-115.
 - **Situação:** corrigida em parte pela D-113 (as 10 diferenças entre o tardio e o StoCFL não eram todas do CFL: em 2 ele não dividiu).
 
 - **Data:** 2026-11-26
@@ -2012,6 +2015,7 @@ Para cada decisão, a entrada segue este modelo:
 
 ## D-113: CIFAR-100 na seção do tardio com `τ` ótimo, e correção da D-112
 
+- **Situação (números):** os valores de uma seed só (seed 0 ou 1) foram substituídos pela média das 3 seeds na D-115.
 - **Data:** 2026-11-26
 - **Decidido por:** o usuário avisou que o CIFAR-100 não aparecia na seção do StoCFL + CFL com `τ` ótimo. **Claude:** a correção e a forma de mostrar (triviais e reversíveis, só documentação).
 - **Contexto:** a D-112 mostrava MNIST e CIFAR-10 e dizia que, nas 10 combinações em que o tardio difere do StoCFL no `τ` ótimo, "o ARI piora em 9 e melhora 0,001 em 1", como se todas fossem obra do CFL. Ao olhar o CIFAR-100, vi que em todas as 24 combinações (`k` = 4 e `k` = 20) as divisões aceitas são 0, os eventos (`splits`, `remerges`, `blocked`, `reanchors`) são 0 e o critério de normas nunca disparou (`disparos` = 0), mesmo com até 600 candidatos avaliados. Duas das 10 diferenças são do CIFAR-100 `k` = 4 com `q` = 0,9 (seeds 0 e 1), então não podem vir do CFL.
@@ -2023,6 +2027,7 @@ Para cada decisão, a entrada segue este modelo:
 
 ## D-114: StoCFL + CFL com `τ` ótimo no CIFAR-100 como cenários com letra (L e M)
 
+- **Situação (números):** os valores de uma seed só (seed 0 ou 1) foram substituídos pela média das 3 seeds na D-115.
 - **Data:** 2026-11-26
 - **Decidido por:** o usuário avisou que, entre os cenários A a K da página, nenhum era o StoCFL + CFL no CIFAR-100 com `τ` ótimo. **Claude:** quais execuções e como desenhá-las (triviais e reversíveis, só documentação).
 - **Contexto:** a D-113 pôs dois pares de CIFAR-100 na seção do tardio com `τ` ótimo, mas só como linhas dessa seção, sem letra e sem ponto no plano pureza × completude. Os cenários com letra (A a K) tinham o tardio no CIFAR-100 só com `τ` fundido (I e K).
@@ -2031,3 +2036,14 @@ Para cada decisão, a entrada segue este modelo:
   - Dizer que J já é o caso do tardio no `k` = 20: descartada; o usuário pediu um cenário próprio do StoCFL + CFL.
   - Usar a seed 0 do `k` = 4 (179 contra 176 clusters) em vez da seed 1: descartada; só a seed 1 tem o StoCFL como F, que já estava na página.
   - Um CIFAR-100 com o CFL dividindo de fato no `τ` ótimo: não existe; as 24 combinações têm 0 divisões, então não há o que mostrar.
+
+## D-115: Os cenários da página das métricas são a média das 3 seeds
+
+- **Data:** 2026-11-26
+- **Decidido por:** o usuário pediu "não separa os cenários por seed, deixa a média". **Claude:** como adaptar as descrições e o plano (triviais e reversíveis, só documentação).
+- **Contexto:** a página (D-110 a D-114) mostrava, para cada cenário, uma execução de uma seed (quase sempre a 0, e a 1 para F e M). O notebook `cenarios-gabarito` mostra a média das 3 seeds, então a página e o notebook davam números diferentes para o mesmo cenário (por exemplo, o CIFAR-10 com `q` = 0,9 e `τ` ótimo: 7 clusters e ARI 0,98 na seed 0, contra 8,7 e 0,97 na média).
+- **Decisão:** a tabela do `q`, a tabela das combinações (A a M), o plano pureza × completude e a seção do tardio passam a usar a **média das 3 seeds** de cada métrica final (a mesma conta do notebook: média da métrica de cada execução, e não a métrica da média das partições). Os cossenos entre `ψ` são a média, nas seeds, das medianas por seed. Consequências, todas conferidas nos dados: **(a)** os textos de "Leitura" deixaram de citar uma partição de uma seed (como "um cluster de 227 clientes") e passaram a dizer o que vale nas 3 seeds (por exemplo, no caso C, 12 clientes isolados e 4 grupos de 53 a 60 clientes em cada seed) ou como a média se compõe (no caso G, 2 seeds com um cluster misturado de ~220 clientes e a outra com tudo num cluster só); **(b)** J (CIFAR-100 `k` = 20, `q` = 0,9, `τ` ótimo) deixou de ser "7 clientes isolados": a média é 22,7 clusters, completude 0,99 e ARI 0,99, porque uma seed é igual ao gabarito e outra tem 1 cliente isolado, então J e L ficam quase em cima de A no plano, e o ponto vira um rótulo "J L" ligado a A por uma linha; **(c)** F e M passam a ser quase o mesmo ponto (ARI 0,06 e 0,05), e o plano os mostra num rótulo "F M"; **(d)** a contagem da seção do tardio passou das 48 combinações para os 16 cenários: em 12 o tardio é idêntico ao StoCFL nas 3 seeds, e nos outros 4 ele difere (o CFL dividiu no CIFAR-10 com `q` = 0,8 e 0,9 e no MNIST com `q` = 0,9, em 2 das 3 seeds; no CIFAR-100 `k` = 4 com `q` = 0,9 não dividiu e a diferença aparece em 2 das 3 seeds). A conta por execução (38 de 48 idênticas) continua valendo na D-112 e na D-113.
+- **Alternativas consideradas:**
+  - Média com o desvio entre as seeds nas tabelas: não feita; o usuário pediu só a média, e o desvio está nos gráficos do notebook.
+  - Manter a seed 0 e avisar que a média é outra: descartada; o usuário pediu a média.
+  - Calcular as métricas sobre a "partição média": não existe; a média vale para a métrica, como no notebook.
