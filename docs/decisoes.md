@@ -2020,3 +2020,14 @@ Para cada decisão, a entrada segue este modelo:
   - Mostrar só o par de `k` = 20, que é idêntico: descartada; o `k` = 4 com `q` = 0,9 é o caso de CIFAR-100 em que o `τ` ótimo é ruim (D-105) e o tardio não tem o que corrigir.
   - Dizer que as 2 diferenças vêm da máquina: descartada; não foi testado, e há pares em máquinas diferentes que saíram idênticos.
   - Repetir as 2 execuções na mesma máquina para tirar a dúvida: não feita; seria uma simulação nova, e o usuário não pediu (política 9 pede máquina fixa por job).
+
+## D-114: StoCFL + CFL com `τ` ótimo no CIFAR-100 como cenários com letra (L e M)
+
+- **Data:** 2026-11-26
+- **Decidido por:** o usuário avisou que, entre os cenários A a K da página, nenhum era o StoCFL + CFL no CIFAR-100 com `τ` ótimo. **Claude:** quais execuções e como desenhá-las (triviais e reversíveis, só documentação).
+- **Contexto:** a D-113 pôs dois pares de CIFAR-100 na seção do tardio com `τ` ótimo, mas só como linhas dessa seção, sem letra e sem ponto no plano pureza × completude. Os cenários com letra (A a K) tinham o tardio no CIFAR-100 só com `τ` fundido (I e K).
+- **Decisão:** dois cenários novos, na tabela das combinações e no plano: **L**, CIFAR-100 `k` = 20, `q` = 0,9, StoCFL + CFL tardio, `τ` ótimo 0,35 (27 clusters, pureza 1,00, completude 0,97, ARI 0,97; idêntica a J, 600 candidatos, 0 divisões), e **M**, CIFAR-100 `k` = 4, `q` = 0,9, StoCFL + CFL tardio, `τ` ótimo 0,30, seed 1 (147 clusters, pureza 0,85, completude 0,26, ARI 0,07, precisão de pares 0,41, revocação 0,10; 0 divisões e 240 candidatos). M é o par de F, que é o StoCFL na mesma seed (151 clusters, ARI 0,09). O maior cluster passou de 27 para 57 clientes, e a precisão de pares caiu de 0,64 para 0,41, sem nenhuma divisão do CFL, então a diferença vem de outra fonte (a leitura das máquinas diferentes, remoto e local, segue sendo só uma leitura, D-113). **Claude:** o par do `k` = 4 na seção do tardio passou da seed 0 para a seed 1, para coincidir com F e M, e a linha F da tabela passou a dizer a seed. **Claude:** no plano, L entra ao lado de J, os dois ligados ao mesmo ponto verdadeiro, porque têm a mesma partição, e os círculos passaram de raio 11 para 10 para que M e F não se sobreponham (a distância entre eles é de 20 unidades).
+- **Alternativas consideradas:**
+  - Dizer que J já é o caso do tardio no `k` = 20: descartada; o usuário pediu um cenário próprio do StoCFL + CFL.
+  - Usar a seed 0 do `k` = 4 (179 contra 176 clusters) em vez da seed 1: descartada; só a seed 1 tem o StoCFL como F, que já estava na página.
+  - Um CIFAR-100 com o CFL dividindo de fato no `τ` ótimo: não existe; as 24 combinações têm 0 divisões, então não há o que mostrar.
