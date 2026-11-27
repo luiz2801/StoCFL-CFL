@@ -2067,3 +2067,14 @@ Para cada decisão, a entrada segue este modelo:
   - Notebooks com `caminhos.DIR_DADOS`: descartada pelo usuário, que preferiu o caminho relativo à raiz em cada notebook; custo: eles ignoram `CLUSTERIZACAO_FL_DADOS`.
   - Deixar o CFL original como estava: descartada pelo usuário.
   - Mover também `logs/`: não pedido; fica como na D-103, por causa dos orquestradores e vigias.
+
+## D-117: Commitar o ajuste dos gráficos do `cenarios-gabarito` sem as saídas de execução
+
+- **Data:** 2026-11-27
+- **Decidido por:** o usuário pediu "ajusta o notebook" e, na pergunta, indicou o `cenarios-gabarito.ipynb` (o que estava modificado e sem commit). **Claude:** a leitura do pedido e os detalhes abaixo (triviais e reversíveis, só notebook e cópia local).
+- **Contexto:** o notebook tinha 71 mil linhas sem commit. A comparação com o `HEAD` mostrou **uma mudança de código real** (a célula de `por_q`: eixo `q` categórico com todos os rótulos, legenda embaixo, dica com média ± desvio e o parâmetro `rotulos`, que mostra os valores nos pontos) e as saídas da execução de 2026-11-26. O README manda versionar os notebooks sem saídas, e a D-103 tratou um caso igual copiando a execução para `logs/notebooks-executados/`.
+- **Decisão:** a execução foi copiada para `projetos/StoCFL/logs/notebooks-executados/clusterizacao-cenarios-gabarito-executado-27nov.ipynb`, e o notebook versionado é o do `HEAD` com a célula de `por_q` trocada, sem saídas, sem contagem de execução e sem os metadados de tempo. O notebook foi executado do começo ao fim, sem erro, numa cópia fora do repositório. O parâmetro `rotulos` fica desligado por padrão, então os gráficos só mudam no layout.
+- **Alternativas consideradas:**
+  - Commitar o notebook inteiro, com as saídas: descartada; são 1,6 MB de saídas, contra a regra do README.
+  - Apagar as saídas sem guardar a execução: descartada; a cópia em `logs/` custa pouco e mantém os gráficos de 26/11.
+  - Restaurar o notebook ao `HEAD` e perder a mudança dos gráficos: descartada; é trabalho do usuário.
