@@ -2088,6 +2088,7 @@ Para cada decisão, a entrada segue este modelo:
 - **Decisão:**
   1. **Só o dataset entra no orçamento**; o tamanho do modelo não conta (os modelos não caberiam: `MLPMnist` 6,2 MiB, `CNNCifar100` 2,5 MiB, `CNNCifar10` 204 KiB).
   2. **O armazenamento do cliente é suficiente**: ele guarda o dataset inteiro, de qualquer tamanho `n_i`, e só a amostra da rodada precisa caber na memória. O exemplo de 20 e 50 imagens era só um exemplo, e não um intervalo.
+  2a. **A memória da amostra é o único gargalo** (esclarecimento do usuário, na mesma data): fora ela, os recursos do cliente são virtualmente infinitos (computação, épocas, armazenamento, comunicação, tamanho do modelo). A simulação não modela nenhum outro limite; o único efeito do orçamento é que o cliente não pode ter mais de 266.240 bytes de imagens carregados ao mesmo tempo.
   3. **Bytes por imagem: uint8, sem o rótulo**, como o dispositivo guardaria: 784 B no MNIST (339 imagens no orçamento) e 3.072 B no CIFAR-10/100 (86 imagens). A amostra da rodada tem `m_i = min(n_i, limite)` imagens, sem reposição.
   4. **Tamanhos por um gerador próprio, uniforme**: `n_i ~ U[tam_min, tam_max]`, tirados da fatia que a partição dá a cada cliente, o que mantém a distribuição de rótulos dele (e o gabarito do `--label_groups`).
   5. **`Ψ` das duas maneiras**, escolhidas por uma flag: (a) no dataset inteiro, com o gradiente acumulado em lotes que cabem no orçamento (o mesmo `Ψ` de hoje, a menos de ~1e-8); (b) só na amostra da rodada em que o cliente é observado.
