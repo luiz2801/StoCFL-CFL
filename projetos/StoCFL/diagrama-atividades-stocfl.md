@@ -75,8 +75,8 @@ flowchart TD
 
     subgraph RC["para cada cluster sorteado"]
         A1["modelo_do_cluster[cluster] = FedAvg dos modelos<br/>treinados dos seus clientes sorteados (com os mesmos pesos)"]:::sv
-        A2["avaliar_com_recall do modelo do cluster no teste do grupo<br/>do primeiro cliente do cluster (acurácia e recall por classe)"]:::sv
-        A3["avaliar_com_recall do modelo_global no mesmo teste<br/>(uma avaliação por grupo, reaproveitada)"]:::sv
+        A2["avaliar_por_classe do modelo do cluster no teste do grupo<br/>do primeiro cliente do cluster (acurácia, recall e precisão por classe)"]:::sv
+        A3["avaliar_por_classe do modelo_global no mesmo teste<br/>(uma avaliação por grupo, reaproveitada)"]:::sv
     end
 
     T5["Registrar as acurácias no log e em accuracy.pkl (com os recalls)<br/>avaliar_clientes: acurácia do cluster de cada cliente (accuracy_clients.pkl)"]:::sv
@@ -175,7 +175,7 @@ Os retângulos tracejados são repetições (UML: região de expansão). Losango
 - **Dois modelos por cliente.** No treino, cada cliente sorteado atualiza o modelo do seu cluster, com um termo proximal que o mantém perto de `modelo_global`, e treina também o modelo global. O servidor faz a média de cada um (FedAvg), com pesos iguais ou, com `fedavg_ponderado`, pelo nº de imagens com que cada cliente treinou.
 - **Sinal do CFL.** A atualização `dW` de cada cliente sobre o modelo do cluster dele é guardada na rodada e alimenta o critério de norma e a bipartição. As normas são gravadas em toda rodada com treino, desde a rodada 0, mesmo antes de `split_from`.
 - **Rótulos non-IID opcionais.** Com `dirichlet_alpha`, `gerar_particoes` substitui a rotação: cada classe é dividida entre os clientes com proporções `Dir(alpha)`, e há um só teste (`k = 1`). Com `label_groups`, os clientes ficam em grupos de classes, com gabarito. Com `tam_min` e `tam_max`, cada cliente fica só com `n_i` amostras da sua fatia. O resto do fluxo não muda.
-- **Teste do cluster.** O teste usa o grupo do primeiro cliente do cluster (`int(membros[0] * k / n)`). Se um cluster misturar grupos, a acurácia dele só reflete um deles; `avaliar_clientes` testa o cluster em cada grupo que ele contém. Além da acurácia, `avaliar_com_recall` devolve o recall de cada classe, gravado em `accuracy.pkl`.
+- **Teste do cluster.** O teste usa o grupo do primeiro cliente do cluster (`int(membros[0] * k / n)`). Se um cluster misturar grupos, a acurácia dele só reflete um deles; `avaliar_clientes` testa o cluster em cada grupo que ele contém. Além da acurácia, `avaliar_por_classe` devolve o recall e a precisão de cada classe, gravados em `accuracy.pkl` e em `accuracy_clients.pkl`.
 - **Avaliação sem repetição.** Cada modelo é testado uma vez por conjunto de teste na rodada, e `avaliar_clientes` reaproveita esses testes (D-074).
 
 ## Os três cenários

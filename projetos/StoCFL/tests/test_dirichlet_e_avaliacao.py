@@ -8,7 +8,7 @@ from torch.utils.data import DataLoader, TensorDataset
 from torchvision import datasets
 
 from stocfl import caminhos
-from stocfl.avaliacao import avaliar_com_recall
+from stocfl.avaliacao import avaliar_por_classe
 from stocfl.dados import particionar_dirichlet
 
 MNIST_ROOT = caminhos.dir_dados_brutos("mnist")
@@ -65,7 +65,7 @@ class TestDirichletPartition(unittest.TestCase):
 
 
 class TestEvaluateRecall(unittest.TestCase):
-    def test_igual_ao_evaluate_do_fedlab_e_recall_por_classe(self):
+    def test_igual_ao_evaluate_do_fedlab_e_recall_e_precisao_por_classe(self):
         torch.manual_seed(0)
         model = torch.nn.Linear(5, 3)
         x = torch.randn(70, 5)
@@ -74,7 +74,7 @@ class TestEvaluateRecall(unittest.TestCase):
         crit = torch.nn.CrossEntropyLoss()
 
         loss, acc = evaluate(model, crit, loader)
-        loss_r, acc_r, recall = avaliar_com_recall(model, crit, loader)
+        loss_r, acc_r, recall, precisao = avaliar_por_classe(model, crit, loader)
         self.assertEqual(loss, loss_r)
         self.assertEqual(acc, acc_r)
 
@@ -82,14 +82,23 @@ class TestEvaluateRecall(unittest.TestCase):
             pred = model(x).argmax(1)
         for c in range(3):
             self.assertAlmostEqual(recall[c], ((pred == c) & (y == c)).sum().item() / (y == c).sum().item())
+            if (pred == c).any():
+                self.assertAlmostEqual(precisao[c], ((pred == c) & (y == c)).sum().item() / (pred == c).sum().item())
+            else:
+                self.assertIsNone(precisao[c])
 
     def test_classe_sem_amostra_da_none(self):
         model = torch.nn.Linear(2, 3)
         loader = DataLoader(TensorDataset(torch.randn(8, 2), torch.zeros(8, dtype=torch.long)), batch_size=8)
-        _, _, recall = avaliar_com_recall(model, torch.nn.CrossEntropyLoss(), loader)
+        _, _, recall, precisao = avaliar_por_classe(model, torch.nn.CrossEntropyLoss(), loader)
         self.assertIsNotNone(recall[0])
         self.assertIsNone(recall[1])
         self.assertIsNone(recall[2])
+        # nenhuma amostra das classes 1 e 2: a precisão delas é 0 se o modelo as previu, e None se não previu
+        with torch.no_grad():
+            pred = model(loader.dataset.tensors[0]).argmax(1)
+        for c in (1, 2):
+            self.assertEqual(precisao[c], 0.0 if (pred == c).any() else None)
 
 
 if __name__ == "__main__":

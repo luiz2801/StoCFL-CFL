@@ -20,7 +20,7 @@ import torch
 from fedlab.core.model_maintainer import ModelMaintainer
 from fedlab.utils import Aggregators, Logger, SerializationTool
 
-from stocfl.avaliacao import avaliar_com_recall
+from stocfl.avaliacao import avaliar_por_classe
 from stocfl.disponibilidade import Disponibilidade
 from stocfl.divisao_cfl import DivisaoCFL
 from stocfl.memoria import BYTES_POR_IMAGEM, orcamento_em_bytes
@@ -174,10 +174,11 @@ class ServidorStoCFL(ModelMaintainer):
         self.modelo_global = Aggregators.fedavg_aggregate(globais_treinados, self.pesos_do_fedavg(amostras))
 
         # modelo de cada cluster sorteado: FedAvg dos treinados pelos membros sorteados, com os mesmos pesos
-        acuracias_globais, recalls_globais = [], []
-        acuracia = {"cluster": [], "global": None, "cluster_recall": [], "global_recall": None}
+        acuracias_globais, recalls_globais, precisoes_globais = [], [], []
+        acuracia = {"cluster": [], "global": None, "cluster_recall": [], "global_recall": None,
+                    "cluster_precision": [], "global_precision": None}
         # cada modelo é testado uma vez por conjunto de teste na rodada: (cluster, grupo) e ("global", grupo) -> (perda,
-        # acurácia, recall), reaproveitado por avaliar_clientes; mesmos modelos e lotes, então mesmos resultados (D-074)
+        # acurácia, recall, precisão), reaproveitado por avaliar_clientes; mesmos modelos e lotes, então mesmos resultados (D-074)
         avaliacoes = {}
         clusters_sorteados, atualizacoes_por_cluster = self.agrupar_por_cluster(clientes_da_rodada, modelos_treinados)
         _, amostras_por_cluster = self.agrupar_por_cluster(clientes_da_rodada, amostras)
@@ -189,20 +190,24 @@ class ServidorStoCFL(ModelMaintainer):
             membros = self.membros_do_cluster[cluster]
             grupo = int(membros[0] * self.args.k / self.args.n)
             lotes_de_teste = self.treinador.obter_lotes_de_teste(grupo)
-            perda, acc, recall = avaliacoes[(cluster, grupo)] = avaliar_com_recall(self._model, torch.nn.CrossEntropyLoss(), lotes_de_teste)
+            perda, acc, recall, precisao = avaliacoes[(cluster, grupo)] = avaliar_por_classe(
+                self._model, torch.nn.CrossEntropyLoss(), lotes_de_teste)
             self.args.exp_logger.info("Round {}, Cluster {} - Global Test loss: {:.4f}, acc: {:.4f}".format(rodada, cluster, perda, acc))
             acuracia["cluster"].append(acc)
             acuracia["cluster_recall"].append(recall)
+            acuracia["cluster_precision"].append(precisao)
 
             # modelo global no mesmo teste (ele não muda neste laço: uma avaliação por grupo)
             if ("global", grupo) not in avaliacoes:
                 SerializationTool.deserialize_model(self._model, self.modelo_global)
-                avaliacoes[("global", grupo)] = avaliar_com_recall(self._model, torch.nn.CrossEntropyLoss(), lotes_de_teste)
-            _, acc, recall = avaliacoes[("global", grupo)]
+                avaliacoes[("global", grupo)] = avaliar_por_classe(self._model, torch.nn.CrossEntropyLoss(), lotes_de_teste)
+            _, acc, recall, precisao = avaliacoes[("global", grupo)]
             acuracias_globais.append(acc)
             recalls_globais.append(list(recall))  # uma cópia por cluster, como quando cada um tinha a sua avaliação
+            precisoes_globais.append(list(precisao))
         acuracia["global"] = acuracias_globais
         acuracia["global_recall"] = recalls_globais
+        acuracia["global_precision"] = precisoes_globais
         registro_acuracias.append(acuracia)
         torch.save(registro_acuracias, "{}/accuracy.pkl".format(self.args.dir))
         self.args.exp_logger.info("Round {}, Global acc: {}".format(rodada, acuracias_globais))
@@ -362,21 +367,23 @@ class ServidorStoCFL(ModelMaintainer):
         criterio = torch.nn.CrossEntropyLoss()
         acuracia_do_cluster = [None] * self.client_num
         recall_do_cluster = [None] * self.client_num  # recall por classe, para ponderar pela distribuição de rótulos do cliente
+        precisao_do_cluster = [None] * self.client_num  # precisão por classe, idem (D-121)
         for c, membros in self.membros_do_cluster.items():
             if not membros or c not in self.modelo_do_cluster.keys():
                 continue
             for g in sorted({grupo(i) for i in membros}):
                 if (c, g) not in avaliacoes:
                     SerializationTool.deserialize_model(self._model, self.modelo_do_cluster[c])
-                    avaliacoes[(c, g)] = avaliar_com_recall(self._model, criterio, self.treinador.obter_lotes_de_teste(g))
-                _, acc, recall = avaliacoes[(c, g)]
+                    avaliacoes[(c, g)] = avaliar_por_classe(self._model, criterio, self.treinador.obter_lotes_de_teste(g))
+                _, acc, recall, precisao = avaliacoes[(c, g)]
                 for i in membros:
                     if grupo(i) == g:
-                        acuracia_do_cluster[i], recall_do_cluster[i] = acc, recall
+                        acuracia_do_cluster[i], recall_do_cluster[i], precisao_do_cluster[i] = acc, recall, precisao
         SerializationTool.deserialize_model(self._model, self.modelo_global)
         for g in range(self.args.k):
             if ("global", g) not in avaliacoes:
-                avaliacoes[("global", g)] = avaliar_com_recall(self._model, criterio, self.treinador.obter_lotes_de_teste(g))
+                avaliacoes[("global", g)] = avaliar_por_classe(self._model, criterio, self.treinador.obter_lotes_de_teste(g))
         avaliacao_global = [avaliacoes[("global", g)] for g in range(self.args.k)]
         return {"cluster": acuracia_do_cluster, "global": [e[1] for e in avaliacao_global],
-                "cluster_recall": recall_do_cluster, "global_recall": [e[2] for e in avaliacao_global]}
+                "cluster_recall": recall_do_cluster, "global_recall": [e[2] for e in avaliacao_global],
+                "cluster_precision": precisao_do_cluster, "global_precision": [e[3] for e in avaliacao_global]}

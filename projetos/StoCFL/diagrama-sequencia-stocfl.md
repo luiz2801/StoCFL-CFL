@@ -118,7 +118,7 @@ sequenceDiagram
                     D-->>T: DataLoader de teste, cujos lotes ficam em memória
                 end
                 T-->>S: lotes de teste (em memória)
-                S->>S: avaliar_com_recall do modelo do cluster e do modelo_global (acurácia e recall por classe)
+                S->>S: avaliar_por_classe do modelo do cluster e do modelo_global (acurácia, recall e precisão por classe)
                 S->>L: acurácia e perda do cluster
             end
             S->>L: Global acc e accuracy.pkl (com os recalls)

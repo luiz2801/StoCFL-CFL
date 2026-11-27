@@ -99,7 +99,7 @@ projetos/StoCFL/
 │   ├── divisao_cfl.py              # DivisaoCFL: critério de norma, bipartição, reancoragem e cannot-link
 │   ├── treino.py                   # TreinadorClientes: os clientes simulados (Psi, treino local, cache de lotes, amostra da rodada)
 │   ├── memoria.py                  # memória limitada (--memoria_kib): orçamento, limite de imagens e sortear_amostra
-│   ├── avaliacao.py                # avaliar_com_recall: perda, acurácia e recall por classe
+│   ├── avaliacao.py                # avaliar_por_classe: perda, acurácia, recall e precisão por classe
 │   ├── similaridade.py             # cosseno, centro do cluster e ordenação dos pares
 │   ├── disponibilidade.py          # Disponibilidade: dropout com retorno (--drop)
 │   ├── sementes.py                 # fixar_sementes
@@ -134,7 +134,7 @@ Os registros em `docs/decisoes.md`, os relatórios e os planos antigos citam os 
 | `split_step`, `split`, `reanchor`, `cluster_norms`, `bipartition` | `DivisaoCFL.passo_de_divisao`, `.dividir`, `.reancorar`, `.normas_dos_clusters`, `bipartir` |
 | `update_psi_cos`, `evaluate_clients` | `atualizar_cosseno_psi`, `avaliar_clientes` |
 | `trainer.py`: `RotatedMNISTTrainer`, `GPUServerTrainer`, `dataset_representation` | `treino.py`: `TreinadorClientes`, `TreinadorClientesNaGPU`, `calcular_psi` (métodos `observar`, `treinar`, `obter_lotes`, `obter_lotes_de_teste`) |
-| `functional.py`: `cosine_sim`, `dt_matrix`, `cluster_center`, `parse_matrix`, `evaluate_recall`, `setup_seed`; `cosine_matrix` do `-split.py` | `similaridade.py`: `cosseno`, `matriz_de_cossenos`, `centro_do_cluster`, `ordenar_pares`, `matriz_de_cossenos_em_bloco`; `avaliacao.py`: `avaliar_com_recall`; `sementes.py`: `fixar_sementes` |
+| `functional.py`: `cosine_sim`, `dt_matrix`, `cluster_center`, `parse_matrix`, `evaluate_recall`, `setup_seed`; `cosine_matrix` do `-split.py` | `similaridade.py`: `cosseno`, `matriz_de_cossenos`, `centro_do_cluster`, `ordenar_pares`, `matriz_de_cossenos_em_bloco`; `avaliacao.py`: `avaliar_com_recall` (desde a D-121, `avaliar_por_classe`); `sementes.py`: `fixar_sementes` |
 | `availability.py`: `Availability.step` | `disponibilidade.py`: `Disponibilidade.avancar` |
 | `datasets.py`: `BaseDataset`, `RotatedMNIST`, `RotatedCIFAR10Partitioner`, `CIFAR100Dirichlet`, `dirichlet_partition` | `dados/`: `ConjuntoDeDados`, `MNISTRotacionado`, `CIFAR10Rotacionado`, `CIFAR100Dirichlet` e `MNISTDirichlet`, `particionar_dirichlet` |
 | `LABEL_GROUPS`, `mixed_shards`, `pre_process_label_groups`, `pre_process_cifar10_label_groups`, `pre_process_superclass_groups` (no `-split.py`) | `dados/grupos_de_rotulos.py`: `GRUPOS_DE_CLASSES`, `fatias_misturadas`, `gerar_particoes_mnist`, `gerar_particoes_cifar10`, `gerar_particoes_cifar100` |
