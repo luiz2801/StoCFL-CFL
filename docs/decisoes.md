@@ -2078,3 +2078,28 @@ Para cada decisão, a entrada segue este modelo:
   - Commitar o notebook inteiro, com as saídas: descartada; são 1,6 MB de saídas, contra a regra do README.
   - Apagar as saídas sem guardar a execução: descartada; a cópia em `logs/` custa pouco e mantém os gráficos de 26/11.
   - Restaurar o notebook ao `HEAD` e perder a mudança dos gráficos: descartada; é trabalho do usuário.
+
+## D-118: Desenho da simulação do StoCFL com clientes desbalanceados e memória limitada
+
+- **Data:** 2026-11-27
+- **Decidido por:** o usuário, nas respostas às perguntas sobre o plano (itens 1 a 6). **Claude:** os itens 7 a 9 são propostas que ainda **esperam a confirmação do usuário** antes da implementação, porque mudam o comportamento do algoritmo (política 4).
+- **Situação:** vigente (só o desenho; a implementação ainda não foi feita).
+- **Contexto:** o usuário quer simular o StoCFL com clientes de datasets de tamanhos diferentes e com memória limitada: o cliente tem 520 KiB de memória e pode usar até 50% (260 KiB = 266.240 bytes) para os dados de treino, então a cada rodada ele amostra a parte do seu dataset que cabe nesse orçamento. Hoje o pipeline treina sempre com o dataset inteiro do cliente (`TreinadorClientes.obter_lotes`) e faz o FedAvg com pesos iguais (bug conhecido 10 do guia, seção 4.12; D-045).
+- **Decisão:**
+  1. **Só o dataset entra no orçamento**; o tamanho do modelo não conta (os modelos não caberiam: `MLPMnist` 6,2 MiB, `CNNCifar100` 2,5 MiB, `CNNCifar10` 204 KiB).
+  2. **O armazenamento do cliente é suficiente**: ele guarda o dataset inteiro, de qualquer tamanho `n_i`, e só a amostra da rodada precisa caber na memória. O exemplo de 20 e 50 imagens era só um exemplo, e não um intervalo.
+  3. **Bytes por imagem: uint8, sem o rótulo**, como o dispositivo guardaria: 784 B no MNIST (339 imagens no orçamento) e 3.072 B no CIFAR-10/100 (86 imagens). A amostra da rodada tem `m_i = min(n_i, limite)` imagens, sem reposição.
+  4. **Tamanhos por um gerador próprio, uniforme**: `n_i ~ U[tam_min, tam_max]`, tirados da fatia que a partição dá a cada cliente, o que mantém a distribuição de rótulos dele (e o gabarito do `--label_groups`).
+  5. **`Ψ` das duas maneiras**, escolhidas por uma flag: (a) no dataset inteiro, com o gradiente acumulado em lotes que cabem no orçamento (o mesmo `Ψ` de hoje, a menos de ~1e-8); (b) só na amostra da rodada em que o cliente é observado.
+  6. **FedAvg ponderado por `m_i`**, as amostras com que cada cliente treinou na rodada, no modelo global e no de cada cluster (o FedLab normaliza os pesos).
+  7. *(Proposta de Claude, a confirmar)* A mesma amostra da rodada serve aos dois treinos do cliente (cluster e global), como no dispositivo real.
+  8. *(Proposta de Claude, a confirmar)* O modo vale para as partições Dirichlet e `--label_groups`, sem a rotação, que não está em uso (D-061).
+  9. *(Proposta de Claude, a confirmar)* A ponderação por `m_i` só vale com o limite de memória ligado; desligado, o FedAvg continua com pesos iguais, e as execuções antigas ficam idênticas bit a bit.
+- **Alternativas consideradas:**
+  - Contar a imagem como o float32 que o pipeline guarda (3.136 B no MNIST, 84 imagens; 12.288 B no CIFAR, 21 imagens): descartada pelo usuário; é quatro vezes mais restritivo que o dispositivo.
+  - Contar o rótulo (1 B a mais): descartada pelo usuário; não muda o número de imagens (339 e 86).
+  - Usar o desbalanceamento que o Dirichlet já gera (MNIST de 51 a 709 imagens com `n = 240`; CIFAR-100 de 158 a 239): descartada pelo usuário; amarra o tamanho à distribuição de rótulos e deixa o `--label_groups` balanceado.
+  - Tamanhos de cauda longa (lognormal, lei de potência) ou lista explícita: descartadas pelo usuário em favor do uniforme.
+  - Escolher uma só maneira de calcular o `Ψ`: descartada pelo usuário, que vai rodar as duas.
+  - Pesos iguais no FedAvg, com ou sem flag para ponderar: descartada pelo usuário; o cliente que treinou com mais dados na rodada deve pesar mais.
+  - Ponderar por `n_i`, o tamanho do dataset inteiro: descartada pelo usuário; o cliente treinou só com `m_i`.
