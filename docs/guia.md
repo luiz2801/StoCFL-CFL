@@ -1059,6 +1059,14 @@ A pasta de dados é `rotated_mnist_40_0_lg_u50-600` (os tamanhos só mudam com `
 
 Os testes de unidade estão em `tests/test_memoria_e_tamanhos.py` (orçamento, amostra, tamanhos, treino com e sem limite, os dois `Ψ`, o FedAvg ponderado e as flags). Não foram feitas execuções longas nem com `n = 240`.
 
+**Simulação com clientes desbalanceados e memória limitada (D-121), desde 2026-11-27.** Só o StoCFL, com `n = 100`, todos os clientes em toda rodada, 520 KiB de memória (metade para as imagens: 339 do MNIST ou 86 do CIFAR por rodada), FedAvg ponderado e os dois modos do `Ψ`. Os grupos de classes (MNIST, CIFAR-10 e CIFAR-100 em 4 grupos, e CIFAR-100 em 20) têm `q` de 0,5 a 0,9 e tamanhos de 50 a 400; o Dirichlet (MNIST, CIFAR-10 e CIFAR-100, `α` 0,5 e 1,0) tem os tamanhos do próprio particionador. Seeds 0 a 3: são 104 configurações dos dados e 208 com o modo do `Ψ`. Três fases, nas duas máquinas (local e esdras), orquestradas fora da sessão (`projetos/algoritmos/logs/orquestracao-dir/memoria/`, vigia no `cron`):
+
+1. **Monte Carlo do `τ`** (20.800 execuções sem treino, 20 rodadas): 100 `τ ~ U[−0,5; 0,95]`; o `τ` de cada configuração é o de maior ARI médio nas 4 seeds, contra o grupo do cliente ou, no Dirichlet, contra o gabarito de Ward das proporções de classes (D-046). Como a partição do StoCFL sozinho não depende do treino (D-092), a fase 3 repete a partição do Monte Carlo no `τ` escolhido, o que a conferência verifica.
+2. **Monte Carlo de `lr` e épocas** (120 execuções, 50 rodadas): um par por dataset, no Dirichlet `α = 0,5`, seed 0 e `Ψ` inteiro, com o `τ` da fase 1; 40 pares (`lr` log-uniforme em [0,001; 0,2], épocas em {1, 2, 3, 5}), escolhidos pela média da acurácia, da precisão e do F1 do modelo do cluster, por classe e ponderados pela distribuição de rótulos de cada cliente, nas rodadas 10 a 50.
+3. **Simulação** (208 execuções, 50 rodadas): cada configuração com o seu `τ` e o par do dataset.
+
+O resultado vai para o `projetos/algoritmos/logs/resultados-memoria-d121.json.gz` (política 7). Detalhes, alternativas e o teste do fluxo antes de rodar estão na D-121.
+
 ### 4.12 Bugs e limitações conhecidos (StoCFL)
 
 1. **Removido com o código (D-103).** Era: `StoCFL-FCC.py` e `StoCFL-FEMNIST.py` não importavam, porque pediam `femnist` de `settings.py` (corrigido em 2026-11-04). Os dois scripts e o `settings.py` foram apagados.
