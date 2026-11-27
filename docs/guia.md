@@ -420,6 +420,12 @@ O StoCFL é **aglomerativo (bottom-up)** e funciona com **participação parcial
 
 **Indisponibilidade opcional (dropout com retorno, `--drop`).** Em qualquer cenário sem divisão pelo CFL (a divisão exige todos os clientes em toda rodada, 4.2) e desligada por padrão (`--drop 0` não muda nada, nem o sorteio). Com `--drop > 0`, a cada rodada um cliente disponível cai com probabilidade `drop` e fica fora `L ~ U{1, …, drop_rounds}` rodadas; na rodada seguinte à ausência ele volta e não pode cair de novo (processo em 4.8; decisões em D-032). Quem está fora **não é sorteado**: os `num_per_round` clientes são sorteados só entre os disponíveis, e, se houver menos disponíveis que `num_per_round`, participam todos. Se não houver nenhum, a rodada é pulada (a partição é gravada e o treino não roda). O resto do algoritmo não muda: `Ψ` continua sendo calculado uma vez na âncora, quem volta usa o `Ψ` guardado e recebe os modelos atuais, e o cliente que está fora continua no seu cluster e conta no centro dele. O efeito esperado é um **atraso curto** na observação dos clientes, e não foi medido no ARI ([plano](plano-dropout-stocfl.md), seção 2).
 
+**Clientes desbalanceados e memória limitada (opcionais; D-118, D-120).** Desligados por padrão, nos três cenários, e só com `--dirichlet_alpha` ou `--label_groups` (sem a rotação):
+- **Tamanhos desbalanceados (`--tam_min`, `--tam_max`).** Na geração das partições, cada cliente fica com `n_i ~ U{tam_min, …, tam_max}` amostras, sorteadas da fatia que a partição lhe dá, o que mantém a distribuição de rótulos dele (e o gabarito do `--label_groups`).
+- **Memória limitada (`--memoria_kib`, `--fracao_memoria`).** A memória para as imagens de treino é o **único gargalo** do cliente: computação, épocas, armazenamento e o tamanho do modelo são ilimitados, e o cliente guarda o dataset inteiro. O orçamento é `memoria_kib · 1024 · fracao_memoria` bytes, com cada imagem contada em uint8 e sem o rótulo (784 B no MNIST, 3.072 B no CIFAR). Com 520 KiB e 0,5, são 266.240 bytes: **339 imagens no MNIST e 86 no CIFAR**. Em cada rodada, cada cliente sorteado carrega **uma única amostra** de `m_i = min(n_i, limite)` imagens, sem reposição, e treina todas as épocas, do modelo do cluster e do global, só com ela. A amostra muda de rodada para rodada e depende só de `(seed, rodada, cliente)`.
+- **`Ψ` com memória limitada (`--psi_dados`).** `inteiro` (padrão): o gradiente sobre o dataset inteiro, carregado em lotes que cabem no orçamento; dá o mesmo `Ψ` de sempre (é a única exceção ao "uma amostra por rodada", porque é um gradiente, sem passo de treino, calculado uma vez). `amostra`: o `Ψ` sai só da amostra da rodada em que o cliente é observado (na reancoragem do CFL tardio, da amostra da rodada da reancoragem).
+- **FedAvg ponderado (`--fedavg_ponderado`).** Com `1`, o modelo global e o de cada cluster são a média dos modelos treinados ponderada por `m_i`, o nº de imagens com que cada cliente treinou na rodada (sem memória limitada, `m_i = n_i`). O padrão é `1` com `--memoria_kib` e `0` sem ela, que mantém os pesos iguais do código e do artigo e deixa as execuções antigas idênticas bit a bit (4.12 #10).
+
 **Fase 0, inicialização.**
 - Cada cliente começa como um cluster sozinho: `cluster(i) = {i}`.
 - `anchor` (âncora) = pesos iniciais do modelo. **Nunca muda.**
@@ -467,58 +473,70 @@ Dar uma flag que contradiz o cenário é um erro; no `stocfl_cfl_tardio`, só `-
 
 ```text
 __main__                                                    pipelines/executar_pipeline.py
- ├─ ler_argumentos()                                        argumentos.py:66
- │   ├─ criar_parser() → args  (--cenario, --n, --com_round, ..., --drop, --dirichlet_alpha, --label_groups, --mix, --split_from, ...)
+ ├─ ler_argumentos()                                        argumentos.py:78
+ │   ├─ criar_parser() → args  (--cenario, --n, --com_round, ..., --drop, --dirichlet_alpha, --label_groups, --mix, --split_from,
+ │   │                          --tam_min, --tam_max, --memoria_kib, --fracao_memoria, --psi_dados, --fedavg_ponderado, ...)
  │   ├─ aplicar_cenario(args)    preenche split, stocfl, after_split, split_from   cenarios.py:30
  │   ├─ args.k = --k (padrão: 4 mnist, 2 cifar, 1 cifar100)
- │   └─ validar(args)            combinações aceitas (n % k, drop, divisão, label_groups, dirichlet_alpha, mix)   argumentos.py:83
- └─ executar_pipeline(args)                                 pipeline.py:53
+ │   ├─ args.fedavg_ponderado = --fedavg_ponderado (padrão: 1 com --memoria_kib, 0 sem)
+ │   └─ validar(args)            combinações aceitas (n % k, drop, divisão, label_groups, dirichlet_alpha, mix, tamanhos, memória)   argumentos.py:100
+ └─ executar_pipeline(args)                                 pipeline.py:61
      ├─ fixar_sementes(args.seed)                           sementes.py:8
-     ├─ sufixo_do_cenario(args)  → _k{k}, _a{α}, _lg, _m{mix}   pipeline.py:21
+     ├─ sufixo_do_cenario(args)  → _k{k}, _a{α}, _lg, _m{mix}, _u{tam_min}-{tam_max}   pipeline.py:21
      ├─ args.root = caminhos.dir_dados_brutos(dataset) ; args.save_dir = caminhos.dir_particoes(dataset, n, seed, sufixo)
-     ├─ [--process 1] gerar_particoes(args)                 dados/__init__.py:8
+     ├─ [--process 1] gerar_particoes(args)                 dados/__init__.py:9
+     │    ├─ [--tam_min] sortear_tamanhos(n, tam_min, tam_max, seed) → n_i   dados/tamanhos.py:9
      │    ├─ MNISTRotacionado / CIFAR10Rotacionado .gerar_particoes     dados/rotacao.py:11, :45
-     │    ├─ MNISTDirichlet / CIFAR100Dirichlet .gerar_particoes        dados/dirichlet.py:28, :49
-     │    │    └─ particionar_dirichlet → hetero_dir_partition (fedlab)  dados/dirichlet.py:12
-     │    └─ grupos_de_rotulos.gerar_particoes_mnist | _cifar10 | _cifar100   dados/grupos_de_rotulos.py:50, :69, :88
+     │    ├─ MNISTDirichlet / CIFAR100Dirichlet .gerar_particoes        dados/dirichlet.py:35, :58
+     │    │    ├─ particionar_dirichlet → hetero_dir_partition (fedlab)  dados/dirichlet.py:13
+     │    │    └─ [--tam_min] reduzir_ao_tamanho(partição, n_i, seed)   dados/tamanhos.py:15
+     │    └─ grupos_de_rotulos.gerar_particoes_mnist | _cifar10 | _cifar100   dados/grupos_de_rotulos.py:52, :73, :94
+     │         └─ fatias_misturadas ; [--tam_min] reduzir_ao_tamanho(fatias, n_i, seed)
      ├─ modelo = MODELO_POR_DATASET[dataset]()   MLPMnist | CNNCifar10 | CNNCifar100
-     ├─ treinador = TreinadorClientes(modelo, args)  (ou TreinadorClientesNaGPU com --gpu_server 1)   treino.py:30, :131
-     ├─ nome_da_pasta_de_logs(args, sufixo) ; os.makedirs ; Logger("StoCFL", .../rotated_{dataset}.log) ; registrar os argumentos   pipeline.py:37
-     ├─ ServidorStoCFL(modelo, cuda, treinador, args)       servidor.py:37   (cria Disponibilidade e DivisaoCFL)
-     └─ .executar()                                         servidor.py:72
+     ├─ treinador = TreinadorClientes(modelo, args)  (ou TreinadorClientesNaGPU com --gpu_server 1)   treino.py:32, :179
+     │    └─ [--memoria_kib] limite = limite_de_imagens(dataset, memoria_kib, fracao_memoria)   memoria.py:19
+     ├─ nome_da_pasta_de_logs(args, sufixo) ; os.makedirs ; Logger("StoCFL", .../rotated_{dataset}.log) ; registrar os argumentos   pipeline.py:40
+     ├─ ServidorStoCFL(modelo, cuda, treinador, args)       servidor.py:38   (cria Disponibilidade, DivisaoCFL e os pesos do FedAvg)
+     └─ .executar()                                         servidor.py:80
+          ├─ [--memoria_kib] registrar_memoria → memoria.pkl  servidor.py:325   (lê o n_i de todos: tamanhos_dos_clientes)
           └─ para cada rodada:
-              ├─ _sortear_clientes                          servidor.py:133
+              ├─ _sortear_clientes                          servidor.py:143
               │    ├─ [--drop > 0] disponibilidade.avancar() → disponivel[c]       disponibilidade.py:24
               │    │     ├─ log "Round r/T, unavailable [...]" e availability.pkl
               │    │     └─ random.sample(disponíveis, min(num_per_round, nº de disponíveis))
               │    └─ [--drop 0]   random.sample(clientes, num_per_round)
-              ├─ treinador.observar(nao_observados, ancora)  treino.py:60
-              │     ├─ obter_lotes(id, obbs)                 treino.py:45  (lê o disco só na 1ª vez; depois, lotes em memória)
-              │     └─ calcular_psi(treinador, ancora, lotes)   treino.py:12
-              ├─ atualizar_cosseno_psi (só com clientes novos)   servidor.py:315
+              ├─ treinador.observar(nao_observados, ancora, rodada)  treino.py:90
+              │     ├─ [sem --memoria_kib] obter_lotes(id, obbs)   treino.py:55  (lê o disco só na 1ª vez; depois, lotes em memória)
+              │     ├─ [--psi_dados inteiro] obter_lotes(id, min(obbs, limite))   (o dataset inteiro, em lotes que cabem)
+              │     ├─ [--psi_dados amostra] amostrar_da_rodada(id, rodada)   treino.py:80   (a amostra da rodada)
+              │     └─ calcular_psi(treinador, ancora, lotes)   treino.py:14
+              ├─ atualizar_cosseno_psi (só com clientes novos)   servidor.py:342
               ├─ [--stocfl 1] centro_do_cluster (média dos ψ de todos os membros)   similaridade.py:33
-              │    └─ fundir_clusters                       servidor.py:208
+              │    └─ fundir_clusters                       servidor.py:220
               │         ├─ matriz_de_cossenos (ou _em_bloco com gpu_server) → ordenar_pares   similaridade.py:10, :23, :38
-              │         └─ unir(a, b)                       servidor.py:251
+              │         └─ unir(a, b)                       servidor.py:263
               │  [--stocfl 0, rodada 0] unir(0, i) para todo i   (o CFL isolado: um cluster com todos)
-              ├─ registrar_particao (log + assert)          servidor.py:299
+              ├─ registrar_particao (log + assert)          servidor.py:311
               ├─ [--train 1, rodada sem participantes] accuracy.pkl recebe {"cluster": [], "global": [], ...}; sem treino
-              └─ [--train 1, com participantes] _treinar_rodada     servidor.py:149
-                    ├─ treinador.treinar(cids, modelos_dos_clusters, modelo_global)    treino.py:68
-                    │     ├─ _treinar_com_termo_proximal (cluster, com μ)   treino.py:101
-                    │     └─ _treinar_sozinho (global)                      treino.py:85
+              └─ [--train 1, com participantes] _treinar_rodada     servidor.py:159
+                    ├─ treinador.treinar(cids, modelos_dos_clusters, modelo_global, rodada) → (..., amostras)   treino.py:108
+                    │     ├─ [sem --memoria_kib] obter_lotes(id, batch_size) ; [--memoria_kib] amostrar_da_rodada(id, rodada)
+                    │     │    → memoria.sortear_amostra(n_i, limite, seed, rodada, id)   memoria.py:24   (uma amostra para os dois treinos)
+                    │     ├─ _treinar_com_termo_proximal (cluster, com μ)   treino.py:149
+                    │     └─ _treinar_sozinho (global)                      treino.py:133
                     ├─ atualizacoes[cid] = dW (modelo treinado − modelo do cluster)
-                    ├─ modelo_global ← fedavg(globais)  ;  modelo_do_cluster[k] ← fedavg(treinados do cluster k)
+                    ├─ modelo_global ← fedavg(globais, pesos)  ;  modelo_do_cluster[k] ← fedavg(treinados do cluster k, pesos)
+                    │    pesos_do_fedavg(amostras): nº de imagens de cada cliente com --fedavg_ponderado 1; senão, iguais
                     ├─ avaliar_com_recall (avaliacao.py:5; perda e acurácia como no evaluate do fedlab, mais o recall por classe)
-                    │    com treinador.obter_lotes_de_teste(⌊cid·k/n⌋)   treino.py:56
-                    └─ avaliar_clientes                       servidor.py:327  (accuracy_clients.pkl)
+                    │    com treinador.obter_lotes_de_teste(⌊cid·k/n⌋)   treino.py:66
+                    └─ avaliar_clientes                       servidor.py:354  (accuracy_clients.pkl)
                  depois do treino (a divisão exige --train 1):
                  ├─ divisao.normas_dos_clusters(atualizacoes)   divisao_cfl.py:58   (norms.pkl, desde a rodada 0)
                  └─ [--split 1 e rodada >= --split_from] divisao.passo_de_divisao(rodada, normas, atualizacoes)   divisao_cfl.py:74
                        ├─ candidato (stocfl 0, ou menor cosseno de ψ ≤ τ) e critério (‖média dW‖ < ε1 e max ‖dW_i‖ > ε2)
                        ├─ bipartir (Algoritmo 1 do CFL)       divisao_cfl.py:24
                        ├─ dividir(c, lado1, lado2)            divisao_cfl.py:107
-                       └─ [--after_split reanchor] reancorar(rodada)   divisao_cfl.py:126
+                       └─ [--after_split reanchor] reancorar(rodada)   divisao_cfl.py:126   (observar(todos, ancora, rodada))
 ```
 
 ### 4.4 Funções do servidor (`ServidorStoCFL`) e da divisão (`DivisaoCFL`)
@@ -527,16 +545,17 @@ Linhas referentes a [servidor.py](../projetos/StoCFL/stocfl/servidor.py) e [divi
 
 | Método | Linha | O que faz |
 |---|---|---|
-| `ServidorStoCFL.__init__` | [servidor.py:37](../projetos/StoCFL/stocfl/servidor.py#L37) | Inicializa clusters unitários, `psi = {}`, `modelo_do_cluster = {}`, `modelo_global`, `ancora` (= pesos iniciais), `disponibilidade` (`Disponibilidade`, 4.8; só avança com `--drop > 0`) e a `DivisaoCFL`. Com `--gpu_server 1`, `modelo_global` e `ancora` vão para a GPU. |
-| `executar` | [:72](../projetos/StoCFL/stocfl/servidor.py#L72) | Laço de rodadas (fases 1–3 de 4.1, mais o passo do CFL) e os registros em `args.dir`. Rodada sem participantes: não treina, mas grava a partição e uma entrada vazia em `accuracy.pkl`. |
-| `_sortear_clientes` | [:133](../projetos/StoCFL/stocfl/servidor.py#L133) | Com `--drop > 0`, chama `disponibilidade.avancar()` e sorteia os `num_per_round` só entre os disponíveis; com `--drop 0`, sorteia entre todos. |
-| `_treinar_rodada` | [:149](../projetos/StoCFL/stocfl/servidor.py#L149) | Fase 3: treino bi-nível, FedAvg do global e de cada cluster sorteado, avaliação (cada modelo uma vez por teste, D-074) e `avaliar_clientes`. Devolve `{cliente: dW}`. |
-| `agrupar_por_cluster(clientes, itens)` | [:282](../projetos/StoCFL/stocfl/servidor.py#L282) | Agrupa `itens` (os modelos treinados) pelo cluster atual de cada cliente. Retorna `(ids_de_cluster_presentes, listas)` em ordem crescente de id. |
-| `fundir_clusters(clusters, centros)` | [:208](../projetos/StoCFL/stocfl/servidor.py#L208) | Calcula o cosseno entre pares, grava `cos_rec.log`, funde pares com `cos > τ` em ordem decrescente e para no primeiro que não passa de `τ`. Com ≤ 1 cluster sorteado não faz nada. Uma fusão que junta clientes separados por uma divisão é registrada como `remerge` e, com `cannot_link`, é pulada. |
-| `unir(i, j)` | [:251](../projetos/StoCFL/stocfl/servidor.py#L251) | Union-find com relabel imediato. (a) Se `i` já foi absorvido nesta rodada (`i ∉ membros_do_cluster[i]`), redireciona para o cluster atual do cliente `i`; idem `j`. (b) Mantém o **menor id**. (c) **Modelo:** se `\|C_i\| < \|C_j\|` e `j` tem modelo, `i` herda o modelo de `j` (o cluster maior "vence"); caso contrário `i` mantém o seu. (d) Move membros, esvazia `j` e apaga o modelo de `j`. |
-| `registrar_particao` | [:299](../projetos/StoCFL/stocfl/servidor.py#L299) | Reescreve `cluster_rec.log` com a partição atual e faz `assert` de que todos os clientes estão em exatamente um cluster. |
-| `atualizar_cosseno_psi(rodada, motivo)` | [:315](../projetos/StoCFL/stocfl/servidor.py#L315) | Recalcula a matriz `n × n` dos cossenos entre os `Ψ` observados (NaN nos outros) e a acrescenta ao `psi_cos.pkl`. |
-| `avaliar_clientes` | [:327](../projetos/StoCFL/stocfl/servidor.py#L327) | Acurácia do modelo do cluster de cada cliente no teste do grupo dele, e do global em cada grupo; reaproveita os testes da rodada. |
+| `ServidorStoCFL.__init__` | [servidor.py:38](../projetos/StoCFL/stocfl/servidor.py#L38) | Inicializa clusters unitários, `psi = {}`, `modelo_do_cluster = {}`, `modelo_global`, `ancora` (= pesos iniciais), `disponibilidade` (`Disponibilidade`, 4.8; só avança com `--drop > 0`), a `DivisaoCFL` e `pesos_do_fedavg(amostras)`: os `m_i` como tensor float32 com `--fedavg_ponderado 1`, e senão os pesos iguais de antes (`None` na CPU, `torch.ones` na GPU). Com `--gpu_server 1`, `modelo_global`, `ancora` e os pesos vão para a GPU. |
+| `executar` | [:80](../projetos/StoCFL/stocfl/servidor.py#L80) | Laço de rodadas (fases 1–3 de 4.1, mais o passo do CFL) e os registros em `args.dir`. Rodada sem participantes: não treina, mas grava a partição e uma entrada vazia em `accuracy.pkl`. Com `--memoria_kib`, chama `registrar_memoria` antes da rodada 0. |
+| `_sortear_clientes` | [:143](../projetos/StoCFL/stocfl/servidor.py#L143) | Com `--drop > 0`, chama `disponibilidade.avancar()` e sorteia os `num_per_round` só entre os disponíveis; com `--drop 0`, sorteia entre todos. |
+| `_treinar_rodada` | [:159](../projetos/StoCFL/stocfl/servidor.py#L159) | Fase 3: treino bi-nível (`treinar(..., rodada)`, que devolve também os `m_i`), FedAvg do global e de cada cluster sorteado com `pesos_do_fedavg(m_i)`, avaliação (cada modelo uma vez por teste, D-074) e `avaliar_clientes`. Devolve `{cliente: dW}`. |
+| `agrupar_por_cluster(clientes, itens)` | [:294](../projetos/StoCFL/stocfl/servidor.py#L294) | Agrupa `itens` (os modelos treinados, ou os `m_i`) pelo cluster atual de cada cliente. Retorna `(ids_de_cluster_presentes, listas)` em ordem crescente de id. |
+| `fundir_clusters(clusters, centros)` | [:220](../projetos/StoCFL/stocfl/servidor.py#L220) | Calcula o cosseno entre pares, grava `cos_rec.log`, funde pares com `cos > τ` em ordem decrescente e para no primeiro que não passa de `τ`. Com ≤ 1 cluster sorteado não faz nada. Uma fusão que junta clientes separados por uma divisão é registrada como `remerge` e, com `cannot_link`, é pulada. |
+| `unir(i, j)` | [:263](../projetos/StoCFL/stocfl/servidor.py#L263) | Union-find com relabel imediato. (a) Se `i` já foi absorvido nesta rodada (`i ∉ membros_do_cluster[i]`), redireciona para o cluster atual do cliente `i`; idem `j`. (b) Mantém o **menor id**. (c) **Modelo:** se `\|C_i\| < \|C_j\|` e `j` tem modelo, `i` herda o modelo de `j` (o cluster maior "vence"); caso contrário `i` mantém o seu. (d) Move membros, esvazia `j` e apaga o modelo de `j`. |
+| `registrar_particao` | [:311](../projetos/StoCFL/stocfl/servidor.py#L311) | Reescreve `cluster_rec.log` com a partição atual e faz `assert` de que todos os clientes estão em exatamente um cluster. |
+| `registrar_memoria` | [:325](../projetos/StoCFL/stocfl/servidor.py#L325) | Só com `--memoria_kib`: grava o `memoria.pkl` (orçamento, limite de imagens, `--psi_dados` e o `n_i` de cada cliente, 4.10) e uma linha `Memory:` no log. |
+| `atualizar_cosseno_psi(rodada, motivo)` | [:342](../projetos/StoCFL/stocfl/servidor.py#L342) | Recalcula a matriz `n × n` dos cossenos entre os `Ψ` observados (NaN nos outros) e a acrescenta ao `psi_cos.pkl`. |
+| `avaliar_clientes` | [:354](../projetos/StoCFL/stocfl/servidor.py#L354) | Acurácia do modelo do cluster de cada cliente no teste do grupo dele, e do global em cada grupo; reaproveita os testes da rodada. |
 | `DivisaoCFL.normas_dos_clusters(dW)` | [divisao_cfl.py:58](../projetos/StoCFL/stocfl/divisao_cfl.py#L58) | `‖média dW‖`, `max ‖dW_i‖` e o menor cosseno de `Ψ` de cada cluster com 2+ membros que treinaram na rodada. |
 | `DivisaoCFL.passo_de_divisao` | [:74](../projetos/StoCFL/stocfl/divisao_cfl.py#L74) | Candidatos, critério do CFL, bipartição (`bipartir`) e aceitação por `γ_max`; depois, `reancorar` se `--after_split reanchor`. Devolve o resumo da `timeline.pkl`. |
 | `DivisaoCFL.dividir` / `reancorar` | [:107](../projetos/StoCFL/stocfl/divisao_cfl.py#L107), [:126](../projetos/StoCFL/stocfl/divisao_cfl.py#L126) | Aplica uma divisão aceita (o lado com o cliente `c` fica com o id `c`, o outro com o menor id dos seus clientes; os dois herdam o modelo do pai) e recalcula a âncora e o `Ψ` de todos. |
@@ -549,7 +568,7 @@ Linhas referentes a [servidor.py](../projetos/StoCFL/stocfl/servidor.py) e [divi
 | `cluster_do_cliente` | `list[int]` | `cliente → cluster_id` atual. |
 | `psi` | `dict[int, Tensor1D]` | Representação ψ de cada cliente já observado; **imutável** depois de calculada, exceto na reancoragem do CFL (`--after_split reanchor`), que a recalcula para todos. |
 | `ancora` | `Tensor1D` | Pesos iniciais; fixa, exceto na reancoragem do CFL, em que vira o modelo global treinado. |
-| `modelo_global` | `Tensor1D` | Modelo global (FedAvg dos clientes sorteados). |
+| `modelo_global` | `Tensor1D` | Modelo global (FedAvg dos clientes sorteados; ponderado por `m_i` com `--fedavg_ponderado 1`). |
 | `modelo_do_cluster` | `dict[int, Tensor1D]` | Modelo de cada cluster (criado sob demanda). |
 | `disponibilidade` | `Disponibilidade` | Estado de disponibilidade dos `N` clientes (`ausencia_restante`, `em_retorno`) e gerador próprio. Só avança com `--drop > 0`, e não guarda nada do algoritmo de clusterização. |
 | `psi_cos`, `psi_cos_log` | `ndarray n × n`, lista | Cossenos entre os `Ψ` (NaN para os não observados) e o histórico gravado no `psi_cos.pkl`. |
@@ -572,19 +591,25 @@ O `TreinadorClientes` herda de `fedlab.SerialTrainer` e simula **todos os client
 | Membro | Uso |
 |---|---|
 | `client_num` | nº total de clientes (atributo do `SerialTrainer`) |
-| `observar(ids, ancora) → [ψ]` | Fase 1 |
+| `observar(ids, ancora, rodada) → [ψ]` | Fase 1 (a `rodada` só é usada com `--psi_dados amostra`) |
 | `calcular_psi(treinador, ancora, lotes) → Ψ` | função do módulo, usada por `observar`: gradiente normalizado na âncora, sem treino |
-| `treinar(ids, modelos_dos_clusters, modelo_global) → (modelos_dos_clusters_treinados, globais_treinados)` | Fase 3 |
+| `treinar(ids, modelos_dos_clusters, modelo_global, rodada) → (modelos_dos_clusters_treinados, globais_treinados, amostras)` | Fase 3; `amostras[i]` é o nº de imagens com que o cliente treinou, o peso dele no FedAvg ponderado |
 | `_treinar_com_termo_proximal(parametros, modelo_global, lotes)` | treino com termo proximal `0.5·μ·‖w−w_g‖²` |
 | `_treinar_sozinho(parametros, lotes)` | treino local simples |
 | `obter_lotes_de_teste(grupo)` | avaliação (só com `--train 1`) |
 | `obter_lotes(id, tamanho_do_lote, tipo)` | os lotes de um cliente (ou de um teste), lidos do disco uma vez e guardados em memória |
+| `limite` | com `--memoria_kib`, quantas imagens cabem no orçamento (`memoria.limite_de_imagens`); `None` sem a flag |
+| `obter_conjunto(id)`, `tamanhos_dos_clientes()` | o `ConjuntoDeDados` do cliente, lido do disco uma vez, e o `n_i` de todos |
+| `amostrar_da_rodada(id, rodada) → (lotes, índices)` | com `--memoria_kib`: a amostra da rodada (`memoria.sortear_amostra`), em lotes de `batch_size` |
+| `amostras_da_rodada` | com `--memoria_kib`: `{cliente: índices}` da última rodada treinada |
 
 Usa `SGD(lr=args.lr)` **sem momentum** (`self.otimizador`, sem estado, então compartilhar não causa problema). O `TreinadorClientesNaGPU` (`--gpu_server 1`, D-066) devolve os modelos treinados e os `Ψ` na GPU, sem a cópia para a CPU que o `SerializationTool` faz.
 
-**Cache de lotes** ([treino.py:45](../projetos/StoCFL/stocfl/treino.py#L45), D-049). `obter_lotes(id, tamanho_do_lote, tipo)` guarda em `self.lotes_em_memoria`, por `(id, tamanho_do_lote, tipo)`, a lista de lotes `(dados, rótulos)` que o `DataLoader` do particionador produz, e `observar`, `treinar` e `obter_lotes_de_teste` passam a usá-la. O arquivo de cada cliente e de cada teste é lido **uma vez por execução**; antes, era relido e reempilhado a cada chamada (duas vezes por cliente sorteado por rodada no treino, e duas vezes por cluster avaliado no teste). Como os arquivos não mudam durante a execução e o `DataLoader` não embaralha, os lotes são sempre os mesmos, e os resultados ficam idênticos bit a bit. Os lotes ficam na CPU e vão para a GPU a cada uso. Custo: a memória dos dados usados (~190 MB para o MNIST com `--dirichlet_alpha`, em que cada imagem está num só cliente; ~750 MB por 240 clientes de 1.000 amostras no Rotated MNIST com `k = 4`, e ~3 GB com `k = 16`). Testes em `tests/test_cache_de_lotes.py`.
+**Cache de lotes** ([treino.py:55](../projetos/StoCFL/stocfl/treino.py#L55), D-049). `obter_lotes(id, tamanho_do_lote, tipo)` guarda em `self.lotes_em_memoria`, por `(id, tamanho_do_lote, tipo)`, a lista de lotes `(dados, rótulos)` que o `DataLoader` do particionador produz, e `observar`, `treinar` e `obter_lotes_de_teste` passam a usá-la. O arquivo de cada cliente e de cada teste é lido **uma vez por execução**; antes, era relido e reempilhado a cada chamada (duas vezes por cliente sorteado por rodada no treino, e duas vezes por cluster avaliado no teste). Como os arquivos não mudam durante a execução e o `DataLoader` não embaralha, os lotes são sempre os mesmos, e os resultados ficam idênticos bit a bit. Os lotes ficam na CPU e vão para a GPU a cada uso. Custo: a memória dos dados usados (~190 MB para o MNIST com `--dirichlet_alpha`, em que cada imagem está num só cliente; ~750 MB por 240 clientes de 1.000 amostras no Rotated MNIST com `k = 4`, e ~3 GB com `k = 16`). Testes em `tests/test_cache_de_lotes.py`.
 
 A observação é **um único gradiente** em todo o dataset do cliente, acumulado por lotes, então o tamanho do lote não muda o resultado (diferença de ~1e-8 no teste). O modelo fica em modo `eval`, para que um dropout do modelo não torne `Ψ` aleatório: o artigo define `Ψ` como função de `D`, sem mencionar dropout.
+
+**Memória limitada** ([treino.py:80](../projetos/StoCFL/stocfl/treino.py#L80), D-118, D-120). Com `--memoria_kib`, o `treinar` sorteia **uma amostra por cliente na rodada**, com `amostrar_da_rodada(id, rodada)`, e a usa nos dois treinos (cluster e global). Os índices vêm de `memoria.sortear_amostra(n_i, limite, seed, rodada, id)` (4.8): até `limite` posições, sem reposição, **em ordem crescente**, e os lotes são os de um `DataLoader` sem embaralhar sobre um `Subset` do conjunto. Com isso, um cliente que cabe inteiro (`n_i ≤ limite`) treina exatamente nos mesmos lotes de `obter_lotes`, e um limite que cabe todos dá o mesmo resultado, bit a bit, da execução sem `--memoria_kib` (verificado em 4.11). O `observar` usa, com `--psi_dados inteiro`, `obter_lotes(id, min(obbs, limite))`, o dataset inteiro em lotes que cabem no orçamento; com `--psi_dados amostra`, a mesma `amostrar_da_rodada(id, rodada)` do treino daquela rodada. O conjunto de cada cliente fica guardado em `conjuntos_em_memoria`, ao lado dos lotes de `lotes_em_memoria` (o `Ψ` inteiro usa os dois, então os dados de um cliente ficam duas vezes na memória da simulação). Testes em `tests/test_memoria_e_tamanhos.py`.
 
 ### 4.7 Dados (`dados/`) e modelos (`modelos/`)
 
@@ -599,8 +624,9 @@ Os particionadores geram, com `--process 1`, um arquivo `data{cid}.pkl` (um `Con
 | `MNISTDirichlet`, `CIFAR100Dirichlet` | `dados/dirichlet.py` | `gerar_particoes(n, alpha, seed)` (com `--dirichlet_alpha`): **rótulos non-IID, sem rotação**. Divide o treino inteiro entre os `n` clientes com `particionar_dirichlet` e grava um só teste, o conjunto de teste inteiro (`test/data0.pkl`), no mesmo formato de arquivos; por isso o pipeline exige `k = 1`. |
 | `particionar_dirichlet(rotulos, n, α, seed, tamanho_minimo=50, num_classes=10)` | `dados/dirichlet.py` | Para cada classe, sorteia proporções `~ Dir(α)` entre os `n` clientes, com o balanceamento do FedLab (cliente que já passou de `amostras/n` não recebe mais), e repete até todo cliente ter `tamanho_minimo` amostras (`hetero_dir_partition` do `fedlab` 1.2.1, o mesmo algoritmo do `DirichletPartitioner` usado pelo D-PRIDE). Semeia o `np.random` global com a `seed` e **restaura o estado** ao sair, então é determinística por `(α, seed)` e não muda o resto da execução. **Não limita as tentativas**: com `α` pequeno pode demorar ou não terminar (com `n = 240` e `tamanho_minimo = 50`, `α` = 0.5 e 1.0 terminam; `α = 0.1` não foi testado aqui, e a regra do D-PRIDE falha nele; [plano](plano-dropout-treino-stocfl.md), seção 4). Testes em `tests/test_dirichlet_e_avaliacao.py`. |
 | `gerar_particoes_mnist`, `_cifar10`, `_cifar100` e `fatias_misturadas` | `dados/grupos_de_rotulos.py` | `--label_groups 1` (D-061, D-092, D-093, D-095): grupos de classes com gabarito. O cliente `cid` fica no grupo `⌊cid·k/n⌋` e recebe uma fatia IID das amostras de treino das classes do grupo. MNIST e CIFAR-10: 4 grupos `GRUPOS_DE_CLASSES` ({0,1,2}, {3,4}, {5,6}, {7,8,9}); CIFAR-100: `k` blocos contíguos de `20/k` superclasses. Com `--mix q`, uma fração `q` das amostras de cada grupo vai para todos os clientes (`fatias_misturadas`). |
+| `sortear_tamanhos(n, tam_min, tam_max, seed)`, `reduzir_ao_tamanho(fatias, tamanhos, seed)` | `dados/tamanhos.py` | `--tam_min` e `--tam_max` (D-118): `sortear_tamanhos` dá `n_i ~ U{tam_min, …, tam_max}` a cada cliente, e `reduzir_ao_tamanho` sorteia `n_i` amostras da fatia do cliente, na ordem em que estavam (lista ou dicionário `{cliente: índices}`). Os geradores Dirichlet e de grupos de rótulos recebem `tamanhos=None` e só reduzem quando ele é dado; sem as flags, a partição é a mesma. Geradores próprios (`random.Random("tamanhos-{seed}")` e `"reduzir-{seed}"`), sem consumir o global. Se a fatia de algum cliente tiver menos que `n_i` amostras, levanta `ValueError` (diminua `--tam_max` ou `--n`): com `n = 240`, as fatias do `--label_groups` no MNIST têm de ~189 a ~311 amostras e as do Dirichlet a partir de 51. |
 
-Cada grupo de rotação usa **as mesmas 60.000 (ou 50.000) imagens**, só que rotacionadas e com outra partição aleatória. Por cliente: MNIST tem `60000 / (n/k)` amostras (`k = 4` por padrão) e CIFAR tem `50000 / (n/2)`. Com `--dirichlet_alpha`, cada imagem vai para um só cliente e os tamanhos variam (média `60000 / n`; os números das 20 partições de `n = 240` estão em 4.11).
+Cada grupo de rotação usa **as mesmas 60.000 (ou 50.000) imagens**, só que rotacionadas e com outra partição aleatória. Por cliente: MNIST tem `60000 / (n/k)` amostras (`k = 4` por padrão) e CIFAR tem `50000 / (n/2)`. Com `--dirichlet_alpha`, cada imagem vai para um só cliente e os tamanhos variam (média `60000 / n`; os números das 20 partições de `n = 240` estão em 4.11). Com `--label_groups`, os clientes do mesmo grupo diferem em no máximo uma amostra, mas os grupos têm tamanhos diferentes (no MNIST, os de 3 classes têm de 55% a 64% mais amostras que os de 2), e isso pesa no FedAvg ponderado (4.12 #10).
 
 | Modelo | Arquivo | Arquitetura | Usado em |
 |---|---|---|---|
@@ -622,6 +648,8 @@ Os nomes anteriores eram `SimpleLinear`, `CNN_CIFAR10` e `CNN_CIFAR100`. A ordem
 | `ordenar_pares(matriz, ids, decrescente)` | [:38](../projetos/StoCFL/stocfl/similaridade.py#L38) | Converte a matriz em `{"a,b": sim}` com os **ids de cluster** e devolve as chaves ordenadas. |
 | `avaliar_com_recall(modelo, criterio, lotes)` | [avaliacao.py:5](../projetos/StoCFL/stocfl/avaliacao.py#L5) | Devolve `(perda, acurácia, recall)`, com `perda` e `acurácia` calculadas como no `evaluate` do FedLab (perda somada sobre os lotes, acertos / total; idênticas bit a bit, conferido no teste e na regressão) e `recall[c]` = acertos da classe `c` / amostras de `c` (`None` se o teste não tem `c`). Uma só passada pelo teste. Com o `recall` e a distribuição de rótulos de um cluster dá para calcular a acurácia ponderada pela distribuição do cluster, que o teste global balanceado não mede (D-045). |
 | `fixar_sementes(seed)` | [sementes.py:8](../projetos/StoCFL/stocfl/sementes.py#L8) | Seeds de torch/cuda/numpy/random. |
+| `BYTES_POR_IMAGEM`, `orcamento_em_bytes`, `limite_de_imagens` | [memoria.py:11](../projetos/StoCFL/stocfl/memoria.py#L11) | Memória limitada (D-118): bytes de uma imagem em uint8 (784 no MNIST, 3.072 no CIFAR-10/100), o orçamento `int(memoria_kib · 1024 · fracao_memoria)` e o nº de imagens que cabem (339 e 86 com 520 KiB e 0,5). |
+| `sortear_amostra(n, limite, seed, rodada, cliente)` | [memoria.py:24](../projetos/StoCFL/stocfl/memoria.py#L24) | Índices da amostra do cliente na rodada: todos (`range(n)`) se `n ≤ limite`; senão, `limite` posições sem reposição, em ordem crescente, com um gerador próprio `random.Random("amostra-{seed}-{rodada}-{cliente}")`. Não depende da ordem dos clientes nem consome o gerador global, então uma execução retomada sorteia o mesmo. Sem torch. |
 
 O `evaluate_fairness`, o `evaluate_personalization` (quebrado), o `MnistRotated`, o `dt` (alternativa MGDA) e o resto do MGDA (`quadprog`, `optim_lambdas`, que exigiam `cvxopt`) do `functional.py` antigo foram removidos na D-103.
 
@@ -642,6 +670,10 @@ O `evaluate_fairness`, o `evaluate_personalization` (quebrado), o `MnistRotated`
 | `--train` | `0` = só clusterização; `1` = também treina. | — | — |
 | `--drop` | `d`: probabilidade de um cliente disponível cair em cada rodada, em `[0, 1)` (dropout com retorno, 4.1). `0` (padrão) desliga tudo, inclusive o gerador de disponibilidade. | Mais clientes indisponíveis por rodada e **atraso maior** na observação deles. Só com `num_per_round` grande o nº de participantes cai de fato (simulação do [plano](plano-dropout-stocfl.md): `m = 100%`, `d = 0,1`, `L_max = 10` dá 157,5 participantes em vez de 240). Quem tem ausências longas participa menos. Medido (4.11): na clusterização sem treino, só **atrasa** a rodada estável, com ARI final igual (D-037); com treino e rótulos Dirichlet, não muda o modelo global, muda menos de meio ponto a acurácia ponderada dos modelos de cluster, atrasa a convergência de 2 a 7 rodadas e, com `num_per_round` grande, deixa mais clusters e menores (D-055). | Menos quedas; `0` volta ao comportamento sem dropout. |
 | `--drop_rounds` | `L_max`: cada ausência dura `L ~ U{1, …, L_max}` rodadas (um sorteio por queda). Padrão `1`. Não confundir com `--tau`, que é o limiar de cosseno. | Ausências mais longas e disponibilidade média menor: `1 / (1 + d·(L_max + 1)/2)`. | `1`: toda ausência dura uma rodada. Só tem efeito com `--drop > 0`. |
+| `--memoria_kib` | Memória do cliente em KiB (D-118; padrão `None`, sem limite). Com ela, cada cliente treina cada rodada numa única amostra de até `memoria_kib · 1024 · fracao_memoria` bytes de imagens em uint8 (4.1). Só com `--dirichlet_alpha` ou `--label_groups`. Liga por padrão o `--fedavg_ponderado`. | Mais imagens por rodada; acima de `max n_i` imagens, igual ao treino sem limite. | Menos imagens por rodada para os clientes grandes: menos passos locais e mais ruído. Os clientes com `n_i ≤ limite` não mudam. |
+| `--fracao_memoria` | Fração da memória para as imagens de treino (padrão `0.5`), em `(0, 1]`. | Como aumentar `--memoria_kib`. | O inverso. |
+| `--psi_dados` | Com `--memoria_kib`: `inteiro` (padrão) calcula o `Ψ` no dataset inteiro, em lotes que cabem no orçamento (o mesmo `Ψ` de sempre); `amostra` o calcula só na amostra da rodada em que o cliente é observado, e o `Ψ` fica mais ruidoso nos clientes grandes. | — | — |
+| `--fedavg_ponderado` | `1` pondera o FedAvg do global e de cada cluster pelo nº de imagens com que cada cliente treinou na rodada (`m_i`); `0`, pesos iguais (D-120). Padrão: `1` com `--memoria_kib`, `0` sem ela. | — | — |
 
 **Como escolher τ na prática:** rode com `--train 0` e veja `cos_rec*.log`, que lista os pares de clusters ordenados por similaridade. Escolha τ no "vão" entre as similaridades intragrupo (altas) e intergrupo (baixas). Valores do artigo: `0.5` (Rotated/Shifted/Hybrid), o padrão dos scripts, e `0.55` e `0.60` (FEMNIST/FedCelebA). A ablação do artigo (cenário com 8 clusters reais, rotação × rótulos) mostra o efeito: `τ > 0.76` separa por feature **e** label, e `τ < 0.67` separa só por label e ignora a rotação. Um τ maior dá clusters mais finos (4.15.6). Com rótulos non-IID por Dirichlet (`--dirichlet_alpha`) **não há vão**: o nº de clusters cresce de forma contínua com `τ`, e o `τ` da simulação do dropout com treino (0.84683) foi escolhido por Monte Carlo contra um gabarito construído (4.11, D-046).
 
@@ -661,6 +693,7 @@ O `evaluate_fairness`, o `evaluate_personalization` (quebrado), o `MnistRotated`
 | `--gpu_server` | `1` deixa na GPU os vetores do servidor (`Ψ`, modelos de cluster e global, `ΔW`, FedAvg e cossenos), e os cossenos entre centros viram um produto de matrizes em float64, em vez do laço `matriz_de_cossenos` em float32 na CPU. Padrão `0`, que mantém o código anterior. Não é idêntico bit a bit ao `0` (D-066; verificação em 4.11). Exige GPU. |
 | `--seed` | Seeds e **partição dos dados** (está no `save_dir`; no Dirichlet, a seed também semeia o particionador). Sem default: precisa ser passado. |
 | `--process` | `1` gera as partições (rodar uma vez por combinação dataset/n/seed). Padrão `0`: as partições já gravadas são reaproveitadas. |
+| `--tam_min`, `--tam_max` | Clientes desbalanceados (D-118): cada cliente fica com `n_i ~ U{tam_min, …, tam_max}` amostras da sua fatia (`dados/tamanhos.py`, 4.7). Vão juntos, com `1 ≤ tam_min ≤ tam_max`, e só com `--dirichlet_alpha` ou `--label_groups`. Acrescentam `_u{tam_min}-{tam_max}` à pasta de dados (gerar com `--process 1`) e `-u{tam_min}-{tam_max}` à de logs. |
 
 #### Defaults
 
@@ -681,6 +714,9 @@ O `evaluate_fairness`, o `evaluate_personalization` (quebrado), o `MnistRotated`
 | `eps1`, `eps2` | None | obrigatórios com divisão (`cfl` e `stocfl_cfl_tardio`) |
 | `gamma_max` | 0.5 | |
 | `gpu_server` | 0 | |
+| `tam_min`, `tam_max` | None | sem tamanhos desbalanceados |
+| `memoria_kib`, `fracao_memoria`, `psi_dados` | None, 0.5, `inteiro` | sem limite de memória |
+| `fedavg_ponderado` | None | vira 1 com `--memoria_kib` e 0 sem ela |
 
 "—" indica argumento sem default (obrigatório na prática).
 
@@ -701,10 +737,11 @@ Cada execução cria `logs/runs-split-.../` (em `projetos/algoritmos/logs/`, ver
 | `norms.pkl` | Por rodada, as normas do critério do CFL (`‖média ΔW‖`, `max ‖ΔW_i‖`) e o menor cosseno de `Ψ` de cada cluster de 2+ (só com `--train 1`; gravadas desde a rodada 0, mesmo antes de `--split_from`). |
 | `split_events.pkl` | As divisões aceitas e rejeitadas, com os lados e o `α_cross^max`, as refusões (fusões que juntam clientes separados por uma divisão), as fusões bloqueadas e as reancoragens. |
 | `psi_cos.pkl` | Os cossenos entre os `Ψ` na observação de clientes novos e depois de cada reancoragem (matriz `n × n`, NaN nos clientes ainda não observados). **Não existe `psi.pkl`:** o `-split.py` já não o gravava (~6,5 MB por cliente em toda rodada) e o pipeline unificado também não (D-103). |
+| `memoria.pkl` | Só com `--memoria_kib`, gravado uma vez antes da rodada 0: `{"memoria_kib", "fracao_memoria", "orcamento_bytes", "bytes_por_imagem", "limite", "psi_dados", "tamanhos"}`, com o `n_i` de cada cliente em `tamanhos`. A amostra de cada rodada não é gravada: é `memoria.sortear_amostra(n_i, limite, seed, rodada, cid)`, determinística, e o nº de imagens com que o cliente treina é sempre `min(n_i, limite)`. O log ganha uma linha `Memory:` com o limite, os tamanhos e quantos clientes passam do limite. |
 
 Avaliação: cada cluster amostrado é testado no conjunto de teste do grupo do seu **primeiro membro** (`⌊cid·k/n⌋`). O modelo global é testado no mesmo conjunto, o que permite comparar a especialização do cluster com o modelo global.
 
-**Nome da pasta de logs:** `runs-split-rotated-{dataset}-n{n}-p{m}-seed{seed}-lambda{mu}[-k{k}][-a{α}][-lg][-m{q}][-drop{d}-r{L_max}]-tau{τ}{variante}-time-{MM-DD-HH:MM:SS}`, com a variante `-nosplit` (`stocfl`), `-cflonly` (`cfl`) ou `-split-{after_split}` (`stocfl_cfl_tardio`, com `-from{R}` no fim). O `-k{k}` só aparece com `k` diferente do padrão (D-029), o `-a{α}` só com `--dirichlet_alpha` (por exemplo `-k1-a0.5`; a pasta de dados correspondente é `rotated_mnist_240_<seed>_k1_a0.5`), o `-lg` e o `-m{q}` com `--label_groups` e `--mix`, e o `-drop{d}-r{L_max}` só com `--drop > 0`. A pasta traz o `τ` e os segundos, então execuções com `τ` diferente no mesmo minuto não se misturam (o script anterior, `StoCFL-FCC+CFL.py`, tinha a hora só até o minuto e não trazia o `τ`, e os notebooks esperavam o minuto mudar). Os notebooks e os orquestradores procuram as pastas por este padrão: ele não mudou na D-103.
+**Nome da pasta de logs:** `runs-split-rotated-{dataset}-n{n}-p{m}-seed{seed}-lambda{mu}[-k{k}][-a{α}][-lg][-m{q}][-u{tam_min}-{tam_max}][-drop{d}-r{L_max}][-mem{KiB}-f{fração}-psi{inteiro|amostra}][-fedavgpond|-fedavgiguais]-tau{τ}{variante}-time-{MM-DD-HH:MM:SS}`, com a variante `-nosplit` (`stocfl`), `-cflonly` (`cfl`) ou `-split-{after_split}` (`stocfl_cfl_tardio`, com `-from{R}` no fim). O `-k{k}` só aparece com `k` diferente do padrão (D-029), o `-a{α}` só com `--dirichlet_alpha` (por exemplo `-k1-a0.5`; a pasta de dados correspondente é `rotated_mnist_240_<seed>_k1_a0.5`), o `-lg` e o `-m{q}` com `--label_groups` e `--mix`, o `-u{tam_min}-{tam_max}` com os tamanhos desbalanceados, o `-drop{d}-r{L_max}` só com `--drop > 0` e o `-mem…` com `--memoria_kib`. O FedAvg só aparece no nome quando foge do padrão: `-fedavgpond` com `--fedavg_ponderado 1` sem memória limitada, e `-fedavgiguais` com `--fedavg_ponderado 0` e memória limitada. A pasta traz o `τ` e os segundos, então execuções com `τ` diferente no mesmo minuto não se misturam (o script anterior, `StoCFL-FCC+CFL.py`, tinha a hora só até o minuto e não trazia o `τ`, e os notebooks esperavam o minuto mudar). Os notebooks e os orquestradores procuram as pastas por este padrão: ele não mudou na D-103.
 
 ### 4.11 Como rodar
 
@@ -999,6 +1036,29 @@ Na D-096, o StoCFL e o CFL ligam o `expandable_segments` do PyTorch nas 3 máqui
 
 Não foi comparada a GPU com o CIFAR-10 rotacionado em treino, nem execuções longas (50 rodadas); a lógica é a mesma, mas o resultado de uma GPU diferente da desta máquina pode divergir (política 9, D-076).
 
+**Clientes desbalanceados e memória limitada (D-118, D-120), em 2026-11-27.** Para rodar, por exemplo, o MNIST em grupos de classes com clientes de 50 a 600 imagens e 520 KiB de memória, dos quais metade para as imagens (339 por rodada):
+
+```bash
+$PY pipelines/executar_pipeline.py --cenario stocfl --dataset mnist --k 4 --label_groups 1 \
+    --tam_min 50 --tam_max 600 --memoria_kib 520 --fracao_memoria 0.5 --psi_dados inteiro \
+    --n 40 --com_round 50 --num_per_round 40 --batch_size 32 --lr 0.04259 --epochs 3 --tau 0.45 --seed 0 --process 1
+```
+
+A pasta de dados é `rotated_mnist_40_0_lg_u50-600` (os tamanhos só mudam com `--process 1`) e a de logs termina em `-lg-u50-600-mem520-f0.5-psiinteiro-tau0.45-nosplit-time-...`. Os `n_i` têm de caber nas fatias da partição: com `n = 240`, no máximo ~189 no `--label_groups` do MNIST e 51 no Dirichlet `α = 0.5` (4.7); por isso o exemplo usa `n = 40`, em que a menor fatia do `--label_groups` tem ~1.134 imagens. A implementação foi conferida com execuções curtas (`n = 8`, 3 rodadas, GPU) contra o código anterior, comparando todos os `.pkl`:
+
+| Caso | Resultado |
+|---|---|
+| Sem as flags novas: rotação do MNIST (`k = 4`), Dirichlet do MNIST (`α = 0.5`) e o tardio com `--label_groups` (`split_from 1`) | Idênticos bit a bit ao código anterior |
+| Limite que cabe todos os clientes (`--memoria_kib 8000 --fracao_memoria 1 --fedavg_ponderado 0`, Dirichlet) | Idêntico bit a bit à execução sem `--memoria_kib` |
+| `--fedavg_ponderado 1` com clientes do mesmo tamanho (teste de unidade: 7 modelos, tamanhos 1, 250, 311 e 30.000) | Idêntico bit a bit ao FedAvg sem pesos |
+| `--fedavg_ponderado 1` sem memória limitada (passou a valer sempre numa versão intermediária, D-120): rotação, Dirichlet e `--label_groups` | Rotação idêntica (clientes de 30.000); no Dirichlet e no `--label_groups`, `cluster.pkl`, `psi_cos.pkl` e a linha do tempo idênticos e acurácias diferentes. No `--label_groups`, a acurácia do global por grupo foi de [0,86; 0,78; 0,76; 0,75] para [0,91; 0,19; 0,07; 0,88] na rodada 2, porque os grupos de 3 classes têm mais amostras |
+| `--tam_min 50 --tam_max 600` com `--label_groups` e `--tam_min 100 --tam_max 3000` com o Dirichlet do CIFAR-100 | Os `n_i` das partições são os de `sortear_tamanhos`, e cada cliente só tem as classes do seu grupo |
+| `--memoria_kib 520` no MNIST (limite 339, 3 de 8 clientes acima) e no CIFAR-100 com `--gpu_server 1` (limite 86, 8 de 8 acima), com `--psi_dados inteiro` e `amostra` | Rodam; `memoria.pkl` com o orçamento de 266.240 bytes e o limite certo |
+| Tardio com `--psi_dados amostra`, `τ` 0,3 e 0,2, `--eps1 1e9 --eps2 0 --gamma_max 0` (para forçar divisões) | Duas divisões aceitas e duas reancoragens por execução, com o `Ψ` recalculado na amostra da rodada da reancoragem |
+| A mesma execução com amostragem, repetida | Idêntica bit a bit |
+
+Os testes de unidade estão em `tests/test_memoria_e_tamanhos.py` (orçamento, amostra, tamanhos, treino com e sem limite, os dois `Ψ`, o FedAvg ponderado e as flags). Não foram feitas execuções longas nem com `n = 240`.
+
 ### 4.12 Bugs e limitações conhecidos (StoCFL)
 
 1. **Removido com o código (D-103).** Era: `StoCFL-FCC.py` e `StoCFL-FEMNIST.py` não importavam, porque pediam `femnist` de `settings.py` (corrigido em 2026-11-04). Os dois scripts e o `settings.py` foram apagados.
@@ -1010,7 +1070,7 @@ Não foi comparada a GPU com o CIFAR-10 rotacionado em treino, nem execuções l
 7. **Assinatura do `SerialTrainer` (verificada, não é bug):** o `TreinadorClientes` chama `super().__init__(modelo, 0, cuda, logger)` de forma posicional. No `fedlab==1.2.1`, a versão fixada no `requirements.txt` da raiz, a assinatura é `SerialTrainer(model, client_num, cuda=False, logger=None)` (conferido no código-fonte em 2026-11-04). Então `cuda` e `logger` chegam aos parâmetros certos e o treinador usa a GPU.
 8. **Corrigido em 2026-11-04.** Os centros de cluster usavam só os membros sorteados na rodada. Agora usam todos, como na Eq. 2 e na linha 9 do Alg. 1 do artigo (`centro_do_cluster` em [similaridade.py](../projetos/StoCFL/stocfl/similaridade.py#L33)). Nenhum cluster sorteado tem membro sem `psi` (invariante 5 de 4.5).
 9. Sem divisão, as fusões são irreversíveis. A divisão no estilo do CFL de Sattler existe nos cenários `cfl` e `stocfl_cfl_tardio` (4.2), que testam a [hipótese da divisão](hipotese-stocfl-divisao-cfl.md), com os contrapontos e uma simulação sobre os `Ψ` guardados (D-057, D-058, D-097, D-098).
-10. FedAvg sem ponderação por tamanho do dataset (irrelevante nos cenários sintéticos, que têm clientes de tamanho igual, mas não com `--dirichlet_alpha`, em que os clientes de `n = 240` têm de 51 a 709 amostras). **Mantido de propósito** na simulação do dropout com treino (D-045): é o que o código e o artigo fazem, e ponderar mudaria o algoritmo. Consequência: um cliente pequeno pesa tanto quanto um grande no `gmodel` e no modelo do cluster.
+10. FedAvg sem ponderação por tamanho do dataset por padrão. É irrelevante na rotação, que tem clientes de tamanho igual, mas não com `--dirichlet_alpha`, em que os clientes de `n = 240` têm de 51 a 709 amostras, nem com `--label_groups`, em que os grupos de 3 classes do MNIST têm de 55% a 64% mais amostras que os de 2. **Mantido de propósito** na simulação do dropout com treino (D-045): é o que o código e o artigo fazem, e ponderar mudaria o algoritmo. Consequência: um cliente pequeno pesa tanto quanto um grande no `gmodel` e no modelo do cluster. **Desde 2026-11-27 há a opção `--fedavg_ponderado 1`** (D-120), que pondera pelo nº de imagens com que cada cliente treinou na rodada; ela é o padrão só com `--memoria_kib`, e sem ela os pesos continuam iguais e as execuções antigas idênticas bit a bit (4.11).
 11. Custo: cada cliente sorteado treina **duas vezes** por rodada (cluster + global), mais a observação única. Os dados são lidos do disco só na primeira vez (o `TreinadorClientes` guarda os lotes em memória desde 2026-11-10, 4.6, D-049): a releitura do teste de 10.000 imagens a cada avaliação custava ~0,23 s por cluster avaliado e dominava a rodada quando há muitos clusters. O `psi.pkl` (~1,5 GB com 240 clientes, regravado a cada rodada) deixou de existir: o `-split.py` já não o gravava e o pipeline unificado também não (D-103). No servidor, os `Ψ`, os modelos e as agregações ficam na CPU, porque o `SerializationTool` do FedLab copia cada vetor para lá, e a `matriz_de_cossenos` calcula os cossenos entre centros par a par, num laço Python (~7.000 pares de vetores de 1,6 milhão de entradas com ~120 clusters). A alternativa `--gpu_server 1` existe no pipeline (4.9, D-066). Na avaliação, o `StoCFL-FCC+CFL.py` testa o `gmodel` uma vez para cada cluster avaliado, no mesmo conjunto de teste e com o mesmo modelo. O `StoCFL-FCC+CFL-split.py` fazia isso e ainda testava os modelos de cluster de novo no `evaluate_clients`. Desde 2026-11-17 (D-074), ele guarda as avaliações da rodada por (cluster, grupo) e por (global, grupo), testa o global uma vez por grupo, e o `evaluate_clients` só testa o que falta. Os resultados são idênticos e a rodada fica com cerca de um terço das passadas pelo teste (4.11).
 12. **Modelo global encadeado (corrigido em 2026-11-04).** Nos cinco Trainers de então (hoje só há o `TreinadorClientes`), o segundo laço de `train` reatribuía `gmodel` a cada cliente, e cada cliente partia do resultado do anterior. Isso não é o FedAvg do artigo (4.15.3), em que todos partem de `ω_t`, então agora todos partem do mesmo `gmodel`. **Consequência importante:** isso afasta os resultados dos números publicados. Com MNIST real nos parâmetros da Tabela 1 (1200 clientes, 10%, 100 rodadas, 1 seed), o `gmodel` encadeado dava 95.00, contra 94.96 da linha FedAvg do artigo, e o FedAvg de verdade dá 78.04, próximo da linha FedProx (77.82). Isso sugere que as tabelas do artigo vieram do código encadeado; é uma inferência, não prova. Esta correção segue o texto do artigo por decisão do usuário (D-014).
 13. **As três cópias de `StandaloneServer` foram unificadas (D-103).** Antes, o `StoCFL-FCC+CFL.py` tinha o dropout com retorno e o `-split.py` herdava dele, enquanto o `StoCFL-FCC.py` e o `StoCFL-FEMNIST.py` sorteavam `num_per_round` entre todos. Hoje há um `ServidorStoCFL` só, com `--drop` e `--drop_rounds` em qualquer cenário sem divisão. Com `--drop > 0`, quem tem ausências longas participa menos; com `--train 1`, isso muda quem contribui para o modelo global e para os modelos de cluster. O efeito foi medido (4.11): no ARI e no nº de clusters sem treino (D-037) e, com treino e rótulos Dirichlet, na acurácia (D-055).
@@ -1024,7 +1084,7 @@ Na D-103, o que nenhum dos três cenários usava foi apagado (o histórico do gi
 | Símbolo | Uso no projeto |
 |---|---|
 | `SerializationTool.serialize_model / deserialize_model` | Modelo ↔ vetor 1-D de parâmetros. |
-| `Aggregators.fedavg_aggregate(lista)` | Média (uniforme quando não há pesos) de vetores; usada para o `gmodel` e os modelos de cluster. |
+| `Aggregators.fedavg_aggregate(lista, pesos)` | Média de vetores, uniforme quando não há pesos e ponderada por `pesos / soma(pesos)` quando há; usada para o `gmodel` e os modelos de cluster (com os `m_i` de cada cliente sob `--fedavg_ponderado 1`, D-120). |
 | `ModelMaintainer` | Base do `ServidorStoCFL` (`self._model`, `self.model_parameters`). |
 | `SerialTrainer` | Base do `TreinadorClientes` (`self._model`, `self.cuda`, `self.gpu`, `self.model_parameters`, `self.client_num`). |
 | `fedlab.utils.functional.evaluate(model, crit, loader)` | Retorna `(loss, acc)`; a loss é **somada** sobre os batches. O `avaliar_com_recall` faz a mesma conta e acrescenta o recall. |
@@ -1234,7 +1294,7 @@ Diferenças entre a v1 (arXiv, 2023) e a publicada: a publicada acrescenta os ba
 
 | Elemento | Artigo | Código | Consequência |
 |---|---|---|---|
-| **Representação `Ψ`** | `Normalize(∇ℓ(ψ; D))`: **um gradiente** no modelo âncora, sem treino | `calcular_psi` ([treino.py:12](../projetos/StoCFL/stocfl/treino.py#L12)) | **Segue o artigo.** O código original usava `ψ_i = anchor − θ` depois de `obep` épocas de SGD, sem normalizar: em MNIST real, cosseno com `∇ℓ` de 0.96 com `obep=10` e de 0.50 com `obep=20`, lote 50. A partição final em Rotated MNIST foi a mesma. |
+| **Representação `Ψ`** | `Normalize(∇ℓ(ψ; D))`: **um gradiente** no modelo âncora, sem treino | `calcular_psi` ([treino.py:14](../projetos/StoCFL/stocfl/treino.py#L14)) | **Segue o artigo.** O código original usava `ψ_i = anchor − θ` depois de `obep` épocas de SGD, sem normalizar: em MNIST real, cosseno com `∇ℓ` de 0.96 com `obep=10` e de 0.50 com `obep=20`, lote 50. A partição final em Rotated MNIST foi a mesma. |
 | Centro do cluster | Eq. 2: média de `Ψ` sobre **todos os membros** do cluster (o Alg. 1, linha 9, escreve soma, o que dá o mesmo cosseno) | `centro_do_cluster`: média dos `ψ` de todos os membros | **Segue o artigo.** O código original usava só os membros sorteados na rodada. Em Rotated MNIST real, a partição foi idêntica nas duas formas (2 seeds), porque as rotações se separam com folga (fim da seção 8). |
 | Limiar | Fusão com `M_ij > τ` | `cossenos[par] > self.tau` em `fundir_clusters` | **Segue o artigo.** |
 | Ordem e regra das fusões | Não especificada | Pares em ordem decrescente de cosseno; para no primeiro que não passa de `τ`. A matriz é calculada **uma vez** por rodada. | Equivale a *single linkage* com corte em `τ`, com transitividade: `A~B` e `B~C` juntam `A,B,C` mesmo com `cos(A,C) < τ`. |
@@ -1242,7 +1302,7 @@ Diferenças entre a v1 (arXiv, 2023) e a publicada: a publicada acrescenta os ba
 | Passos locais | Alg. 1: um passo; texto: vários | `args.epochs` épocas completas | Mais deriva do cliente com `epochs` alto. |
 | Termo proximal | `λ·(θ − ω)` no gradiente | `loss = CE + 0.5·mu·Σ‖w − w0‖²` com `w0 = modelo_global` do início da rodada (`_treinar_com_termo_proximal`) | Idêntico, com `mu = λ`. |
 | Modelo global `G` | FedAvg: todos partem de `ω_t`, e o servidor faz a média | `_treinar_sozinho` a partir do mesmo `modelo_global` para cada cliente + `fedavg_aggregate`, média uniforme | **Segue o texto do artigo**, mas não as tabelas: o código encadeado original é o que chega perto dos números publicados (4.12 #12). |
-| Agregação | `FedAvg` | `Aggregators.fedavg_aggregate` sem pesos por tamanho | Irrelevante nos cenários sintéticos (clientes de tamanho igual). |
+| Agregação | `FedAvg` | `Aggregators.fedavg_aggregate` sem pesos por tamanho; com `--fedavg_ponderado 1` (padrão com `--memoria_kib`), ponderado pelo nº de imagens de cada cliente na rodada | Sem pesos, é irrelevante só na rotação (clientes de tamanho igual); no Dirichlet e no `--label_groups` os tamanhos variam (4.12 #10). |
 | Cliente novo | Seções 4 e 5.4: regra do cosseno com `τ` | **Não implementado** | Tabela 5 não é reproduzível. Está no [backlog](backlog.md). |
 | Indisponibilidade de clientes | Participação parcial por sorteio uniforme de `m` clientes por rodada. Um "mecanismo dinâmico de entrada e saída de clientes" é trabalho futuro declarado (4.15.8). | **Extensão opcional** do pipeline: `--drop` e `--drop_rounds`. Quem está fora não é sorteado, e `m` é completado só entre os disponíveis. Com `--drop 0` (padrão), o código se comporta como o do artigo. | Nenhum resultado do artigo usa isso. O efeito esperado é um atraso curto na observação dos clientes, e o efeito no ARI não foi medido (4.1, 4.9). |
 | Baselines | FedAvg, FedInit, FedProx, Ditto, IFCA, CFL, FedSEM | **Nenhum implementado** (o `modelo_global` é o FedAvg dos clientes sorteados, com o mesmo treino local) | Tabelas 1–3 não são reproduzíveis só com este repo. |
@@ -1250,7 +1310,7 @@ Diferenças entre a v1 (arXiv, 2023) e a publicada: a publicada acrescenta os ba
 | Dados non-IID nos rótulos | O artigo usa rotação, shift e skew patológico de rótulos (grupos de classes) | **Extensão opcional:** `--dirichlet_alpha` (Dirichlet nos rótulos, sem rotação, `k = 1`) | Nenhum resultado do artigo usa isso. Sem grupos reais, não há ARI contra um gabarito. |
 | Modelo CIFAR | "Duas camadas conv + duas FC", sem informar os tamanhos | `CNNCifar10`: duas conv + duas FC (120→10) | **Segue o artigo.** O código original tinha três FC (120→84→10). O tamanho 120 é uma escolha (D-016). |
 | Modelo FEMNIST | Duas conv, max pooling, duas FC, inicialização Xavier e dropout 0.5 **entre as camadas convolucionais e as FC** | **Removido na D-103** (`CNN_FEMNIST` e o FEMNIST) | O código original tinha dropout 0.25 após a convolução e 0.5 entre as duas FC; a versão corrigida a seguir o artigo ficou no histórico do git. |
-| Inicialização dos modelos de cluster | `ω₀ = θ₁ = ⋯ = θ_N`: todos os modelos de cluster começam em `ω₀` | `modelo_do_cluster` começa vazio, e um cluster sem modelo recebe `deepcopy(self.ancora)` na primeira vez que um membro é sorteado (`ServidorStoCFL._treinar_rodada`, [servidor.py:149](../projetos/StoCFL/stocfl/servidor.py#L149)) | **Segue o artigo**, com a cópia feita sob demanda. O código original usava o `gmodel` atual. O efeito foi desprezível em Rotated MNIST real (até 0.0001). |
+| Inicialização dos modelos de cluster | `ω₀ = θ₁ = ⋯ = θ_N`: todos os modelos de cluster começam em `ω₀` | `modelo_do_cluster` começa vazio, e um cluster sem modelo recebe `deepcopy(self.ancora)` na primeira vez que um membro é sorteado (`ServidorStoCFL._treinar_rodada`, [servidor.py:159](../projetos/StoCFL/stocfl/servidor.py#L159)) | **Segue o artigo**, com a cópia feita sob demanda. O código original usava o `gmodel` atual. O efeito foi desprezível em Rotated MNIST real (até 0.0001). |
 | Objetivo da Eq. 2 (Fig. 5) | Curva do nº de clusters e do valor da Eq. 2 por rodada | O código não calcula a Eq. 2. O nº de clusters sai de `cluster.pkl` | A Fig. 5 não é reproduzível só com os logs existentes. |
 | Sementes | 5 sementes | O `StoCFL-FCC+CFL.py` antigo trazia num comentário `[0, 42, 1998, 4421380, 789190]` (o pipeline não repete o comentário) | Provável conjunto usado nos experimentos. |
 
@@ -1311,7 +1371,7 @@ Para as 5 sementes, faça uma execução por valor de `--seed` (0, 42, 1998, 442
 | Trocar a métrica de similaridade (StoCFL) | `cosseno` e `matriz_de_cossenos` ([similaridade.py:5](../projetos/StoCFL/stocfl/similaridade.py#L5)); com `--gpu_server 1`, `matriz_de_cossenos_em_bloco`. |
 | Trocar a métrica de similaridade (CFL) | `pairwise_angles` ([fl_devices.py:61](../projetos/clustered-federated-learning/fl_devices.py#L61)). |
 | Mudar o critério de divisão do CFL | Condição `if mean_norm<EPS_1 and ...` na célula 9 do notebook. |
-| Mudar a regra de fusão (ex.: average linkage, recalcular similaridade após cada fusão) | `fundir_clusters` + `unir` ([servidor.py:208](../projetos/StoCFL/stocfl/servidor.py#L208)). O efeito de *complete linkage*, de *average linkage* e de recalcular o centro depois de cada fusão foi simulado sobre os `Ψ` guardados, sem treino, na [hipótese da divisão](hipotese-stocfl-divisao-cfl.md), seção 6.3. |
+| Mudar a regra de fusão (ex.: average linkage, recalcular similaridade após cada fusão) | `fundir_clusters` + `unir` ([servidor.py:220](../projetos/StoCFL/stocfl/servidor.py#L220)). O efeito de *complete linkage*, de *average linkage* e de recalcular o centro depois de cada fusão foi simulado sobre os `Ψ` guardados, sem treino, na [hipótese da divisão](hipotese-stocfl-divisao-cfl.md), seção 6.3. |
 | Mudar herança de modelo na fusão (ex.: média ponderada) | `unir`, o trecho que herda o modelo do cluster maior. |
 | Mudar a lei de indisponibilidade dos clientes (ex.: queda por grupo de rotação) | `Disponibilidade` ([disponibilidade.py:4](../projetos/StoCFL/stocfl/disponibilidade.py#L4)), com os testes em `tests/test_disponibilidade.py`. O sorteio entre os disponíveis fica em `ServidorStoCFL._sortear_clientes` ([servidor.py:133](../projetos/StoCFL/stocfl/servidor.py#L133)). |
 | Desligar o acoplamento com o global | `--mu 0`. |

@@ -17,16 +17,23 @@ sequenceDiagram
     Note over Main,L: Preparação
     Main->>Main: ler_argumentos (aplicar_cenario e validar) e fixar_sementes(seed)
     opt process == 1
-        Main->>D: gerar_particoes(args), conforme dataset, label_groups e dirichlet_alpha
-        D-->>Main: partições gravadas em disco (rotação, Dirichlet ou grupos de rótulos)
+        Main->>D: gerar_particoes(args), conforme dataset, label_groups, dirichlet_alpha e tam_min/tam_max
+        D-->>Main: partições gravadas em disco (rotação, Dirichlet ou grupos de rótulos, e com tam_min, n_i amostras por cliente)
     end
     Main->>T: TreinadorClientes(modelo, args)
     T->>D: ParticionadorBase(root, save_dir)
+    Note right of T: com memoria_kib, limite = imagens em uint8 que cabem no orçamento
     Main->>L: Logger("StoCFL", ...) e registrar os argumentos
     Main->>S: ServidorStoCFL(modelo, cuda, treinador, args)
     Note right of S: um cluster por cliente, psi vazio, modelo_global e ancora = modelo inicial
     S->>C: DivisaoCFL(servidor)
     Main->>S: executar()
+    opt memoria_kib
+        S->>T: tamanhos_dos_clientes()
+        T->>D: carregar_conjunto(cid) de todos, só na primeira vez
+        T-->>S: n_i de cada cliente
+        S->>L: memoria.pkl e a linha "Memory" do log
+    end
 
     Note over S,L: Rodadas de comunicação (com_round)
     loop a cada rodada
@@ -40,10 +47,14 @@ sequenceDiagram
         S->>L: "Starting round" com os ids sorteados
 
         Note over S,T: Observação a partir da ancora
-        S->>T: observar(nao_observados, ancora)
+        S->>T: observar(nao_observados, ancora, rodada)
         loop para cada sorteado que ainda não tem psi
-            T->>D: carregar_lotes(cid, obbs), só na primeira vez
-            D-->>T: DataLoader, cujos lotes o treinador guarda em memória (obter_lotes)
+            alt sem memoria_kib, ou psi_dados inteiro
+                T->>D: carregar_lotes(cid, obbs ou o limite), só na primeira vez
+                D-->>T: DataLoader, cujos lotes o treinador guarda em memória (obter_lotes)
+            else psi_dados amostra
+                T->>T: amostrar_da_rodada(cid, rodada), a amostra com que ele treina nesta rodada
+            end
             T->>T: calcular_psi, gradiente normalizado na ancora, sem treinar
         end
         T-->>S: representações normalizadas
@@ -81,21 +92,26 @@ sequenceDiagram
         opt train == 1 e há clientes sorteados
             Note over S,T: Treino em dois níveis
             S->>S: clusters sem modelo recebem deepcopy(ancora)
-            S->>T: treinar(clientes_da_rodada, modelos_dos_clusters, modelo_global)
+            S->>T: treinar(clientes_da_rodada, modelos_dos_clusters, modelo_global, rodada)
             loop para cada cliente sorteado
-                T->>T: obter_lotes(cid, batch_size), lotes já em memória
-                T->>T: _treinar_com_termo_proximal, parte do modelo do cluster com termo proximal no modelo_global
+                alt sem memoria_kib
+                    T->>T: obter_lotes(cid, batch_size), lotes já em memória
+                else memoria_kib
+                    T->>T: amostrar_da_rodada(cid, rodada), min(n_i, limite) imagens sorteadas por (seed, rodada, cid)
+                end
             end
             loop para cada cliente sorteado
-                T->>T: obter_lotes(cid, batch_size), lotes já em memória
-                T->>T: _treinar_sozinho, parte do modelo_global da rodada
+                T->>T: _treinar_com_termo_proximal com os lotes dele, parte do modelo do cluster com termo proximal no modelo_global
             end
-            T-->>S: modelos_treinados e globais_treinados
+            loop para cada cliente sorteado
+                T->>T: _treinar_sozinho com os mesmos lotes, parte do modelo_global da rodada
+            end
+            T-->>S: modelos_treinados, globais_treinados e amostras (m_i, as imagens de cada cliente)
             S->>S: atualizacoes[cid] = dW (modelo treinado do cliente − modelo do cluster dele)
-            S->>S: modelo_global = FedAvg(globais_treinados)
+            S->>S: modelo_global = FedAvg(globais_treinados), com pesos m_i se fedavg_ponderado, senão iguais
 
             loop para cada cluster sorteado
-                S->>S: modelo_do_cluster[cluster] = FedAvg dos modelos treinados
+                S->>S: modelo_do_cluster[cluster] = FedAvg dos modelos treinados, com os mesmos pesos
                 S->>T: obter_lotes_de_teste(grupo do primeiro cliente)
                 opt primeiro uso deste teste
                     T->>D: carregar_lotes(grupo, 4096, "test")
@@ -128,7 +144,7 @@ sequenceDiagram
                     C->>S: registrar_particao
                     opt after_split == reanchor
                         C->>S: ancora = modelo_global treinado
-                        C->>T: observar(todos os observados, ancora)
+                        C->>T: observar(todos os observados, ancora, rodada)
                         T-->>C: novos psi
                         C->>L: atualizar_cosseno_psi grava psi_cos.pkl
                     end
@@ -143,12 +159,13 @@ sequenceDiagram
 ## Pontos de atenção
 
 - **Disponibilidade só no servidor.** `disponibilidade.avancar()` é uma chamada local do servidor, sem troca de mensagem com o treinador: o cliente indisponível simplesmente não entra na lista passada a `observar` e `treinar`. Só roda com `drop > 0` e é incompatível com a divisão pelo CFL. Numa rodada sem nenhum cliente disponível, `observar` e `fundir_clusters` recebem listas vazias e não fazem nada, e o treino é pulado.
-- **Dados non-IID sem mudar o treinador.** Só a preparação muda com `dirichlet_alpha` ou `label_groups`: `gerar_particoes` grava os arquivos no mesmo formato, e o treinador lê os dados como sempre.
+- **Dados non-IID sem mudar o treinador.** Só a preparação muda com `dirichlet_alpha`, `label_groups` ou `tam_min`/`tam_max`: `gerar_particoes` grava os arquivos no mesmo formato, e o treinador lê os dados como sempre.
+- **Memória limitada só no treinador.** Com `memoria_kib`, quem decide o que o cliente vê na rodada é o treinador (`amostrar_da_rodada`): o servidor só passa a `rodada` a `observar` e `treinar` e recebe de volta o nº de imagens de cada cliente, o peso dele no FedAvg ponderado. A amostra depende só de `(seed, rodada, cliente)`, então não depende da ordem em que os clientes treinam, e é a mesma nos dois laços de treino.
 - **Treinador único.** Os clientes não existem como objetos. O servidor chama o treinador com uma lista de ids, e o treinador carrega os dados de cada cliente do disco na primeira vez que precisa e os mantém em memória (`obter_lotes`). Num sistema distribuído, as setas `observar` e `treinar` seriam mensagens de rede.
 - **`observar` é chamado sempre.** Quando todos os sorteados já têm `psi`, a lista `nao_observados` é vazia e nenhum cliente calcula o gradiente. Por isso o laço de observação fica vazio nas rodadas em que não aparece nenhum cliente novo.
 - **Cosseno entre clusters, não entre clientes.** A matriz usa o centro de cada cluster sorteado, a média dos `psi` de todos os seus membros. Só clusters sorteados na rodada são comparados.
 - **A `DivisaoCFL` age sobre o servidor.** Ela não tem estado dos clusters: lê e altera `membros_do_cluster`, `cluster_do_cliente`, `modelo_do_cluster`, `ancora` e `psi` do servidor, e guarda só o que é dela (`separadas`, `proibidas` e `eventos`). A fusão do StoCFL consulta `separadas` e `proibidas`; por isso o diagrama mostra a seta do servidor para ela.
-- **Disco só na primeira vez.** O `TreinadorClientes` lê o arquivo de cada cliente e de cada teste uma vez por execução e guarda os lotes (`obter_lotes`). Com batch cheio e `obbs` omitido, a observação e o treino usam o mesmo lote. Os resultados não mudam: os arquivos não mudam durante a execução e o `DataLoader` não embaralha.
-- **Dois laços de treino separados.** No `treinar`, todos os clientes treinam primeiro o modelo do cluster, e só depois o modelo global. Nos dois laços, cada cliente parte do modelo enviado pelo servidor naquela rodada.
+- **Disco só na primeira vez.** O `TreinadorClientes` lê o arquivo de cada cliente e de cada teste uma vez por execução e guarda os lotes (`obter_lotes`) e, com `memoria_kib`, o conjunto (`obter_conjunto`), de que sai a amostra de cada rodada. Com batch cheio e `obbs` omitido, a observação e o treino usam o mesmo lote. Os resultados não mudam: os arquivos não mudam durante a execução e o `DataLoader` não embaralha.
+- **Dois laços de treino separados.** No `treinar`, os lotes de cada cliente são escolhidos uma vez, e todos os clientes treinam primeiro o modelo do cluster, e só depois o modelo global, com esses lotes. Nos dois laços, cada cliente parte do modelo enviado pelo servidor naquela rodada.
 - **O passo do CFL vem depois do treino e da avaliação.** O `cluster.pkl` é gravado antes da divisão, então a partição dele tem os clusters de depois da fusão e de antes da divisão; a partição final da rodada está em `timeline.pkl` (`clusters_end`).
 - **Arquivos reescritos.** `cos_rec.log` e `cluster_rec.log` são apagados e recriados a cada rodada, então o disco guarda só o estado da última. O histórico completo dos clusters fica em `cluster.pkl`.

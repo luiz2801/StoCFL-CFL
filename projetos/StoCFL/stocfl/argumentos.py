@@ -7,6 +7,7 @@ import argparse
 
 from stocfl.cenarios import CENARIOS, aplicar_cenario
 from stocfl.dados.grupos_de_rotulos import GRUPOS_DE_CLASSES
+from stocfl.memoria import limite_de_imagens
 
 # nº de grupos reais (`--k`) de cada dataset quando o `--k` não é dado
 K_PADRAO = {"mnist": 4, "cifar": 2, "cifar100": 1}
@@ -45,6 +46,17 @@ def criar_parser():
     # MNIST ou CIFAR-100 sem rotação, rótulos Dirichlet(alpha) entre os clientes (exige k = 1)
     parser.add_argument("--dirichlet_alpha", type=float, default=None)
 
+    # clientes desbalanceados (D-118): cada cliente fica com n_i ~ U{tam_min..tam_max} amostras da sua fatia
+    parser.add_argument("--tam_min", type=int, default=None, help="menor nº de amostras de um cliente (com --tam_max)")
+    parser.add_argument("--tam_max", type=int, default=None, help="maior nº de amostras de um cliente (com --tam_min)")
+    # memória limitada (D-118): a cada rodada o cliente treina numa única amostra que cabe em memoria_kib * fracao_memoria
+    parser.add_argument("--memoria_kib", type=int, default=None, help="memória do cliente em KiB (None = sem limite)")
+    parser.add_argument("--fracao_memoria", type=float, default=0.5, help="fração da memória para as imagens de treino")
+    parser.add_argument("--psi_dados", type=str, default="inteiro", choices=["inteiro", "amostra"],
+                        help="com --memoria_kib: o Psi no dataset inteiro (em lotes que cabem) ou na amostra da rodada")
+    # FedAvg ponderado pelo nº de imagens com que cada cliente treinou na rodada (D-120); None = 1 com --memoria_kib, 0 sem
+    parser.add_argument("--fedavg_ponderado", type=int, default=None, choices=[0, 1])
+
     # dropout com retorno (0 = desligado: o sorteio de num_per_round é o de sempre)
     parser.add_argument("--drop", type=float, default=0.0, help="probabilidade de um cliente disponível cair numa rodada, em [0, 1)")
     parser.add_argument("--drop_rounds", type=int, default=1, help="L_max: cada ausência dura U{1..L_max} rodadas")
@@ -64,7 +76,10 @@ def criar_parser():
 
 
 def ler_argumentos(argv=None):
-    """Lê a linha de comando, aplica o cenário, completa o `--k` e valida. Devolve o `Namespace` pronto para o pipeline."""
+    """Lê a linha de comando, aplica o cenário, completa o `--k` e o `--fedavg_ponderado` e valida.
+
+    Devolve o `Namespace` pronto para o pipeline.
+    """
     parser = criar_parser()
     args = parser.parse_args(argv)
     try:
@@ -73,6 +88,8 @@ def ler_argumentos(argv=None):
         parser.error(str(erro))
     if args.k is None:
         args.k = K_PADRAO[args.dataset]
+    if args.fedavg_ponderado is None:
+        args.fedavg_ponderado = int(args.memoria_kib is not None)
     try:
         validar(args)
     except ValueError as erro:
@@ -107,3 +124,13 @@ def validar(args):
     exigir(args.dataset != "cifar100" or (args.dirichlet_alpha is not None) != bool(args.label_groups),
            "cifar100 precisa de --dirichlet_alpha ou de --label_groups, um dos dois")
     exigir(args.mix == 0 or (args.label_groups and 0 < args.mix <= 1), "mix precisa de --label_groups e 0 < mix <= 1")
+    sem_rotacao = args.dirichlet_alpha is not None or bool(args.label_groups)
+    exigir((args.tam_min is None) == (args.tam_max is None), "--tam_min e --tam_max vão juntos")
+    exigir(args.tam_min is None or 1 <= args.tam_min <= args.tam_max, "os tamanhos precisam de 1 <= tam_min <= tam_max")
+    exigir(args.tam_min is None or sem_rotacao, "--tam_min e --tam_max precisam de --dirichlet_alpha ou de --label_groups")
+    exigir(args.memoria_kib is None or sem_rotacao, "--memoria_kib precisa de --dirichlet_alpha ou de --label_groups")
+    exigir(args.memoria_kib is None or (args.memoria_kib > 0 and 0 < args.fracao_memoria <= 1),
+           "a memória precisa de memoria_kib > 0 e 0 < fracao_memoria <= 1")
+    exigir(args.memoria_kib is None or limite_de_imagens(args.dataset, args.memoria_kib, args.fracao_memoria) >= 1,
+           "o orçamento de memória não cabe nem uma imagem")
+    exigir(args.psi_dados == "inteiro" or args.memoria_kib is not None, "--psi_dados amostra precisa de --memoria_kib")

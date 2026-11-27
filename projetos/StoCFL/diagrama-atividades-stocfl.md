@@ -24,10 +24,10 @@ flowchart TD
     %% ---------- Preparação ----------
     P1["ler_argumentos: ler a linha de comando, aplicar_cenario (preenche split, stocfl,<br/>after_split e split_from) e validar; fixar_sementes(seed)"]:::sc
     D0{"process == 1?"}:::ctl
-    P3["gerar_particoes: gravar n partições em save_dir<br/>rotação (MNIST: k ângulos 360°·i/k · CIFAR-10: 0° e 180°), Dirichlet nos rótulos (k = 1)<br/>ou grupos de rótulos (label_groups, com mix); CIFAR-100: Dirichlet ou superclasses"]:::sc
-    P4["Escolher modelo e treinador<br/>mnist: MLPMnist · cifar: CNNCifar10 · cifar100: CNNCifar100<br/>TreinadorClientes (ou TreinadorClientesNaGPU com gpu_server)"]:::sc
+    P3["gerar_particoes: gravar n partições em save_dir<br/>rotação (MNIST: k ângulos 360°·i/k · CIFAR-10: 0° e 180°), Dirichlet nos rótulos (k = 1)<br/>ou grupos de rótulos (label_groups, com mix); CIFAR-100: Dirichlet ou superclasses<br/>com tam_min e tam_max: cada cliente fica com n_i ~ U{tam_min..tam_max} amostras da sua fatia"]:::sc
+    P4["Escolher modelo e treinador<br/>mnist: MLPMnist · cifar: CNNCifar10 · cifar100: CNNCifar100<br/>TreinadorClientes (ou TreinadorClientesNaGPU com gpu_server)<br/>com memoria_kib: limite = imagens em uint8 que cabem em memoria_kib · fracao_memoria"]:::sc
     P5["Criar a pasta de logs (nome_da_pasta_de_logs) e o Logger, registrar os argumentos"]:::sc
-    P6["ServidorStoCFL: cada cliente em seu próprio cluster<br/>psi = {}, modelo_do_cluster = {}<br/>modelo_global = ancora = modelo inicial<br/>disponibilidade = Disponibilidade(n, drop, drop_rounds, seed) · DivisaoCFL(servidor)"]:::sv
+    P6["ServidorStoCFL: cada cliente em seu próprio cluster<br/>psi = {}, modelo_do_cluster = {}<br/>modelo_global = ancora = modelo inicial<br/>disponibilidade = Disponibilidade(n, drop, drop_rounds, seed) · DivisaoCFL(servidor)<br/>pesos do FedAvg: m_i com fedavg_ponderado, senão iguais · com memoria_kib: memoria.pkl"]:::sv
 
     %% ---------- Rodada ----------
     Ddrop{"drop #gt; 0?"}:::ctl
@@ -36,7 +36,7 @@ flowchart TD
     S1["Sortear num_per_round clientes entre todos (ordenados)"]:::sv
 
     subgraph RO["para cada sorteado que ainda não tem psi"]
-        OB1["calcular_psi: gradiente da perda na ancora,<br/>em todo o dataset, sem treinar, e normalizado"]:::cl
+        OB1["calcular_psi: gradiente da perda na ancora, sem treinar, e normalizado<br/>em todo o dataset (com memoria_kib, em lotes que cabem no limite)<br/>ou, com psi_dados amostra, só na amostra da rodada"]:::cl
         OB2["psi[cid] = gradiente normalizado<br/>(calculado uma única vez por cliente, salvo reancoragem)"]:::sv
     end
     PC["atualizar_cosseno_psi: cossenos entre os psi observados, em psi_cos.pkl<br/>(só se houve clientes novos)"]:::sv
@@ -60,6 +60,8 @@ flowchart TD
     Dvaz{"há participantes na rodada?"}:::ctl
     TV["rodada vazia: accuracy.pkl recebe uma entrada com as listas vazias<br/>sem treino e sem avaliação, modelo_global não muda"]:::sv
     T1["clusters sorteados sem modelo recebem uma cópia da ancora (ω₀)"]:::sv
+    Dmem{"memoria_kib?"}:::ctl
+    AM["amostrar_da_rodada: cada cliente sorteado carrega uma amostra<br/>de min(n_i, limite) imagens, sortear_amostra(seed, rodada, cid)<br/>a mesma amostra serve aos dois treinos"]:::cl
 
     subgraph RL1["para cada cliente sorteado (modelo do cluster)"]
         L1["_treinar_com_termo_proximal: parte do modelo do cluster<br/>SGD com termo proximal ½·mu·‖w − w_global‖²"]:::cl
@@ -69,10 +71,10 @@ flowchart TD
         L2["_treinar_sozinho: SGD a partir do modelo_global<br/>todos partem do mesmo modelo_global da rodada"]:::cl
     end
 
-    T3["atualizacoes[cid] = dW (modelo treinado do cliente − modelo do cluster dele)<br/>modelo_global = FedAvg dos modelos globais treinados"]:::sv
+    T3["atualizacoes[cid] = dW (modelo treinado do cliente − modelo do cluster dele)<br/>modelo_global = FedAvg dos modelos globais treinados<br/>(ponderado por m_i, as imagens de cada cliente na rodada, com fedavg_ponderado)"]:::sv
 
     subgraph RC["para cada cluster sorteado"]
-        A1["modelo_do_cluster[cluster] = FedAvg dos modelos<br/>treinados dos seus clientes sorteados"]:::sv
+        A1["modelo_do_cluster[cluster] = FedAvg dos modelos<br/>treinados dos seus clientes sorteados (com os mesmos pesos)"]:::sv
         A2["avaliar_com_recall do modelo do cluster no teste do grupo<br/>do primeiro cliente do cluster (acurácia e recall por classe)"]:::sv
         A3["avaliar_com_recall do modelo_global no mesmo teste<br/>(uma avaliação por grupo, reaproveitada)"]:::sv
     end
@@ -90,7 +92,7 @@ flowchart TD
         DV["dividir: o lado com o cliente c fica com o id c, o outro com o menor id dos seus clientes<br/>os dois lados começam com uma cópia do modelo do pai<br/>(cannot_link: pares proibidos de se fundir de novo)"]:::dv
     end
     Daft{"alguma divisão aceita<br/>e after_split == reanchor?"}:::ctl
-    RA["reancorar: ancora = modelo_global treinado<br/>psi de todos os clientes observados recalculado (psi_cos.pkl)"]:::dv
+    RA["reancorar: ancora = modelo_global treinado<br/>psi de todos os clientes observados recalculado (psi_cos.pkl)<br/>com psi_dados amostra, na amostra desta rodada"]:::dv
 
     TL["linha do tempo da rodada: o que o StoCFL e o CFL fizeram (timeline.pkl, split_events.pkl)"]:::sv
     Dend{"há mais rodadas?"}:::ctl
@@ -114,7 +116,10 @@ flowchart TD
     K4 --> Dtrain
     Dtrain -->|"sim"| Dvaz
     Dvaz -->|"não"| TV --> TL
-    Dvaz -->|"sim"| T1 --> L1 --> L2 --> T3 --> A1 --> A2 --> A3 --> T5 --> T6 --> Dcfl
+    Dvaz -->|"sim"| T1 --> Dmem
+    Dmem -->|"sim"| AM --> L1
+    Dmem -->|"não"| L1
+    L1 --> L2 --> T3 --> A1 --> A2 --> A3 --> T5 --> T6 --> Dcfl
     Dcfl -->|"sim"| Dcand
     Dcfl -->|"não"| TL
     Dcand -->|"não"| Dcand
@@ -164,11 +169,12 @@ Os retângulos tracejados são repetições (UML: região de expansão). Losango
 - **Agrupamento por união (StoCFL).** Todo cliente começa num cluster próprio (`membros_do_cluster[i] = [i]`). `unir` junta clusters, e só `DivisaoCFL.dividir` os separa, então sem divisão uma união errada não é desfeita.
 - **CFL isolado (`stocfl = 0`).** Na rodada 0, `unir` põe todos os clientes num cluster só e `fundir_clusters` não roda mais. Todo cluster com 2+ membros é candidato (o `psi_min` e o `tau` não entram), e a divisão, o treino e a avaliação são os mesmos.
 - **Dados em memória.** O `TreinadorClientes` lê o arquivo de cada cliente e de cada teste do disco só na primeira vez e guarda os lotes (`obter_lotes`); a observação, os dois treinos e a avaliação usam esses lotes. Isso não muda nenhum resultado, só o tempo.
+- **Memória limitada opcional (D-118, D-120).** Com `memoria_kib`, a memória para as imagens de treino é o único gargalo do cliente: em cada rodada, cada cliente sorteado carrega uma única amostra de `min(n_i, limite)` imagens (`amostrar_da_rodada`), sorteada por `(seed, rodada, cliente)` e em ordem crescente, e treina com ela o modelo do cluster e o global. O `psi` sai do dataset inteiro, em lotes que cabem no limite (`psi_dados inteiro`), ou só da amostra da rodada (`psi_dados amostra`). Um cliente que cabe inteiro treina como sem o limite. Com `fedavg_ponderado` (o padrão com `memoria_kib`), os dois FedAvg ponderam pelo nº de imagens de cada cliente na rodada.
 - **Representação calculada uma vez.** `psi[cid]` é calculado na primeira vez que o cliente é sorteado, como o gradiente normalizado da perda na `ancora`, sem treinar. Só a reancoragem do CFL o recalcula, para todos. O centro de um cluster é a média dos `psi` de todos os seus membros, e um cluster sorteado nunca tem membro sem `psi`.
 - **Uniões em ordem de cosseno.** A matriz de cossenos é calculada uma vez por rodada. Os pares são percorridos do maior cosseno ao menor, e o primeiro par que não passa de `tau` encerra a rodada de uniões. Com `--stocfl 1 --split 1`, uma fusão que junta clientes separados por uma divisão é registrada como `remerge` (e, com `cannot_link`, é pulada).
-- **Dois modelos por cliente.** No treino, cada cliente sorteado atualiza o modelo do seu cluster, com um termo proximal que o mantém perto de `modelo_global`, e treina também o modelo global. O servidor faz a média de cada um (FedAvg).
+- **Dois modelos por cliente.** No treino, cada cliente sorteado atualiza o modelo do seu cluster, com um termo proximal que o mantém perto de `modelo_global`, e treina também o modelo global. O servidor faz a média de cada um (FedAvg), com pesos iguais ou, com `fedavg_ponderado`, pelo nº de imagens com que cada cliente treinou.
 - **Sinal do CFL.** A atualização `dW` de cada cliente sobre o modelo do cluster dele é guardada na rodada e alimenta o critério de norma e a bipartição. As normas são gravadas em toda rodada com treino, desde a rodada 0, mesmo antes de `split_from`.
-- **Rótulos non-IID opcionais.** Com `dirichlet_alpha`, `gerar_particoes` substitui a rotação: cada classe é dividida entre os clientes com proporções `Dir(alpha)`, e há um só teste (`k = 1`). Com `label_groups`, os clientes ficam em grupos de classes, com gabarito. O resto do fluxo não muda.
+- **Rótulos non-IID opcionais.** Com `dirichlet_alpha`, `gerar_particoes` substitui a rotação: cada classe é dividida entre os clientes com proporções `Dir(alpha)`, e há um só teste (`k = 1`). Com `label_groups`, os clientes ficam em grupos de classes, com gabarito. Com `tam_min` e `tam_max`, cada cliente fica só com `n_i` amostras da sua fatia. O resto do fluxo não muda.
 - **Teste do cluster.** O teste usa o grupo do primeiro cliente do cluster (`int(membros[0] * k / n)`). Se um cluster misturar grupos, a acurácia dele só reflete um deles; `avaliar_clientes` testa o cluster em cada grupo que ele contém. Além da acurácia, `avaliar_com_recall` devolve o recall de cada classe, gravado em `accuracy.pkl`.
 - **Avaliação sem repetição.** Cada modelo é testado uma vez por conjunto de teste na rodada, e `avaliar_clientes` reaproveita esses testes (D-074).
 

@@ -23,6 +23,7 @@ from fedlab.utils import Aggregators, Logger, SerializationTool
 from stocfl.avaliacao import avaliar_com_recall
 from stocfl.disponibilidade import Disponibilidade
 from stocfl.divisao_cfl import DivisaoCFL
+from stocfl.memoria import BYTES_POR_IMAGEM, orcamento_em_bytes
 from stocfl.similaridade import (centro_do_cluster, matriz_de_cossenos, matriz_de_cossenos_em_bloco,
                                            ordenar_pares)
 
@@ -55,9 +56,16 @@ class ServidorStoCFL(ModelMaintainer):
         if args.gpu_server:
             dispositivo = next(self._model.parameters()).device
             self.modelo_global, self.ancora = self.modelo_global.to(dispositivo), self.ancora.to(dispositivo)
-            self.pesos_iguais = lambda m: torch.ones(m, device=dispositivo)  # pesos do FedAvg no dispositivo dos modelos
         else:
-            self.pesos_iguais = lambda m: None  # pesos padrão do FedLab (na CPU)
+            dispositivo = "cpu"
+        # pesos do FedAvg, no dispositivo dos modelos: com --fedavg_ponderado 1 (padrão com --memoria_kib; D-118, D-120), o nº
+        # de imagens com que cada cliente treinou na rodada, que o FedLab normaliza pela soma; senão, pesos iguais, como antes
+        if args.fedavg_ponderado:
+            self.pesos_do_fedavg = lambda amostras: torch.tensor(amostras, dtype=torch.float32, device=dispositivo)
+        elif args.gpu_server:
+            self.pesos_do_fedavg = lambda amostras: torch.ones(len(amostras), device=dispositivo)
+        else:
+            self.pesos_do_fedavg = lambda amostras: None  # pesos padrão do FedLab (na CPU)
 
         self.psi_cos = None  # matriz n x n dos cossenos entre os Psi (nan para clientes ainda não observados)
         self.psi_cos_log = []  # por observação e por reancoragem: {"round", "why", "cos"}
@@ -78,6 +86,8 @@ class ServidorStoCFL(ModelMaintainer):
         registro_normas = []  # por rodada: as entradas do critério do CFL de cada cluster com 2+ membros
         linha_do_tempo = []  # por rodada: o que o StoCFL (observar e fundir) e o CFL (candidatos, critério, divisão) fizeram
         clusters_antes = 0
+        if self.treinador.limite is not None:
+            self.registrar_memoria()
         for rodada in range(self.args.com_round):
             self.rodada = rodada
             clientes_da_rodada = self._sortear_clientes(rodada, registro_indisponiveis)
@@ -86,7 +96,7 @@ class ServidorStoCFL(ModelMaintainer):
             # fase 1: o Psi dos clientes ainda não observados (o psi.pkl não é gravado: ~6,5 MB por cliente em toda rodada;
             # os cossenos vão para o psi_cos.pkl)
             nao_observados = [cid for cid in clientes_da_rodada if cid not in self.psi.keys()]
-            for cid, psi in zip(nao_observados, self.treinador.observar(nao_observados, self.ancora)):
+            for cid, psi in zip(nao_observados, self.treinador.observar(nao_observados, self.ancora, rodada)):
                 self.psi[cid] = psi
             if nao_observados:
                 self.atualizar_cosseno_psi(rodada, "observe")
@@ -155,22 +165,24 @@ class ServidorStoCFL(ModelMaintainer):
             if self.cluster_do_cliente[id] not in self.modelo_do_cluster.keys():
                 self.modelo_do_cluster[self.cluster_do_cliente[id]] = deepcopy(self.ancora)
         modelos_dos_clusters = [self.modelo_do_cluster[self.cluster_do_cliente[i]] for i in clientes_da_rodada]
-        modelos_treinados, globais_treinados = self.treinador.treinar(clientes_da_rodada, modelos_dos_clusters, self.modelo_global)
+        modelos_treinados, globais_treinados, amostras = self.treinador.treinar(
+            clientes_da_rodada, modelos_dos_clusters, self.modelo_global, rodada)
         # train devolve tensores novos, então a diferença não altera os modelos dos clusters
         atualizacoes = {cid: modelos_treinados[i] - modelos_dos_clusters[i] for i, cid in enumerate(clientes_da_rodada)}
 
-        # modelo global: FedAvg dos globais treinados
-        self.modelo_global = Aggregators.fedavg_aggregate(globais_treinados, self.pesos_iguais(len(globais_treinados)))
+        # modelo global: FedAvg dos globais treinados (ponderado pelas imagens de cada cliente na rodada, com --fedavg_ponderado 1)
+        self.modelo_global = Aggregators.fedavg_aggregate(globais_treinados, self.pesos_do_fedavg(amostras))
 
-        # modelo de cada cluster sorteado: FedAvg dos treinados pelos membros sorteados
+        # modelo de cada cluster sorteado: FedAvg dos treinados pelos membros sorteados, com os mesmos pesos
         acuracias_globais, recalls_globais = [], []
         acuracia = {"cluster": [], "global": None, "cluster_recall": [], "global_recall": None}
         # cada modelo é testado uma vez por conjunto de teste na rodada: (cluster, grupo) e ("global", grupo) -> (perda,
         # acurácia, recall), reaproveitado por avaliar_clientes; mesmos modelos e lotes, então mesmos resultados (D-074)
         avaliacoes = {}
         clusters_sorteados, atualizacoes_por_cluster = self.agrupar_por_cluster(clientes_da_rodada, modelos_treinados)
-        for cluster, atualizacoes_do_cluster in zip(clusters_sorteados, atualizacoes_por_cluster):
-            self.modelo_do_cluster[cluster] = Aggregators.fedavg_aggregate(atualizacoes_do_cluster, self.pesos_iguais(len(atualizacoes_do_cluster)))
+        _, amostras_por_cluster = self.agrupar_por_cluster(clientes_da_rodada, amostras)
+        for cluster, atualizacoes_do_cluster, amostras_do_cluster in zip(clusters_sorteados, atualizacoes_por_cluster, amostras_por_cluster):
+            self.modelo_do_cluster[cluster] = Aggregators.fedavg_aggregate(atualizacoes_do_cluster, self.pesos_do_fedavg(amostras_do_cluster))
             SerializationTool.deserialize_model(self._model, self.modelo_do_cluster[cluster])
 
             # o cluster é testado no conjunto de teste do grupo do seu primeiro membro
@@ -309,6 +321,21 @@ class ServidorStoCFL(ModelMaintainer):
                 logger_da_particao.info("cluster id {} - {}".format(cluster, sorted(membros)))
                 total += len(membros)
         assert total == self.client_num
+
+    def registrar_memoria(self):
+        """Grava o `memoria.pkl` (`--memoria_kib`, D-118): o orçamento, o limite de imagens e o `n_i` de cada cliente.
+
+        A amostra de cada cliente em cada rodada não é gravada: é `memoria.sortear_amostra(n_i, limite, seed, rodada, cid)`,
+        determinística, e o nº de imagens com que ele treina é sempre `min(n_i, limite)`.
+        """
+        tamanhos = self.treinador.tamanhos_dos_clientes()
+        registro = {"memoria_kib": self.args.memoria_kib, "fracao_memoria": self.args.fracao_memoria,
+                    "orcamento_bytes": orcamento_em_bytes(self.args.memoria_kib, self.args.fracao_memoria),
+                    "bytes_por_imagem": BYTES_POR_IMAGEM[self.args.dataset], "limite": self.treinador.limite,
+                    "psi_dados": self.args.psi_dados, "tamanhos": tamanhos}
+        torch.save(registro, "{}/memoria.pkl".format(self.args.dir))
+        self.args.exp_logger.info("Memory: {} images per round ({} bytes); client sizes {}; {} of {} clients above the limit".format(
+            self.treinador.limite, registro["orcamento_bytes"], tamanhos, sum(t > self.treinador.limite for t in tamanhos), len(tamanhos)))
 
     # ------------------------------------------------------------------ Psi e avaliação
 

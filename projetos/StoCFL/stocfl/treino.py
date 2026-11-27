@@ -4,9 +4,11 @@ from copy import deepcopy
 import torch
 from fedlab.core.client.serial_trainer import SerialTrainer
 from fedlab.utils import SerializationTool
+from torch.utils.data import DataLoader, Subset
 from tqdm import tqdm
 
 from stocfl.dados import ParticionadorBase
+from stocfl.memoria import limite_de_imagens, sortear_amostra
 
 
 def calcular_psi(treinador, ancora, lotes_de_treino):
@@ -31,6 +33,10 @@ class TreinadorClientes(SerialTrainer):
     """Simula todos os clientes em sequência, com um único modelo, sobre as partições gravadas em `args.save_dir`.
 
     A interface que o servidor usa: `client_num`, `observar`, `treinar` e `obter_lotes_de_teste`.
+
+    Com `--memoria_kib` (D-118), o cliente treina cada rodada numa única amostra de até `self.limite` imagens
+    (`amostrar_da_rodada`), e o `Psi` sai do dataset inteiro, em lotes de até `self.limite`, ou da amostra da rodada
+    (`--psi_dados`). Sem a flag, `self.limite` é `None` e o cliente usa o dataset inteiro, como antes.
     """
 
     def __init__(self, modelo, args, cuda=False, logger=None):
@@ -41,6 +47,10 @@ class TreinadorClientes(SerialTrainer):
         self.otimizador = torch.optim.SGD(self._model.parameters(), lr=self.args.lr)  # SGD sem momentum: sem estado a compartilhar
         # (cliente, tamanho do lote, tipo) -> lista de lotes (dados, rótulos), lida do disco uma só vez
         self.lotes_em_memoria = {}
+        self.conjuntos_em_memoria = {}  # cliente -> ConjuntoDeDados, para sortear a amostra de cada rodada
+        memoria_kib = getattr(args, "memoria_kib", None)
+        self.limite = None if memoria_kib is None else limite_de_imagens(args.dataset, memoria_kib, args.fracao_memoria)
+        self.amostras_da_rodada = {}  # cliente -> índices da amostra da última rodada treinada (só com --memoria_kib)
 
     def obter_lotes(self, id, tamanho_do_lote=None, tipo="train"):
         """Lotes do cliente `id` (ou do teste do grupo `id`, com `tipo="test"`), guardados em memória (CPU).
@@ -57,30 +67,68 @@ class TreinadorClientes(SerialTrainer):
         """Lotes do conjunto de teste do grupo `grupo` (lotes de 4096)."""
         return self.obter_lotes(grupo, tamanho_do_lote=4096, tipo="test")
 
-    def observar(self, ids_dos_clientes, ancora):
-        """Fase 1 do StoCFL: o `Psi` de cada cliente na âncora, sem treinar. `--obbs` é o tamanho do lote (None = dataset inteiro)."""
+    def obter_conjunto(self, id):
+        """O `ConjuntoDeDados` do cliente `id`, lido do disco uma só vez (o dataset que o cliente guarda inteiro)."""
+        if id not in self.conjuntos_em_memoria:
+            self.conjuntos_em_memoria[id] = self.dados.carregar_conjunto(id)
+        return self.conjuntos_em_memoria[id]
+
+    def tamanhos_dos_clientes(self):
+        """`n_i` de cada cliente, na ordem dos ids."""
+        return [len(self.obter_conjunto(id)) for id in range(self.client_num)]
+
+    def amostrar_da_rodada(self, id, rodada):
+        """A amostra do cliente `id` na `rodada` (`--memoria_kib`): `(lotes de batch_size, índices)`.
+
+        Os índices vêm de `memoria.sortear_amostra`, então a mesma `(seed, rodada, id)` dá sempre a mesma amostra, e os
+        lotes são os de um `DataLoader` sem embaralhar sobre ela, como os de `obter_lotes`.
+        """
+        conjunto = self.obter_conjunto(id)
+        indices = sortear_amostra(len(conjunto), self.limite, self.args.seed, rodada, id)
+        return list(DataLoader(Subset(conjunto, indices), batch_size=self.args.batch_size)), indices
+
+    def observar(self, ids_dos_clientes, ancora, rodada=None):
+        """Fase 1 do StoCFL: o `Psi` de cada cliente na âncora, sem treinar. `--obbs` é o tamanho do lote (None = dataset inteiro).
+
+        Com `--memoria_kib`: `--psi_dados inteiro` acumula o gradiente sobre o dataset inteiro em lotes de até
+        `self.limite` imagens (o mesmo `Psi`, a menos de ~1e-8), e `--psi_dados amostra` usa só a amostra da `rodada`, a
+        mesma com que o cliente treina nela.
+        """
         psis = []
         for id in ids_dos_clientes:
-            lotes = self.obter_lotes(id, self.args.obbs)
+            if self.limite is None:
+                lotes = self.obter_lotes(id, self.args.obbs)
+            elif self.args.psi_dados == "amostra":
+                lotes, _ = self.amostrar_da_rodada(id, rodada)
+            else:
+                lotes = self.obter_lotes(id, self.limite if self.args.obbs is None else min(self.args.obbs, self.limite))
             psis.append(calcular_psi(self, ancora, lotes))
         return psis
 
-    def treinar(self, ids_dos_clientes, modelos_dos_clusters, modelo_global):
+    def treinar(self, ids_dos_clientes, modelos_dos_clusters, modelo_global, rodada=None):
         """Fase 3 do StoCFL: cada cliente treina o modelo do seu cluster (com termo proximal) e o modelo global (CE pura).
 
-        Devolve `(modelos_dos_clusters_treinados, modelos_globais_treinados)`, na ordem de `ids_dos_clientes`.
+        Com `--memoria_kib`, os dois treinos do cliente usam a mesma amostra da `rodada` (D-118), e os índices ficam em
+        `self.amostras_da_rodada`. Devolve `(modelos_dos_clusters_treinados, modelos_globais_treinados, amostras)`, na
+        ordem de `ids_dos_clientes`; `amostras[i]` é o nº de imagens com que o cliente treinou, o peso dele no FedAvg.
         """
+        if self.limite is None:
+            lotes_por_cliente = {id: self.obter_lotes(id, self.args.batch_size) for id in ids_dos_clientes}
+        else:
+            lotes_por_cliente, self.amostras_da_rodada = {}, {}
+            for id in ids_dos_clientes:
+                lotes_por_cliente[id], self.amostras_da_rodada[id] = self.amostrar_da_rodada(id, rodada)
+
         modelos_treinados = []
         for id, modelo_do_cluster in zip(tqdm(ids_dos_clientes), modelos_dos_clusters):
-            lotes = self.obter_lotes(id, self.args.batch_size)
-            modelos_treinados.append(self._treinar_com_termo_proximal(modelo_do_cluster, modelo_global, lotes))
+            modelos_treinados.append(self._treinar_com_termo_proximal(modelo_do_cluster, modelo_global, lotes_por_cliente[id]))
 
         globais_treinados = []
         for id in tqdm(ids_dos_clientes):
-            lotes = self.obter_lotes(id, self.args.batch_size)
-            globais_treinados.append(self._treinar_sozinho(modelo_global, lotes))
+            globais_treinados.append(self._treinar_sozinho(modelo_global, lotes_por_cliente[id]))
 
-        return modelos_treinados, globais_treinados
+        amostras = [sum(len(rotulos) for _, rotulos in lotes_por_cliente[id]) for id in ids_dos_clientes]
+        return modelos_treinados, globais_treinados, amostras
 
     def _treinar_sozinho(self, parametros, lotes):
         """Treino local simples (entropia cruzada) a partir de `parametros`; devolve os pesos treinados."""
@@ -136,6 +184,6 @@ class TreinadorClientesNaGPU(TreinadorClientes):
     def model_parameters(self):
         return torch.cat([param.data.view(-1) for param in self._model.parameters()])
 
-    def observar(self, ids_dos_clientes, ancora):
+    def observar(self, ids_dos_clientes, ancora, rodada=None):
         dispositivo = next(self._model.parameters()).device
-        return [psi.to(dispositivo) for psi in super().observar(ids_dos_clientes, ancora)]
+        return [psi.to(dispositivo) for psi in super().observar(ids_dos_clientes, ancora, rodada)]

@@ -798,7 +798,7 @@ Para cada decisão, a entrada segue este modelo:
 - **Contexto:** o non-IID por Dirichlet da [D-044](#d-044-non-iid-por-dirichlet-puro-nos-rótulos-α--05-e-10-e-varredura-de-τ) precisa de um particionador e de uma flag no script, e o plano deixava quatro pendências. No teste global balanceado, um modelo de cluster especializado em poucas classes mede pior do que o global por construção (D-PRIDE, §7.5), e o recall por classe permite ponderar pela distribuição de rótulos do cluster.
 - **Decisão (do usuário):**
   - **P1:** acrescentar o recall por classe, mantendo a acurácia global. Perguntado, escolheu gravá-lo **sempre** (toda execução com `--train 1`), em chaves novas do `accuracy.pkl` (`cluster_recall` e `global_recall`), e não só com `--dirichlet_alpha`.
-  - **P2:** manter o FedAvg sem ponderação por tamanho (clientes de 51 a 709 amostras) e registrar (guia, 4.12 #10). *Substituída pela [D-118](#d-118-desenho-da-simulação-do-stocfl-com-clientes-desbalanceados-e-memória-limitada) (item 9) nas execuções novas: o FedAvg passa a ponderar pelas amostras usadas na rodada.*
+  - **P2:** manter o FedAvg sem ponderação por tamanho (clientes de 51 a 709 amostras) e registrar (guia, 4.12 #10). *Substituída em parte pela [D-120](#d-120-implementação-dos-clientes-desbalanceados-e-da-memória-limitada-e-fedavg-ponderado-por-flag): com `--memoria_kib` (ou `--fedavg_ponderado 1`), o FedAvg pondera pelas amostras usadas na rodada; sem eles, continua sem ponderação. (A D-118, item 9, chegou a estender a ponderação a todas as execuções, e foi revista na D-120.)*
   - **P4:** os nomes propostos: `--dirichlet_alpha`, pasta de dados `rotated_mnist_<n>_<seed>_k1_a<α>` e `-k1-a<α>` na pasta de logs.
   - **Particionador** como método de `RotatedMNIST` (`pre_process_dirichlet`), que grava os arquivos no mesmo formato, de modo que o `RotatedMNISTTrainer` e o `get_test_dataloader` não mudam.
 - **Decisão (de Claude, trivial e reversível):**
@@ -2083,7 +2083,7 @@ Para cada decisão, a entrada segue este modelo:
 
 - **Data:** 2026-11-27
 - **Decidido por:** o usuário, nas respostas às perguntas sobre o plano (todos os itens; os itens 7 e 8 foram propostos por Claude e confirmados, e a proposta do item 9 foi recusada e trocada).
-- **Situação:** vigente (só o desenho; a implementação ainda não foi feita).
+- **Situação:** vigente, com o item 9 substituído pela [D-120](#d-120-implementação-dos-clientes-desbalanceados-e-da-memória-limitada-e-fedavg-ponderado-por-flag), que também registra a implementação.
 - **Contexto:** o usuário quer simular o StoCFL com clientes de datasets de tamanhos diferentes e com memória limitada: o cliente tem 520 KiB de memória e pode usar até 50% (260 KiB = 266.240 bytes) para os dados de treino, então a cada rodada ele amostra a parte do seu dataset que cabe nesse orçamento. Hoje o pipeline treina sempre com o dataset inteiro do cliente (`TreinadorClientes.obter_lotes`) e faz o FedAvg com pesos iguais (bug conhecido 10 do guia, seção 4.12; D-045).
 - **Decisão:**
   1. **Só o dataset entra no orçamento**; o tamanho do modelo não conta (os modelos não caberiam: `MLPMnist` 6,2 MiB, `CNNCifar100` 2,5 MiB, `CNNCifar10` 204 KiB).
@@ -2096,7 +2096,7 @@ Para cada decisão, a entrada segue este modelo:
   6a. **Uma amostra por rodada:** o cliente carrega uma única amostra de até 266.240 bytes e treina todas as épocas locais só com ela. Ele não percorre o resto do dataset trocando o que está na memória (o que, com computação infinita, anularia o limite) nem sorteia uma amostra por época. O `Ψ` no dataset inteiro (item 5, maneira a) é a única exceção: é um gradiente, sem passo de treino, calculado uma vez por cliente.
   7. A mesma amostra da rodada serve aos dois treinos do cliente (cluster e global), como no dispositivo real.
   8. O modo vale para as partições Dirichlet e `--label_groups`, sem a rotação, que não está em uso (D-061).
-  9. **A ponderação vale sempre**, com ou sem o limite de memória: sem o limite, `m_i = n_i`, e o FedAvg pondera pelo tamanho do dataset. Isso substitui a P2 da D-045 (FedAvg sem ponderação, guia 4.12 #10) para todas as execuções novas. Com clientes do mesmo tamanho o resultado não muda (os pesos normalizados são todos `1/m`), mas as execuções Dirichlet antigas (clientes de 51 a 709 amostras) deixam de ser reproduzíveis com o código novo, salvo pelo histórico do git.
+  9. *(Substituído pela D-120: a ponderação virou a flag `--fedavg_ponderado`, ligada por padrão só com `--memoria_kib`.)* **A ponderação vale sempre**, com ou sem o limite de memória: sem o limite, `m_i = n_i`, e o FedAvg pondera pelo tamanho do dataset. Isso substitui a P2 da D-045 (FedAvg sem ponderação, guia 4.12 #10) para todas as execuções novas. Com clientes do mesmo tamanho o resultado não muda (os pesos normalizados são todos `1/m`), mas as execuções Dirichlet antigas (clientes de 51 a 709 amostras) deixam de ser reproduzíveis com o código novo, salvo pelo histórico do git.
 - **Alternativas consideradas:**
   - Contar a imagem como o float32 que o pipeline guarda (3.136 B no MNIST, 84 imagens; 12.288 B no CIFAR, 21 imagens): descartada pelo usuário; é quatro vezes mais restritivo que o dispositivo.
   - Contar o rótulo (1 B a mais): descartada pelo usuário; não muda o número de imagens (339 e 86).
@@ -2127,3 +2127,27 @@ Para cada decisão, a entrada segue este modelo:
   - Juntar código, logs e notebooks em `projetos/StoCFL/`: descartada (nome da colisão e caminhos fixos dos orquestradores).
   - Manter o nome `clusterizacao_fl` do pacote: descartada pelo usuário.
   - Fazer na branch `reorganizacao`, sem mesclar antes: descartada pelo usuário, por causa de conflitos.
+
+## D-120: Implementação dos clientes desbalanceados e da memória limitada, e FedAvg ponderado por flag
+
+- **Data:** 2026-11-27
+- **Decidido por:** o usuário, na pergunta sobre o FedAvg (item 1), feita depois de uma verificação da implementação. **Claude:** os itens 2 a 9, detalhes de implementação, por serem reversíveis e não mudarem nada sem as flags novas (conferido bit a bit); o item 3 mexe na ordem do treino com memória limitada e fica apontado ao usuário para revisão.
+- **Situação:** vigente. Substitui o item 9 da [D-118](#d-118-desenho-da-simulação-do-stocfl-com-clientes-desbalanceados-e-memória-limitada) e, em parte, a P2 da [D-045](#d-045-particionador-dirichlet-flag---dirichlet_alpha-e-recall-por-classe-no-stocfl-fcccflpy).
+- **Contexto:** a D-118 fixou o desenho, com o FedAvg ponderado em toda execução. Na mensagem anterior, Claude tinha dito ao usuário que, com `--label_groups` sem mistura, a ponderação não mudaria nada. **Isso estava errado:** dentro de um grupo os clientes diferem em no máximo uma amostra, mas os grupos têm tamanhos diferentes (no MNIST, os de 3 classes têm de 55% a 64% mais amostras que os de 2). Numa execução curta (`n = 8`, 3 rodadas), a ponderação levou a acurácia do modelo global por grupo de [0,86; 0,78; 0,76; 0,75] para [0,91; 0,19; 0,07; 0,88]. Só a rotação, com clientes de tamanho igual, ficava idêntica. Ponderar sempre quebraria a comparação com os estudos do gabarito (D-092 a D-117), além dos do Dirichlet.
+- **Decisão:**
+  1. **FedAvg ponderado por flag** (usuário): `--fedavg_ponderado {0, 1}`, cujo padrão é `1` com `--memoria_kib` e `0` sem ela. Sem a ponderação, o FedAvg é chamado como antes (pesos `None` na CPU e `torch.ones` na GPU), e as execuções antigas ficam idênticas bit a bit. Com ela, os pesos são os `m_i` (tensor float32 no dispositivo dos modelos), no global e em cada cluster. O nome da pasta de logs só marca o FedAvg quando ele foge do padrão: `-fedavgpond` sem memória limitada e `-fedavgiguais` com ela.
+  2. Dois módulos novos: `stocfl/memoria.py` (bytes por imagem, orçamento, limite e `sortear_amostra`, sem torch, como a `disponibilidade.py`) e `stocfl/dados/tamanhos.py` (`sortear_tamanhos` e `reduzir_ao_tamanho`). O treinador ganha `obter_conjunto`, `tamanhos_dos_clientes` e `amostrar_da_rodada`; `observar` e `treinar` recebem a `rodada`, e `treinar` devolve também os `m_i`.
+  3. **A amostra fica em ordem crescente**, a ordem do arquivo do cliente, e o `DataLoader` não embaralha, como no resto do pipeline. Com isso, um cliente que cabe inteiro treina exatamente como sem o limite, e um limite que cabe todos dá o resultado da execução sem `--memoria_kib`, bit a bit (é a regressão que confere a implementação).
+  4. Geradores próprios, como o da `Disponibilidade`: `random.Random("amostra-{seed}-{rodada}-{cliente}")` para a amostra, `"tamanhos-{seed}"` para os `n_i` e `"reduzir-{seed}"` para tirar as amostras da fatia. Nenhum consome o gerador global, e a amostra não depende da ordem dos clientes (política 9: repetir ou retomar dá o mesmo).
+  5. O `memoria.pkl` guarda o orçamento, o limite, o `--psi_dados` e o `n_i` de cada cliente, mas **não os índices das amostras**: eles saem de `sortear_amostra(n_i, limite, seed, rodada, cid)`, e gravá-los por rodada somaria dezenas de MB, regravados a cada rodada, numa grade de 240 clientes.
+  6. Flags: `--tam_min` e `--tam_max` (inteiros, juntos), `--memoria_kib` (inteiro, KiB), `--fracao_memoria` (padrão 0,5) e `--psi_dados {inteiro, amostra}` (padrão `inteiro`). Sufixo `_u{min}-{max}` na pasta de dados e `-mem{KiB}-f{fração}-psi{dados}` na de logs, depois da marca do dropout. Tanto os tamanhos quanto a memória exigem `--dirichlet_alpha` ou `--label_groups` (item 8 da D-118), e `--psi_dados amostra` exige `--memoria_kib`.
+  7. Se a fatia de um cliente tiver menos amostras que o `n_i` sorteado, a geração da partição para com `ValueError` (diminua `--tam_max` ou `--n`), em vez de cortar o tamanho sem avisar.
+  8. Com `--psi_dados inteiro`, o `Ψ` usa lotes de `min(obbs, limite)` imagens (o `limite` quando `--obbs` é omitido), o que cabe na memória do cliente.
+  9. Na reancoragem do CFL tardio com `--psi_dados amostra`, o `Ψ` de todos é recalculado na amostra da rodada da reancoragem (dito ao usuário no plano, sem objeção).
+- **Alternativas consideradas:**
+  - Ponderar sempre (item 9 da D-118): descartada pelo usuário depois da verificação acima.
+  - Flag desligada por padrão também com `--memoria_kib`: descartada pelo usuário; com memória limitada, o cliente que treinou com mais imagens deve pesar mais.
+  - Embaralhar a amostra (ordem aleatória): descartada por Claude; mudaria o treino até dos clientes que cabem inteiros e tiraria a regressão bit a bit. Pode ser revista pelo usuário.
+  - Gravar os índices sorteados em cada rodada: descartada por Claude, pelo tamanho; são recalculáveis.
+  - Cortar o `n_i` ao tamanho da fatia, sem erro: descartada por Claude; mudaria a distribuição dos tamanhos sem aviso.
+  - Pôr as funções da memória no `treino.py`, como no plano: descartada por Claude; num módulo sem torch, os testes rodam sem GPU e a validação dos argumentos as usa sem importar o treinador.

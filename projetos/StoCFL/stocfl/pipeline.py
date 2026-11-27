@@ -21,8 +21,9 @@ from stocfl.treino import TreinadorClientes, TreinadorClientesNaGPU
 def sufixo_do_cenario(args):
     """Sufixo das pastas de dados e de logs que distingue a configuração dos dados (D-029, D-061, D-093).
 
-    Vazio no caso padrão (`--k` igual ao padrão do dataset, sem Dirichlet, sem grupos de rótulos e sem mistura); senão
-    soma `_k{k}`, `_a{alpha}`, `_lg` e `_m{mix}`. Na pasta de logs os `_` viram `-`.
+    Vazio no caso padrão (`--k` igual ao padrão do dataset, sem Dirichlet, sem grupos de rótulos, sem mistura e sem
+    tamanhos desbalanceados); senão soma `_k{k}`, `_a{alpha}`, `_lg`, `_m{mix}` e `_u{tam_min}-{tam_max}`. Na pasta de logs
+    os `_` viram `-`.
     """
     sufixo = "" if args.k == K_PADRAO[args.dataset] else "_k{}".format(args.k)
     if args.dirichlet_alpha is not None:
@@ -31,23 +32,30 @@ def sufixo_do_cenario(args):
         sufixo += "_lg"
     if args.mix > 0:
         sufixo += "_m{}".format(args.mix)
+    if args.tam_min is not None:
+        sufixo += "_u{}-{}".format(args.tam_min, args.tam_max)
     return sufixo
 
 
 def nome_da_pasta_de_logs(args, sufixo):
-    """`runs-split-rotated-<dataset>-n<n>-p<m>-seed<seed>-lambda<mu><sufixo>[-drop<d>-r<L>]-tau<tau><variante>-time-<hora>`.
+    """`runs-split-rotated-<dataset>-n<n>-p<m>-seed<seed>-lambda<mu><sufixo>[-drop<d>-r<L>][-mem<KiB>-f<fração>-psi<dados>][-fedavg<pesos>]-tau<tau><variante>-time-<hora>`.
 
     A pasta traz o `tau`, a variante (`-nosplit`, `-split-<after_split>` ou `-cflonly`, e `-from<R>` com o CFL tardio) e os
     segundos, para execuções com `tau` diferente no mesmo minuto não se misturarem. Os notebooks e os orquestradores
-    procuram as pastas por este padrão: não o mude.
+    procuram as pastas por este padrão: não o mude. O FedAvg só aparece no nome quando foge do padrão (`-fedavgpond` sem
+    memória limitada, `-fedavgiguais` com ela).
     """
     marca_do_dropout = "-drop{}-r{}".format(args.drop, args.drop_rounds) if args.drop > 0 else ""
+    marca_da_memoria = ("-mem{}-f{}-psi{}".format(args.memoria_kib, args.fracao_memoria, args.psi_dados)
+                        if args.memoria_kib is not None else "")
+    if args.fedavg_ponderado != (args.memoria_kib is not None):
+        marca_da_memoria += "-fedavgpond" if args.fedavg_ponderado else "-fedavgiguais"
     variante = ("-split-{}".format(args.after_split) if args.split else "-nosplit") if args.stocfl else "-cflonly"
     if args.split_from:
         variante += "-from{}".format(args.split_from)
-    return "runs-split-rotated-{}-n{}-p{}-seed{}-lambda{}{}{}-tau{}{}-time-{}".format(
+    return "runs-split-rotated-{}-n{}-p{}-seed{}-lambda{}{}{}{}-tau{}{}-time-{}".format(
         args.dataset, args.n, args.num_per_round, args.seed, args.mu, sufixo.replace("_", "-"), marca_do_dropout,
-        args.tau, variante, args.time_stamp)
+        marca_da_memoria, args.tau, variante, args.time_stamp)
 
 
 def executar_pipeline(args):

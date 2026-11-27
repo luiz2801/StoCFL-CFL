@@ -47,6 +47,23 @@ O `--cenario` preenche quatro flags internas, que continuam existindo com os nom
 
 Os argumentos do algoritmo, dos dados e do dropout (`--tau`, `--mu`, `--epochs`, `--k`, `--label_groups`, `--mix`, `--dirichlet_alpha`, `--drop`...) e o efeito de cada um estão na seção 4.9 do [guia técnico](../../docs/guia.md). **Os nomes dos argumentos e o das pastas de log não mudaram** em relação ao script antigo: os notebooks, os JSONs e os orquestradores continuam entendendo.
 
+### Clientes desbalanceados e memória limitada (D-118, D-120)
+
+Opcionais, nos três cenários, e só com `--dirichlet_alpha` ou `--label_groups`:
+
+```bash
+# clientes de 50 a 600 imagens; 520 KiB de memória, metade para as imagens (339 do MNIST por rodada)
+$PY pipelines/executar_pipeline.py --cenario stocfl --dataset mnist --k 4 --label_groups 1 \
+    --tam_min 50 --tam_max 600 --memoria_kib 520 --fracao_memoria 0.5 --psi_dados inteiro \
+    --n 40 --com_round 50 --num_per_round 40 --batch_size 32 --lr 0.04259 --epochs 3 --tau 0.45 --seed 0 --process 1
+```
+
+- **`--tam_min` e `--tam_max`**: cada cliente fica com `n_i ~ U{tam_min, …, tam_max}` amostras da fatia que a partição lhe dá (pasta de dados com `_u{min}-{max}`, gerada com `--process 1`). Os `n_i` têm de caber nas fatias: com `n = 240`, no máximo ~189 no `--label_groups` do MNIST.
+- **`--memoria_kib` e `--fracao_memoria`**: a memória para as imagens de treino é o único gargalo do cliente. Em cada rodada, ele carrega uma única amostra de `min(n_i, limite)` imagens, contadas em uint8 (784 B no MNIST, 3.072 B no CIFAR), e treina com ela o modelo do cluster e o global. A amostra depende só de `(seed, rodada, cliente)`.
+- **`--psi_dados`**: `inteiro` (padrão) calcula o `Ψ` no dataset inteiro, em lotes que cabem no limite; `amostra`, só na amostra da rodada.
+- **`--fedavg_ponderado`**: `1` pondera o FedAvg pelo nº de imagens com que cada cliente treinou na rodada. O padrão é `1` com `--memoria_kib` e `0` sem ela, e sem ela as execuções antigas ficam idênticas bit a bit.
+- **Saída a mais:** `memoria.pkl`, com o orçamento, o limite e o `n_i` de cada cliente (guia, seção 4.10).
+
 ### Notas sobre a divisão pelo CFL (`cfl` e `stocfl_cfl_tardio`)
 
 A divisão testa a [hipótese da divisão](../../docs/hipotese-stocfl-divisao-cfl.md) (D-058): dividir com o CFL de Sattler os clusters que o StoCFL encadeou. Depois do treino de cada rodada, nos clusters candidatos (com algum par de `Ψ` de cosseno ≤ `τ`; no `cfl`, todo cluster de 2+ membros), o critério do CFL olha as atualizações `ΔW` dos membros sobre o modelo do cluster: `‖média ΔW‖ < ε1` e `max ‖ΔW_i‖ > ε2`. Se disparar, o cluster é dividido pelo Algoritmo 1 do CFL sobre o cosseno dos `ΔW`, desde que `γ_max < √((1 − α_cross^max)/2)`, e as partes herdam o modelo do pai. Depois de uma divisão, `--after_split` escolhe: `none` (o StoCFL pode juntar as partes de novo), `reanchor` (o modelo global treinado vira a nova âncora e o `Ψ` de todos é recalculado) ou `cannot_link` (as partes não podem voltar a se juntar).
@@ -80,15 +97,16 @@ projetos/StoCFL/
 │   ├── pipeline.py                 # uma execução: dados, modelo, treinador, pasta de logs e servidor
 │   ├── servidor.py                 # ServidorStoCFL: sorteio, observação do Psi, fusão, treino bi-nível, avaliação
 │   ├── divisao_cfl.py              # DivisaoCFL: critério de norma, bipartição, reancoragem e cannot-link
-│   ├── treino.py                   # TreinadorClientes: os clientes simulados (Psi, treino local, cache de lotes)
+│   ├── treino.py                   # TreinadorClientes: os clientes simulados (Psi, treino local, cache de lotes, amostra da rodada)
+│   ├── memoria.py                  # memória limitada (--memoria_kib): orçamento, limite de imagens e sortear_amostra
 │   ├── avaliacao.py                # avaliar_com_recall: perda, acurácia e recall por classe
 │   ├── similaridade.py             # cosseno, centro do cluster e ordenação dos pares
 │   ├── disponibilidade.py          # Disponibilidade: dropout com retorno (--drop)
 │   ├── sementes.py                 # fixar_sementes
 │   ├── caminhos.py                 # datasets/ e logs/
-│   ├── dados/                      # partições: rotação, Dirichlet e grupos de rótulos; leitura dos .pkl
+│   ├── dados/                      # partições: rotação, Dirichlet e grupos de rótulos; tamanhos desbalanceados; leitura dos .pkl
 │   └── modelos/                    # MLPMnist, CNNCifar10 e CNNCifar100
-├── tests/                          # unittest: cenários, disponibilidade, Dirichlet, avaliação e cache de lotes
+├── tests/                          # unittest: cenários, disponibilidade, Dirichlet, avaliação, cache de lotes, memória e tamanhos
 ├── diagrama-simples-stocfl.md      # diagramas do StoCFL (simples, atividades e sequência)
 ├── diagrama-atividades-stocfl.md
 ├── diagrama-sequencia-stocfl.md

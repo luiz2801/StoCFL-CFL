@@ -128,7 +128,7 @@ class DivisaoCFL:
         servidor = self.servidor
         servidor.ancora = deepcopy(servidor.modelo_global)
         ids = sorted(servidor.psi.keys())
-        for cid, psi in zip(ids, servidor.treinador.observar(ids, servidor.ancora)):
+        for cid, psi in zip(ids, servidor.treinador.observar(ids, servidor.ancora, rodada)):
             servidor.psi[cid] = psi
         servidor.atualizar_cosseno_psi(rodada, "reanchor")
         self.eventos["reanchors"].append({"round": rodada})

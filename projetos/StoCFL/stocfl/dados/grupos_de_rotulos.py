@@ -2,7 +2,8 @@
 
 O cliente `cid` pertence ao grupo `cid * k // n` e recebe uma fatia IID das amostras de treino das classes do grupo (e,
 com `mistura > 0`, uma parte do dataset inteiro). O teste do grupo `g` tem as amostras de teste das classes de `g`.
-O formato dos arquivos é o mesmo da rotação.
+O formato dos arquivos é o mesmo da rotação. Com `tamanhos` (D-118), cada cliente fica só com `tamanhos[c]` amostras
+sorteadas da sua fatia (`reduzir_ao_tamanho`).
 """
 import os
 import pickle
@@ -12,6 +13,7 @@ import torch
 from torchvision import datasets, transforms
 
 from stocfl.dados.conjunto import ConjuntoDeDados
+from stocfl.dados.tamanhos import reduzir_ao_tamanho
 
 # os grupos de classes patológicos do artigo do StoCFL, para MNIST e CIFAR-10 (k = 4)
 GRUPOS_DE_CLASSES = [[0, 1, 2], [3, 4], [5, 6], [7, 8, 9]]
@@ -47,7 +49,7 @@ def _criar_pastas(pasta):
         os.makedirs(os.path.join(pasta, tipo), exist_ok=True)
 
 
-def gerar_particoes_mnist(raiz, pasta, n, seed, mistura=0.0):
+def gerar_particoes_mnist(raiz, pasta, n, seed, mistura=0.0, tamanhos=None):
     """MNIST sem rotação nos 4 grupos de `GRUPOS_DE_CLASSES` (D-061)."""
     rng = np.random.RandomState(seed)
     para_tensor = transforms.ToTensor()
@@ -55,6 +57,8 @@ def gerar_particoes_mnist(raiz, pasta, n, seed, mistura=0.0):
     mnist = datasets.MNIST(raiz, train=True, download=True)
     rotulos = mnist.targets.numpy()
     fatias = fatias_misturadas([np.where(np.isin(rotulos, classes))[0] for classes in GRUPOS_DE_CLASSES], n, mistura, rng)
+    if tamanhos is not None:
+        fatias = reduzir_ao_tamanho(fatias, tamanhos, seed)
     for cid, parte in enumerate(fatias):
         torch.save(ConjuntoDeDados([para_tensor(mnist[i][0]) for i in parte], [int(rotulos[i]) for i in parte]),
                    os.path.join(pasta, "train", "data{}.pkl".format(cid)))
@@ -66,7 +70,7 @@ def gerar_particoes_mnist(raiz, pasta, n, seed, mistura=0.0):
                    os.path.join(pasta, "test", "data{}.pkl".format(g)))
 
 
-def gerar_particoes_cifar10(raiz, pasta, n, seed, mistura=0.0):
+def gerar_particoes_cifar10(raiz, pasta, n, seed, mistura=0.0, tamanhos=None):
     """CIFAR-10 sem rotação nos mesmos 4 grupos do MNIST, com `k = 4` (D-095). Normalização do `CIFAR10Rotacionado`."""
     normalizar = transforms.Compose([transforms.ToTensor(), transforms.Normalize((0.5, 0.5, 0.5), (0.5, 0.5, 0.5))])
     rng = np.random.RandomState(seed)
@@ -74,6 +78,8 @@ def gerar_particoes_cifar10(raiz, pasta, n, seed, mistura=0.0):
     treino = datasets.CIFAR10(raiz, train=True, download=True)
     rotulos = np.array(treino.targets)
     fatias = fatias_misturadas([np.where(np.isin(rotulos, classes))[0] for classes in GRUPOS_DE_CLASSES], n, mistura, rng)
+    if tamanhos is not None:
+        fatias = reduzir_ao_tamanho(fatias, tamanhos, seed)
     for cid, parte in enumerate(fatias):
         torch.save(ConjuntoDeDados([normalizar(treino[i][0]) for i in parte], [int(rotulos[i]) for i in parte]),
                    os.path.join(pasta, "train", "data{}.pkl".format(cid)))
@@ -85,7 +91,7 @@ def gerar_particoes_cifar10(raiz, pasta, n, seed, mistura=0.0):
                    os.path.join(pasta, "test", "data{}.pkl".format(g)))
 
 
-def gerar_particoes_cifar100(raiz, pasta, n, k, seed, mistura=0.0):
+def gerar_particoes_cifar100(raiz, pasta, n, k, seed, mistura=0.0, tamanhos=None):
     """CIFAR-100 por grupos de superclasses (D-092), o análogo do MNIST em grupos de classes.
 
     As 20 superclasses (rótulos grossos) viram `k` blocos contíguos de `20 // k` superclasses; cada bloco é um grupo.
@@ -99,7 +105,10 @@ def gerar_particoes_cifar100(raiz, pasta, n, k, seed, mistura=0.0):
             grossos = np.array(pickle.load(f, encoding="latin1")["coarse_labels"])  # mesma ordem de dados.targets
         grupo = grossos // (20 // k)
         if treino:
-            for cid, parte in enumerate(fatias_misturadas([np.where(grupo == g)[0] for g in range(k)], n, mistura, rng)):
+            fatias = fatias_misturadas([np.where(grupo == g)[0] for g in range(k)], n, mistura, rng)
+            if tamanhos is not None:
+                fatias = reduzir_ao_tamanho(fatias, tamanhos, seed)
+            for cid, parte in enumerate(fatias):
                 torch.save(ConjuntoDeDados([normalizar(dados[i][0]) for i in parte], [int(dados.targets[i]) for i in parte]),
                            os.path.join(pasta, "train", "data{}.pkl".format(cid)))
         else:

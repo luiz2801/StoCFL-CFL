@@ -7,6 +7,7 @@ from fedlab.utils.dataset.functional import hetero_dir_partition
 from torchvision import datasets, transforms
 
 from stocfl.dados.conjunto import ConjuntoDeDados, ParticionadorBase
+from stocfl.dados.tamanhos import reduzir_ao_tamanho
 
 
 def particionar_dirichlet(rotulos, n, alpha, seed, tamanho_minimo=50, num_classes=10):
@@ -26,12 +27,17 @@ def particionar_dirichlet(rotulos, n, alpha, seed, tamanho_minimo=50, num_classe
 
 
 class MNISTDirichlet(ParticionadorBase):
-    """MNIST sem rotação, com rótulos Dirichlet entre os `n` clientes e um só teste (o MNIST de teste inteiro)."""
+    """MNIST sem rotação, com rótulos Dirichlet entre os `n` clientes e um só teste (o MNIST de teste inteiro).
 
-    def gerar_particoes(self, n, alpha, seed, tamanho_minimo=50):
+    Com `tamanhos` (D-118), cada cliente fica só com `tamanhos[c]` amostras sorteadas da sua parte (`reduzir_ao_tamanho`).
+    """
+
+    def gerar_particoes(self, n, alpha, seed, tamanho_minimo=50, tamanhos=None):
         self.criar_pastas()
         mnist = datasets.MNIST(self.root, train=True, download=True)
         particao = particionar_dirichlet(mnist.targets.numpy(), n, alpha, seed, tamanho_minimo)
+        if tamanhos is not None:
+            particao = reduzir_ao_tamanho(particao, tamanhos, seed)
         para_tensor = transforms.ToTensor()
         dados, rotulos = [], []
         for x, y in mnist:
@@ -47,13 +53,15 @@ class MNISTDirichlet(ParticionadorBase):
 
 
 class CIFAR100Dirichlet(ParticionadorBase):
-    """CIFAR-100 sem rotação, com rótulos Dirichlet (D-071), no mesmo formato de `MNISTDirichlet`."""
+    """CIFAR-100 sem rotação, com rótulos Dirichlet (D-071), no mesmo formato de `MNISTDirichlet` (e o mesmo `tamanhos`)."""
 
-    def gerar_particoes(self, n, alpha, seed, tamanho_minimo=50):
+    def gerar_particoes(self, n, alpha, seed, tamanho_minimo=50, tamanhos=None):
         self.criar_pastas()
         normalizar = transforms.Compose([transforms.ToTensor(), transforms.Normalize((0.5, 0.5, 0.5), (0.5, 0.5, 0.5))])
         treino = datasets.CIFAR100(self.root, train=True, download=True)
         particao = particionar_dirichlet(treino.targets, n, alpha, seed, tamanho_minimo, num_classes=100)
+        if tamanhos is not None:
+            particao = reduzir_ao_tamanho(particao, tamanhos, seed)
         dados = [normalizar(x) for x, _ in treino]
         for cid in range(n):
             conjunto = ConjuntoDeDados([dados[i] for i in particao[cid]], [treino.targets[i] for i in particao[cid]])

@@ -20,7 +20,7 @@ flowchart TD
     classDef fim fill:#16232a,stroke:#16232a,color:#ffffff
 
     Ini(("Início")):::fim
-    A["1. Os dados são repartidos entre os clientes,<br/>de forma que cada um tenha dados diferentes"]:::prep
+    A["1. Os dados são repartidos entre os clientes,<br/>de forma que cada um tenha dados diferentes<br/>(e, se pedido, quantidades diferentes)"]:::prep
     B["2. Cada cliente começa sozinho, num grupo só dele"]:::prep
 
     C["3. Sorteia-se uma parte dos clientes para participar da rodada<br/>(os que estiverem indisponíveis ficam de fora)"]:::rodada
@@ -29,8 +29,8 @@ flowchart TD
     F{"6. Algum par de grupos<br/>é muito parecido?"}:::decisao
     G["7. Os grupos parecidos são unidos num só.<br/>Uma união nunca é desfeita"]:::uniao
 
-    H["8. Cada cliente sorteado treina duas vezes:<br/>o modelo do seu grupo e o modelo geral"]:::cli
-    I["9. O servidor faz a média: atualiza o modelo de cada grupo<br/>e o modelo geral"]:::rodada
+    H["8. Cada cliente sorteado treina duas vezes:<br/>o modelo do seu grupo e o modelo geral<br/>(com memória limitada, só com a parte dos seus dados que cabe nela)"]:::cli
+    I["9. O servidor faz a média: atualiza o modelo de cada grupo<br/>e o modelo geral (se pedido, quem treinou com mais dados pesa mais)"]:::rodada
     J["10. Mede-se o quanto cada modelo acerta"]:::rodada
 
     K{"11. Já foram feitas<br/>todas as rodadas?"}:::decisao
@@ -52,6 +52,7 @@ Os passos 3 a 11 formam uma **rodada**. Só o passo 7, em verde, altera os grupo
 - **Passo 4, impressão digital.** É uma direção que mostra para onde o modelo inicial "quer ir" quando olha para os dados daquele cliente. Dois clientes com dados parecidos têm impressões digitais parecidas. Ela é calculada **uma única vez** por cliente, sem treinar.
 - **Passos 5 a 7, união.** O servidor mede a semelhança entre as impressões digitais. Os pares mais parecidos são verificados primeiro, e só são unidos os que passam do limite de semelhança. Depois da primeira exceção, a rodada para de unir.
 - **Passos 8 e 9, dois níveis de treino.** O modelo do grupo se adapta aos clientes parecidos, e o modelo geral aprende com todos. O modelo do grupo é mantido perto do geral, para não se afastar demais.
+- **Memória limitada (opcional).** O cliente guarda todos os seus dados, mas só uma parte cabe na memória de cada vez (por exemplo, 260 KiB, que são 339 imagens do MNIST). Em cada rodada, ele sorteia uma parte que caiba e treina os dois modelos só com ela; na rodada seguinte, sorteia outra. A memória é o único limite: o resto (tempo, armazenamento) é à vontade. A impressão digital pode ser calculada com todos os dados, um pedaço por vez, ou só com a parte sorteada. Nesse modo, a média do passo 9 dá mais peso a quem treinou com mais imagens.
 - **Passo 10, avaliação.** Cada grupo é testado com dados do tipo que ele representa, e o modelo geral é testado nos mesmos dados, para comparar.
 - **Rodada vazia.** Se ninguém estiver disponível, a rodada passa sem treino nem alterações.
 
