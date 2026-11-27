@@ -1,6 +1,6 @@
 # Hipótese: dividir com o CFL os clusters encadeados pelo StoCFL
 
-> **Nomes antigos (D-103).** Os arquivos, funções e flags citados aqui são os de antes da reorganização (`StoCFL-FCC+CFL.py`, `StoCFL-FCC+CFL-split.py`, `trainer.py`, `functional.py`, `availability.py`...). O código vive hoje em `projetos/clusterizacao-fl/`, com o pipeline `pipelines/executar_pipeline.py --cenario stocfl | cfl | stocfl_cfl_tardio`, e o [mapa dos nomes](../projetos/clusterizacao-fl/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz cada um. O texto abaixo é o registro da época e não foi reescrito.
+> **Nomes antigos (D-103).** Os arquivos, funções e flags citados aqui são os de antes da reorganização (`StoCFL-FCC+CFL.py`, `StoCFL-FCC+CFL-split.py`, `trainer.py`, `functional.py`, `availability.py`...). O código vive hoje em `projetos/StoCFL/`, com o pipeline `pipelines/executar_pipeline.py --cenario stocfl | cfl | stocfl_cfl_tardio`, e o [mapa dos nomes](../projetos/StoCFL/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz cada um. O texto abaixo é o registro da época e não foi reescrito.
 
 > **Situação:** hipótese em análise. Escrita em 2026-11-12 ([D-057](decisoes.md)). Para os smoke tests da versão dinâmica existe um script experimental, o `StoCFL-FCC+CFL-split.py` ([D-058](decisoes.md)); o script principal não mudou. Os números da seção 6 foram medidos nos `Ψ` já guardados nos JSONs do StoCFL, com o simulador da fusão validado na [D-046](decisoes.md), sem treinar e sem rodar o script. Fatos medidos estão separados de hipóteses. As escolhas de design da seção 9 foram feitas só para os smoke tests (D-058); para levar a divisão ao script principal, continuam em aberto.
 
@@ -86,7 +86,7 @@ Para um cliente sozinho, `ρ = 1`; à medida que os membros se espalham, `ρ` ca
 2. **Pior que a proposta: nenhum par precisa passar de `τ`.** Com `τ = 0.5`, `cos(A,B) = 0,55` e `cos(A,C) = cos(B,C) = 0,49`: `cos({A,B}, C) = 0,49 / √0,775 = 0,557 > τ`. C entra no cluster sem ter cosseno acima de `τ` com nenhum membro.
 3. **Efeito bola de neve.** Quanto mais espalhado o cluster, menor o limiar efetivo `τ·√ρ_C` para quem chega. No gigante do Dirichlet (`ρ = 0,095`), basta um cosseno médio de 0,25 com os membros para passar de `τ = 0.8`.
 
-**Verificação determinística.** O [notebook do mini cenário](../projetos/StoCFL/notebooks/divisao-cfl/centro-atrai.ipynb) confirma os três pontos acima com matrizes de cossenos escritas à mão e a fusão do código real (D-070): no exemplo 1, C entra com 0,821 (A e C têm 0,7); no exemplo 2, com 0,557, sem nenhum par acima de `τ`; e um cluster de 12 clientes encadeados (`ρ = 0,281`, limiar efetivo 0,265 com `τ = 0.5`) aceita um cliente com cosseno 0,30 com todos os membros. Num controle (cosseno 0,6 com `τ = 0.8`), a amplificação dá 0,616 e o cliente não entra: o mecanismo tem limite.
+**Verificação determinística.** O [notebook do mini cenário](../projetos/algoritmos/notebooks/divisao-cfl/centro-atrai.ipynb) confirma os três pontos acima com matrizes de cossenos escritas à mão e a fusão do código real (D-070): no exemplo 1, C entra com 0,821 (A e C têm 0,7); no exemplo 2, com 0,557, sem nenhum par acima de `τ`; e um cluster de 12 clientes encadeados (`ρ = 0,281`, limiar efetivo 0,265 com `τ = 0.5`) aceita um cliente com cosseno 0,30 com todos os membros. Num controle (cosseno 0,6 com `τ = 0.8`), a amplificação dá 0,616 e o cliente não entra: o mecanismo tem limite.
 
 ### 3.4 O que os dados mostram (resumo da seção 6)
 
@@ -231,11 +231,11 @@ Nada disso impede a implementação, mas entra no custo (seção 10).
 ### 6.1 Método
 
 - **Dados:** a matriz de cossenos entre os `Ψ` dos 240 clientes, guardada nos JSONs:
-  - Dirichlet com `α` = 0.5 e 1.0 e seeds 0 a 9 (`projetos/StoCFL/logs/resultados-varredura-tau-dirichlet.json`, 20 matrizes);
-  - Rotated MNIST com `k` = 4, 8 e 16, só a seed 0 (`projetos/StoCFL/logs/resultados-fracao-clientes.json`, campo `cossenos_clientes_rodada_0`).
+  - Dirichlet com `α` = 0.5 e 1.0 e seeds 0 a 9 (`projetos/algoritmos/logs/resultados-varredura-tau-dirichlet.json`, 20 matrizes);
+  - Rotated MNIST com `k` = 4, 8 e 16, só a seed 0 (`projetos/algoritmos/logs/resultados-fracao-clientes.json`, campo `cossenos_clientes_rodada_0`).
 
   Os sorteios são os do script (`random.seed(seed)`), sem dropout, com `m` = 100% e 50% e 50 rodadas.
-- **Simulador:** o do [notebooks/varredura-tau-dirichlet.ipynb](../projetos/StoCFL/notebooks/varredura-tau-dirichlet.ipynb) (D-046), reimplementado fora do repositório. Ele reproduz, rodada a rodada:
+- **Simulador:** o do [notebooks/varredura-tau-dirichlet.ipynb](../projetos/algoritmos/notebooks/varredura-tau-dirichlet.ipynb) (D-046), reimplementado fora do repositório. Ele reproduz, rodada a rodada:
   - as 9 execuções reais guardadas do Dirichlet;
   - 112 das 114 execuções de `n = 240` do teste de `m` e da busca de `τ`. Nas 2 restantes (`k = 8`, `τ = 0.9688`), um cosseno fica a 1,5e-5 de `τ`, o caso de precisão já descrito na D-046, e o nº final de clusters é o mesmo.
 - **Variantes** (todas sobre o `Ψ`, ou seja, testam a H1):
@@ -468,7 +468,7 @@ Rodados em 2026-11-12 com o `StoCFL-FCC+CFL-split.py` ([D-058](decisoes.md)), se
 
 Os gráficos, inclusive a evolução dos clusters de cada execução (clientes agrupados pelo StoCFL e separados pelo CFL), estavam no notebook `notebooks/divisao-cfl/grade-mnist.ipynb` até a D-067, que o passou para a grade Dirichlet da seção 15. A versão dos smoke tests está no histórico do git, e as cópias executadas foram apagadas (D-068); os dados continuam nos JSONs de `logs/` ([D-060](decisoes.md)).
 
-Acurácia = a do modelo do cluster de cada cliente no teste da rotação dele, média dos 40 clientes na última rodada (39), seed 0 / seed 1. Os resultados estão em `projetos/StoCFL/logs/resultados-divisao-cfl-smoke.json.gz` ([D-059](decisoes.md)).
+Acurácia = a do modelo do cluster de cada cliente no teste da rotação dele, média dos 40 clientes na última rodada (39), seed 0 / seed 1. Os resultados estão em `projetos/algoritmos/logs/resultados-divisao-cfl-smoke.json.gz` ([D-059](decisoes.md)).
 
 | Cenário | Variante | Divisões aceitas (rodada) e cortes | As partes voltaram? | Partição final | Acurácia |
 |---|---|---|---|---|---|
@@ -540,7 +540,7 @@ Recalcular o `Ψ` no modelo global treinado **inverteu o sinal dos cossenos entr
 
 A explicação de cada cenário, nas duas partições, está em [cenarios-divisao-cfl.md](cenarios-divisao-cfl.md).
 
-Desde a [D-061](decisoes.md), o conjunto padrão de testes é o MNIST sem rotação com clientes non-IID, e os grupos vêm da distribuição de dados. Os smoke tests da seção 13 foram repetidos nesse conjunto, com o mesmo método e o notebook [notebooks/divisao-cfl/grade-mnist.ipynb](../projetos/StoCFL/notebooks/divisao-cfl/grade-mnist.ipynb) (`PARTICAO = "classes"`).
+Desde a [D-061](decisoes.md), o conjunto padrão de testes é o MNIST sem rotação com clientes non-IID, e os grupos vêm da distribuição de dados. Os smoke tests da seção 13 foram repetidos nesse conjunto, com o mesmo método e o notebook [notebooks/divisao-cfl/grade-mnist.ipynb](../projetos/algoritmos/notebooks/divisao-cfl/grade-mnist.ipynb) (`PARTICAO = "classes"`).
 
 ### 14.1 Montagem
 
@@ -579,7 +579,7 @@ Acurácia do modelo do cluster de cada cliente no teste do grupo dele, na rodada
 
 ## 15. Grade no MNIST com rótulos Dirichlet
 
-Executada de 2026-11-13 a 14 (D-064 a D-067): MNIST sem rotação com rótulos Dirichlet, `α` ∈ {0.5, 1.0}, `n = 240`, todos os clientes em toda rodada, `τ` ∈ {0.8, 0.84683}, seeds 0 a 4, 50 rodadas, as 4 variantes, `ε1 = 0.09`, `ε2 = 0.238` e `γ_max = 0.5`: 80 execuções. Aqui não há grupos reais: a referência é o gabarito Ward das proporções de classes (D-046), fraco (silhueta de 0,16 a 0,24, com 10 a 40 grupos). As métricas são a acurácia ponderada pela distribuição de rótulos do cluster (D-047) e o ARI contra esse gabarito, ambas na média das rodadas 40 a 49. Os gráficos estão no [notebooks/divisao-cfl/grade-mnist.ipynb](../projetos/StoCFL/notebooks/divisao-cfl/grade-mnist.ipynb), e os resultados em `projetos/StoCFL/logs/resultados-divisao-cfl-dirichlet.json.gz` (fora do git).
+Executada de 2026-11-13 a 14 (D-064 a D-067): MNIST sem rotação com rótulos Dirichlet, `α` ∈ {0.5, 1.0}, `n = 240`, todos os clientes em toda rodada, `τ` ∈ {0.8, 0.84683}, seeds 0 a 4, 50 rodadas, as 4 variantes, `ε1 = 0.09`, `ε2 = 0.238` e `γ_max = 0.5`: 80 execuções. Aqui não há grupos reais: a referência é o gabarito Ward das proporções de classes (D-046), fraco (silhueta de 0,16 a 0,24, com 10 a 40 grupos). As métricas são a acurácia ponderada pela distribuição de rótulos do cluster (D-047) e o ARI contra esse gabarito, ambas na média das rodadas 40 a 49. Os gráficos estão no [notebooks/divisao-cfl/grade-mnist.ipynb](../projetos/algoritmos/notebooks/divisao-cfl/grade-mnist.ipynb), e os resultados em `projetos/algoritmos/logs/resultados-divisao-cfl-dirichlet.json.gz` (fora do git).
 
 Médias das 5 seeds. Entre parênteses, a diferença para o `nosplit` e em quantas seeds a variante ficou acima:
 
@@ -613,7 +613,7 @@ Médias das 5 seeds. Entre parênteses, a diferença para o `nosplit` e em quant
 
 ## 16. Grade no CIFAR-100 com rótulos Dirichlet
 
-Executada de 2026-11-14 a 16 (D-071, D-072): CIFAR-100 com rótulos Dirichlet, `CNN_CIFAR100`, `n = 240`, todos os clientes em toda rodada, 50 rodadas, `α` ∈ {0.5, 1.0}, `τ` ∈ {0.4426, 0.5847, 0.7269} (média ± 1 desvio padrão dos 10 melhores sorteios do Monte Carlo de 5 rodadas da D-071), seeds 0 a 2, as 4 variantes, `lr = 0.04259`, 3 épocas, batch 32: 72 execuções, 38,8 h nas duas máquinas (77 min por execução na local, 52 na remota). Os `ε` calibrados pelo método da D-064 deram `ε1 = 0.14` e `ε2 = 2.283`. Cada cliente tem ~208 imagens em ~62 (`α = 0.5`) ou ~76 (`α = 1.0`) das 100 classes. Resultados em `projetos/StoCFL/logs/resultados-divisao-cfl-cifar100.json.gz` (45 MB, fora do git).
+Executada de 2026-11-14 a 16 (D-071, D-072): CIFAR-100 com rótulos Dirichlet, `CNN_CIFAR100`, `n = 240`, todos os clientes em toda rodada, 50 rodadas, `α` ∈ {0.5, 1.0}, `τ` ∈ {0.4426, 0.5847, 0.7269} (média ± 1 desvio padrão dos 10 melhores sorteios do Monte Carlo de 5 rodadas da D-071), seeds 0 a 2, as 4 variantes, `lr = 0.04259`, 3 épocas, batch 32: 72 execuções, 38,8 h nas duas máquinas (77 min por execução na local, 52 na remota). Os `ε` calibrados pelo método da D-064 deram `ε1 = 0.14` e `ε2 = 2.283`. Cada cliente tem ~208 imagens em ~62 (`α = 0.5`) ou ~76 (`α = 1.0`) das 100 classes. Resultados em `projetos/algoritmos/logs/resultados-divisao-cfl-cifar100.json.gz` (45 MB, fora do git).
 
 Médias das 3 seeds, nas rodadas 41 a 50. "Variantes" é a maior diferença, entre `none`, `reanchor` e `cannot_link`, para a acurácia ponderada do `nosplit`; "candidatos" é a soma, nas 50 rodadas, dos clusters com algum par de `Ψ` ≤ `τ` (onde o CFL olha o critério):
 

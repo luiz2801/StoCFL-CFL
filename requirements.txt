@@ -1,7 +1,7 @@
 # Ambiente único do repositório (.venv da raiz): roda o CFL, o StoCFL e os notebooks.
 # Os requirements.txt dos subprojetos continuam como estavam.
 
-# StoCFL, CFL e StoCFL + CFL tardio (projetos/clusterizacao-fl)
+# StoCFL, CFL e StoCFL + CFL tardio (projetos/StoCFL)
 fedlab==1.2.1
 torch
 torchvision

@@ -1,6 +1,6 @@
 # datasets
 
-Pasta de dados na **raiz do repositório** (D-116), usada pelo StoCFL, pelo CFL isolado e pelo StoCFL + CFL tardio (`projetos/clusterizacao-fl/`, D-103), pelos notebooks de `projetos/StoCFL/notebooks/` e pelo CFL original (`projetos/clustered-federated-learning/`, que baixa o EMNIST aqui). Só este README é versionado: os datasets e as partições são baixados pelo `torchvision` ou gerados pelo código na primeira execução, e o git ignora o resto. O caminho muda pela variável de ambiente `CLUSTERIZACAO_FL_DADOS` (só para o pipeline).
+Pasta de dados na **raiz do repositório** (D-116), usada pelo StoCFL, pelo CFL isolado e pelo StoCFL + CFL tardio (`projetos/StoCFL/`, D-103), pelos notebooks de `projetos/algoritmos/notebooks/` e pelo CFL original (`projetos/clustered-federated-learning/`, que baixa o EMNIST aqui). Só este README é versionado: os datasets e as partições são baixados pelo `torchvision` ou gerados pelo código na primeira execução, e o git ignora o resto. O caminho muda pela variável de ambiente `CLUSTERIZACAO_FL_DADOS` (só para o pipeline).
 
 ## Conteúdo
 

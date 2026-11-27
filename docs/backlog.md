@@ -17,9 +17,9 @@ Trabalho aprovado para mais tarde, sem data. Cada item diz o que o artigo descre
 ## Organizar o projeto inteiro: o que sobrou
 
 - **Pedido (usuário, 2026-11-23):** o projeto está confuso demais para qualquer pessoa entendê-lo. É preciso organizá-lo antes de crescer mais.
-- **Feito na D-103 (2026-11-25):** o código sem uso foi apagado (MimiC, ISODATA, o StoCFL legado), o StoCFL, o CFL e o tardio viraram um pacote só (`projetos/clusterizacao-fl/`, com um pipeline), os nomes e os comentários ficaram em português e os caminhos de dados e logs foram centralizados em `caminhos.py`.
+- **Feito na D-103 (2026-11-25):** o código sem uso foi apagado (MimiC, ISODATA, o StoCFL legado), o StoCFL, o CFL e o tardio viraram um pacote só (`projetos/StoCFL/`, com um pipeline), os nomes e os comentários ficaram em português e os caminhos de dados e logs foram centralizados em `caminhos.py`.
 - **Ainda não feito:**
   - O `docs/` mistura planos, relatórios, hipóteses e resultados antigos, sem uma ordem que um leitor novo entenda.
-  - Os orquestradores e os vigias em `projetos/StoCFL/logs/orquestracao-dir/` ainda chamam `StoCFL-FCC+CFL-split.py`, que não existe mais: servem de registro das simulações que já terminaram, e as próximas precisam apontar para `pipelines/executar_pipeline.py`. As cópias do script nas máquinas remotas também continuam as antigas.
+  - Os orquestradores e os vigias em `projetos/algoritmos/logs/orquestracao-dir/` ainda chamam `StoCFL-FCC+CFL-split.py`, que não existe mais: servem de registro das simulações que já terminaram, e as próximas precisam apontar para `pipelines/executar_pipeline.py`. As cópias do script nas máquinas remotas também continuam as antigas.
   - O `guia.md` (1.400 linhas) mistura o código, a teoria dos artigos e o histórico datado das verificações; vale separar.
-- **Antes de começar:** perguntar ao usuário o que mais atrapalha (política 4). Não mexer em nada enquanto houver simulação rodando, porque os orquestradores e vigias usam caminhos fixos em `logs/` e em `projetos/StoCFL/`.
+- **Antes de começar:** perguntar ao usuário o que mais atrapalha (política 4). Não mexer em nada enquanto houver simulação rodando, porque os orquestradores e vigias usam caminhos fixos em `logs/` e em `projetos/algoritmos/`.

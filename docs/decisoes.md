@@ -2,7 +2,7 @@
 
 Registro das decisões tomadas sobre o repositório: o que foi decidido, por quê, e quais alternativas foram consideradas. As decisões são numeradas em ordem cronológica e não são apagadas. Quando uma decisão for revista, a nova recebe um número novo e a anterior passa a "Substituída por D-xxx".
 
-As decisões anteriores à D-103 citam os arquivos, funções e flags de antes da reorganização do código (`StoCFL-FCC+CFL.py`, `StoCFL-FCC+CFL-split.py`, `trainer.py`...). O [mapa dos nomes](../projetos/clusterizacao-fl/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz cada um para o código de hoje (`projetos/clusterizacao-fl/`).
+As decisões anteriores à D-119 citam os diretórios `projetos/clusterizacao-fl/` (hoje `projetos/StoCFL/`, pacote `stocfl/`) e `projetos/StoCFL/` (hoje `projetos/algoritmos/`, só logs e notebooks). As decisões anteriores à D-103 citam os arquivos, funções e flags de antes da reorganização do código (`StoCFL-FCC+CFL.py`, `StoCFL-FCC+CFL-split.py`, `trainer.py`...). O [mapa dos nomes](../projetos/StoCFL/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz cada um para o código de hoje (`projetos/StoCFL/`).
 
 Para cada decisão, a entrada segue este modelo:
 
@@ -2103,3 +2103,21 @@ Para cada decisão, a entrada segue este modelo:
   - Escolher uma só maneira de calcular o `Ψ`: descartada pelo usuário, que vai rodar as duas.
   - Pesos iguais no FedAvg, com ou sem flag para ponderar: descartada pelo usuário; o cliente que treinou com mais dados na rodada deve pesar mais.
   - Ponderar por `n_i`, o tamanho do dataset inteiro: descartada pelo usuário; o cliente treinou só com `m_i`.
+
+## D-119: Separar o StoCFL e o CFL em diretórios próprios e renomear o diretório dos estudos
+
+- **Data:** 2026-11-27
+- **Decidido por:** o usuário, em respostas às perguntas (o escopo do diretório do CFL, o destino de `projetos/StoCFL/`, o nome `algoritmos`, o renome do pacote e a branch). **Claude:** manter os nomes das variáveis de ambiente `CLUSTERIZACAO_FL_DADOS` e `CLUSTERIZACAO_FL_LOGS`, por ser trivial e reversível (evita quebrar a configuração das máquinas remotas).
+- **Situação:** vigente
+- **Contexto:** o usuário quis o StoCFL e o CFL tradicional bem separados em `projetos/`. O CFL de Sattler já tinha o diretório dele (`clustered-federated-learning/`), mas o StoCFL estava em `clusterizacao-fl/`, e `projetos/StoCFL/` guardava só logs e notebooks, o que confundia.
+- **Decisão:**
+  1. `projetos/clusterizacao-fl/` passa a ser `projetos/StoCFL/` (o código do StoCFL, do CFL isolado e do tardio, os diagramas e os testes), e o pacote `clusterizacao_fl/` passa a `stocfl/`.
+  2. O antigo `projetos/StoCFL/` (logs e notebooks, sem código) passa a `projetos/algoritmos/`, com `mv` do `logs/` (48 GB, ignorado pelo git, no mesmo disco, sem cópia).
+  3. `projetos/clustered-federated-learning/` não muda: continua só com o notebook do Sattler.
+  4. Feito numa branch nova (`estrutura-stocfl-cfl`) a partir da `main`, depois de mesclar a `reorganizacao` na `main` por fast-forward (sem push).
+  5. Os orquestradores, os vigias e os notebooks executados dentro de `logs/` não foram reescritos: são registro de simulações que já terminaram e citam os caminhos antigos.
+- **Alternativas consideradas:**
+  - Levar o cenário `cfl` do pipeline para o diretório do CFL: descartada pelo usuário; o cenário tardio depende dos dois e o código é compartilhado (`servidor.py`).
+  - Juntar código, logs e notebooks em `projetos/StoCFL/`: descartada (nome da colisão e caminhos fixos dos orquestradores).
+  - Manter o nome `clusterizacao_fl` do pacote: descartada pelo usuário.
+  - Fazer na branch `reorganizacao`, sem mesclar antes: descartada pelo usuário, por causa de conflitos.

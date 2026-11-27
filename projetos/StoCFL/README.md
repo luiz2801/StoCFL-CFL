@@ -1,113 +1,139 @@
-# StoCFL: logs e notebooks dos estudos
+# StoCFL
 
-Esta pasta guarda o que **não é código** dos experimentos de aprendizado federado com clusterização: os logs das execuções e os notebooks dos estudos. Os datasets e as partições dos clientes ficam em [datasets/](../../datasets/README.md), na raiz do repositório (D-116). **O código está em [projetos/clusterizacao-fl/](../clusterizacao-fl/README.md)** (D-103), que roda o StoCFL, o CFL e o StoCFL + CFL tardio por um só ponto de entrada. Os logs ficam aqui, e não junto do código, porque ocupam dezenas de GB e porque os orquestradores, os vigias e as cópias nas máquinas remotas usam este caminho.
+Aprendizado federado com clusterização de clientes, num projeto só e modular. Um ponto de entrada, [pipelines/executar_pipeline.py](pipelines/executar_pipeline.py), roda os três cenários que o repositório estuda:
 
-> **Origem.** O StoCFL é o código de Dun Zeng et al. (artigo [arXiv:2303.00897](https://arxiv.org/abs/2303.00897)), **modificado neste repositório** para seguir o texto do artigo: modelo global por FedAvg, `Ψ` como gradiente normalizado na âncora, centro do cluster com todos os membros, modelos de cluster em `ω₀` e limiar estrito. **Com isso, os resultados ficam abaixo das tabelas publicadas**, que parecem ter vindo do código original. Detalhes no [guia técnico](../../docs/guia.md), seções 4.12 e 4.16. A licença (MIT, Dun Zeng) e a citação estão no [README do projeto](../clusterizacao-fl/README.md).
+| `--cenario` | O que roda |
+|---|---|
+| `stocfl` | O StoCFL (Zeng et al.) sozinho: observa o `Ψ` de cada cliente, funde os clusters com `cos > τ` e treina o modelo global e o de cada cluster. |
+| `cfl` | O CFL (Sattler et al.) sozinho (D-097): todos os clientes começam num cluster, nada se funde, e o critério de norma do CFL divide os clusters. |
+| `stocfl_cfl_tardio` | O StoCFL agrupa sozinho nas rodadas 0 a R − 1 e, da rodada R em diante, o CFL pode dividir os clusters que o StoCFL encadeou (D-098; R = 20 por padrão). |
 
-> **Diagramas.** Para entender o processo sem ler o código, comece pelo [diagrama simples](../clusterizacao-fl/diagrama-simples-stocfl.md). Para as funções, os argumentos e as flags, veja os diagramas de [atividades](../clusterizacao-fl/diagrama-atividades-stocfl.md) e de [sequência](../clusterizacao-fl/diagrama-sequencia-stocfl.md).
+> **Origem.** O código parte do repositório de Dun Zeng et al. (artigo *StoCFL*, [arXiv:2303.00897](https://arxiv.org/abs/2303.00897), MIT, [LICENSE](LICENSE)) e foi muito modificado neste repositório: correções para seguir o texto do artigo (guia, seções 4.12 e 4.16), dropout com retorno, partições Dirichlet e por grupos de rótulos, a divisão pelo CFL e, na D-103, a reorganização em pacote com nomes e comentários em português. O código de terceiros que acompanhava o original (FedScale, LEAF) e os scripts de FEMNIST foram removidos (D-103).
 
-## Conteúdo
+## Como rodar
+
+O ambiente é o `.venv` da raiz (ver o [README da raiz](../../README.md#ambiente)). A partir de qualquer pasta:
+
+```bash
+PY=../../.venv/bin/python    # a partir de projetos/StoCFL/
+
+# StoCFL: MNIST em 4 grupos de classes, 240 clientes, todos em toda rodada
+$PY pipelines/executar_pipeline.py --cenario stocfl \
+    --dataset mnist --k 4 --label_groups 1 --n 240 --com_round 50 --num_per_round 240 \
+    --batch_size 32 --lr 0.04259 --epochs 3 --mu 0.05 --tau 0.45 --seed 0 --process 1
+
+# CFL: as mesmas flags, mais os limiares do critério (--eps1 e --eps2 são obrigatórios com divisão)
+$PY pipelines/executar_pipeline.py --cenario cfl --eps1 0.0252 --eps2 0.2692 \
+    --dataset mnist --k 4 --label_groups 1 --n 240 --com_round 50 --num_per_round 240 \
+    --batch_size 32 --lr 0.04259 --epochs 3 --mu 0.05 --seed 0
+
+# StoCFL + CFL tardio: o CFL só a partir da rodada --split_from (20 por padrão)
+$PY pipelines/executar_pipeline.py --cenario stocfl_cfl_tardio --eps1 0.0252 --eps2 0.2692 --split_from 20 \
+    --dataset mnist --k 4 --label_groups 1 --n 240 --com_round 50 --num_per_round 240 \
+    --batch_size 32 --lr 0.04259 --epochs 3 --mu 0.05 --tau 0.45 --seed 0
+```
+
+`--process 1` gera as partições dos dados na primeira execução de cada combinação de dataset, `n`, seed e `k`; as seguintes usam `--process 0` (o padrão). `--gpu_server 1` deixa os vetores do servidor na GPU (D-066). `python pipelines/executar_pipeline.py --help` lista tudo.
+
+### O que cada cenário fixa
+
+O `--cenario` preenche quatro flags internas, que continuam existindo com os nomes do script antigo (D-103). Dar na linha de comando uma flag que contradiz o cenário é um erro; no `stocfl_cfl_tardio`, só `--after_split` e `--split_from` podem mudar.
+
+| cenário | `--split` | `--stocfl` | `--after_split` | `--split_from` | pasta de logs termina em |
+|---|---|---|---|---|---|
+| `stocfl` | 0 | 1 | `none` | 0 | `-nosplit-time-...` |
+| `cfl` | 1 | 0 | `none` | 0 | `-cflonly-time-...` |
+| `stocfl_cfl_tardio` | 1 | 1 | `reanchor` | 20 | `-split-reanchor-from20-time-...` |
+
+Os argumentos do algoritmo, dos dados e do dropout (`--tau`, `--mu`, `--epochs`, `--k`, `--label_groups`, `--mix`, `--dirichlet_alpha`, `--drop`...) e o efeito de cada um estão na seção 4.9 do [guia técnico](../../docs/guia.md). **Os nomes dos argumentos e o das pastas de log não mudaram** em relação ao script antigo: os notebooks, os JSONs e os orquestradores continuam entendendo.
+
+### Notas sobre a divisão pelo CFL (`cfl` e `stocfl_cfl_tardio`)
+
+A divisão testa a [hipótese da divisão](../../docs/hipotese-stocfl-divisao-cfl.md) (D-058): dividir com o CFL de Sattler os clusters que o StoCFL encadeou. Depois do treino de cada rodada, nos clusters candidatos (com algum par de `Ψ` de cosseno ≤ `τ`; no `cfl`, todo cluster de 2+ membros), o critério do CFL olha as atualizações `ΔW` dos membros sobre o modelo do cluster: `‖média ΔW‖ < ε1` e `max ‖ΔW_i‖ > ε2`. Se disparar, o cluster é dividido pelo Algoritmo 1 do CFL sobre o cosseno dos `ΔW`, desde que `γ_max < √((1 − α_cross^max)/2)`, e as partes herdam o modelo do pai. Depois de uma divisão, `--after_split` escolhe: `none` (o StoCFL pode juntar as partes de novo), `reanchor` (o modelo global treinado vira a nova âncora e o `Ψ` de todos é recalculado) ou `cannot_link` (as partes não podem voltar a se juntar).
+
+- **`--eps1` e `--eps2` são normas absolutas** e dependem de lr, épocas, batch e modelo; precisam ser calibrados para cada montagem (D-058, D-064, D-073, D-098). A regra do artigo (`ε1` = um décimo da maior norma média) pode ficar abaixo do piso em que a norma média estaciona.
+- **A divisão exige todos os clientes em toda rodada** (`--num_per_round` igual a `--n`, sem `--drop`) e `--train 1`.
+- **`--gpu_server 1`** deixa na GPU os vetores do servidor (`Ψ`, modelos, `ΔW`, FedAvg e cossenos), que por padrão ficam na CPU. Não é idêntico bit a bit ao padrão (diferenças de até ~1e-5 nos cossenos; D-066). Rode **uma execução por máquina**: 3 ao mesmo tempo renderam ~5 vezes menos.
+- **Máquina e determinismo (política 9):** GPUs, drivers e versões do torch diferentes não dão resultados idênticos bit a bit. Para repetir ou retomar uma execução, use a máquina registrada.
+- **Saídas:** `cluster.pkl`, `accuracy.pkl`, `cos_rec.log`, `cluster_rec.log`, `accuracy_clients.pkl`, `norms.pkl`, `split_events.pkl`, `psi_cos.pkl` e `timeline.pkl` (guia, seção 4.10). Não grava o `psi.pkl`.
+
+## Onde ficam os dados e os logs
+
+Os caminhos não dependem do diretório de trabalho: `stocfl/caminhos.py` os resolve a partir da localização do código.
+
+| O quê | Onde | Para mudar |
+|---|---|---|
+| Datasets do torchvision e partições dos clientes | `datasets/`, na raiz do repositório | variável `CLUSTERIZACAO_FL_DADOS` |
+| Logs das execuções (`runs-split-rotated-...`) | `projetos/algoritmos/logs/` | variável `CLUSTERIZACAO_FL_LOGS` |
+
+Os dados ficam na raiz do repositório desde a D-116 (antes, em `projetos/algoritmos/datasets/`), e os logs continuam em `projetos/algoritmos/` (D-103), junto dos notebooks dos estudos, porque os orquestradores e as máquinas remotas usam esse caminho. O git ignora `datasets/` (menos o README) e `logs/`. Nas máquinas remotas, que ainda têm os dados em `projetos/algoritmos/datasets/`, aponte `CLUSTERIZACAO_FL_DADOS` para essa pasta ou mova-a para a raiz.
+
+## Estrutura
 
 ```
 projetos/StoCFL/
-├── logs/        # logs das execuções (runs-split-*), JSONs de resultados, orquestradores e cópias executadas dos notebooks: ignorado pelo git
-└── notebooks/   # notebooks dos estudos, por tema (índice em notebooks/README.md)
+├── pipelines/
+│   └── executar_pipeline.py        # ponto de entrada: --cenario stocfl | cfl | stocfl_cfl_tardio
+├── stocfl/
+│   ├── cenarios.py                 # as flags internas que cada cenário fixa
+│   ├── argumentos.py               # argparse e validação das combinações de argumentos
+│   ├── pipeline.py                 # uma execução: dados, modelo, treinador, pasta de logs e servidor
+│   ├── servidor.py                 # ServidorStoCFL: sorteio, observação do Psi, fusão, treino bi-nível, avaliação
+│   ├── divisao_cfl.py              # DivisaoCFL: critério de norma, bipartição, reancoragem e cannot-link
+│   ├── treino.py                   # TreinadorClientes: os clientes simulados (Psi, treino local, cache de lotes)
+│   ├── avaliacao.py                # avaliar_com_recall: perda, acurácia e recall por classe
+│   ├── similaridade.py             # cosseno, centro do cluster e ordenação dos pares
+│   ├── disponibilidade.py          # Disponibilidade: dropout com retorno (--drop)
+│   ├── sementes.py                 # fixar_sementes
+│   ├── caminhos.py                 # datasets/ e logs/
+│   ├── dados/                      # partições: rotação, Dirichlet e grupos de rótulos; leitura dos .pkl
+│   └── modelos/                    # MLPMnist, CNNCifar10 e CNNCifar100
+├── tests/                          # unittest: cenários, disponibilidade, Dirichlet, avaliação e cache de lotes
+├── diagrama-simples-stocfl.md      # diagramas do StoCFL (simples, atividades e sequência)
+├── diagrama-atividades-stocfl.md
+├── diagrama-sequencia-stocfl.md
+└── LICENSE                         # MIT, Dun Zeng (autor do código original)
 ```
 
-Os caminhos vêm de `clusterizacao_fl/caminhos.py` e podem ser mudados pelas variáveis `CLUSTERIZACAO_FL_DADOS` e `CLUSTERIZACAO_FL_LOGS`.
+## Testes
 
-## Como rodar uma simulação
+Rodam sem GPU, a partir desta pasta e com o `.venv` da raiz. Os do particionador Dirichlet precisam do MNIST em `datasets/mnist/` (na raiz do repositório) (sem ele, são pulados).
 
 ```bash
-cd ../clusterizacao-fl
-../../.venv/bin/python pipelines/executar_pipeline.py --cenario stocfl_cfl_tardio --eps1 0.0252 --eps2 0.2692 \
-    --dataset mnist --k 4 --label_groups 1 --n 240 --com_round 50 --num_per_round 240 \
-    --batch_size 32 --lr 0.04259 --epochs 3 --tau 0.45 --seed 0 --process 1
+../../.venv/bin/python -m unittest discover -s tests -t . -v
 ```
 
-Os três cenários, as flags e os testes estão no [README do projeto](../clusterizacao-fl/README.md). As execuções gravam em `logs/runs-split-...` e os notebooks de abaixo leem essas pastas, ou os JSONs de resultados (política 7).
+## Mapa dos nomes antigos para os novos (D-103)
 
-## Estudos (notebooks)
+Os registros em `docs/decisoes.md`, os relatórios e os planos antigos citam os nomes de antes da reorganização.
 
-Os notebooks ficam em [notebooks/](notebooks/README.md), por tema, com um índice do que cada um faz, de onde lê os resultados e as decisões de cada um (D-085). Eles rodam abertos da própria pasta, e as cópias executadas ficam em `logs/notebooks-executados/`. Os que lançam simulações chamam o pipeline por `subprocess` (cenário `stocfl`).
+| Antes (`projetos/StoCFL/`, o código antigo, hoje `projetos/algoritmos/` só com logs e notebooks) | Agora (`projetos/StoCFL/stocfl/`) |
+|---|---|
+| `StoCFL-FCC+CFL.py`, `StoCFL-FCC+CFL-split.py` (`StandaloneServer`, `SplitServer`) | `servidor.py` (`ServidorStoCFL`) e `divisao_cfl.py` (`DivisaoCFL`), pelo `pipelines/executar_pipeline.py` |
+| `StandaloneServer.main` / `SplitServer.main` | `ServidorStoCFL.executar` |
+| `inter_cluster_union`, `unite`, `bucket`, `get_cluster` | `fundir_clusters`, `unir`, `agrupar_por_cluster`, `registrar_particao` |
+| `find_cluster_content`, `find_client_cluster`, `cluster_parameters`, `psi`, `gmodel`, `anchor` | `membros_do_cluster`, `cluster_do_cliente`, `modelo_do_cluster`, `psi`, `modelo_global`, `ancora` |
+| `split_step`, `split`, `reanchor`, `cluster_norms`, `bipartition` | `DivisaoCFL.passo_de_divisao`, `.dividir`, `.reancorar`, `.normas_dos_clusters`, `bipartir` |
+| `update_psi_cos`, `evaluate_clients` | `atualizar_cosseno_psi`, `avaliar_clientes` |
+| `trainer.py`: `RotatedMNISTTrainer`, `GPUServerTrainer`, `dataset_representation` | `treino.py`: `TreinadorClientes`, `TreinadorClientesNaGPU`, `calcular_psi` (métodos `observar`, `treinar`, `obter_lotes`, `obter_lotes_de_teste`) |
+| `functional.py`: `cosine_sim`, `dt_matrix`, `cluster_center`, `parse_matrix`, `evaluate_recall`, `setup_seed`; `cosine_matrix` do `-split.py` | `similaridade.py`: `cosseno`, `matriz_de_cossenos`, `centro_do_cluster`, `ordenar_pares`, `matriz_de_cossenos_em_bloco`; `avaliacao.py`: `avaliar_com_recall`; `sementes.py`: `fixar_sementes` |
+| `availability.py`: `Availability.step` | `disponibilidade.py`: `Disponibilidade.avancar` |
+| `datasets.py`: `BaseDataset`, `RotatedMNIST`, `RotatedCIFAR10Partitioner`, `CIFAR100Dirichlet`, `dirichlet_partition` | `dados/`: `ConjuntoDeDados`, `MNISTRotacionado`, `CIFAR10Rotacionado`, `CIFAR100Dirichlet` e `MNISTDirichlet`, `particionar_dirichlet` |
+| `LABEL_GROUPS`, `mixed_shards`, `pre_process_label_groups`, `pre_process_cifar10_label_groups`, `pre_process_superclass_groups` (no `-split.py`) | `dados/grupos_de_rotulos.py`: `GRUPOS_DE_CLASSES`, `fatias_misturadas`, `gerar_particoes_mnist`, `gerar_particoes_cifar10`, `gerar_particoes_cifar100` |
+| `models/`: `SimpleLinear`, `CNN_CIFAR10`, `CNN_CIFAR100` | `modelos/`: `MLPMnist`, `CNNCifar10`, `CNNCifar100` |
+| `./datasets/`, `./logs/` (relativos ao diretório de trabalho) | `caminhos.py`: `DIR_DADOS` (`<raiz>/datasets/`, D-116), `DIR_LOGS` (`projetos/algoritmos/logs/`), absolutos |
 
-O notebook [notebooks/clusterizacao/cenarios-gabarito.ipynb](notebooks/clusterizacao/cenarios-gabarito.ipynb) mostra os resultados da D-098 (o CFL, o StoCFL e o StoCFL + CFL tardio contra o gabarito, no MNIST, no CIFAR-10 e no CIFAR-100), lidos só de `logs/resultados-gabarito-mc-eps.json.gz` e `logs/resultados-gabarito-cenarios.json.gz`, em gráficos do Plotly (D-102). Abre com um dicionário (D-104) dos termos, das métricas e das variáveis do notebook. Os gráficos por `q` incluem a pureza final (D-106), que deve ser lida junto com o ARI e o nº de clusters, porque clusters demais também dão pureza 1, e a completude (D-109), que cai quando um grupo se espalha por vários clusters e mostra a fragmentação que o ARI quase não nota. A página [Métricas contra o gabarito](https://claude.ai/artifact/Nif6xaS9B7t7V19JXCHGAJ) (fonte em [docs/metricas-clusterizacao.html](../../docs/metricas-clusterizacao.html), D-110) mostra como essas métricas se relacionam com o `q` e o `τ`.
+**Removido** (D-103): `StoCFL-FCC.py`, `StoCFL-FEMNIST.py`, `fedscale/`, `leaf/`, `settings.py`, `config/`, `models/model.py`, os trainers e as partições de FEMNIST, Shifted MNIST, label skew e Hybrid, o código de MGDA do `functional.py` e o `requirements.txt` do StoCFL. A leitura dos `.pkl` gravados antes da reorganização continua funcionando (`dados/conjunto.py`).
 
-> **Nomes antigos nos relatos abaixo.** Os estudos datados citam os scripts de antes da D-103 (`StoCFL-FCC+CFL.py`, `StoCFL-FCC+CFL-split.py`) e as pastas de logs `runs-rotated-...`. O pipeline atual grava `runs-split-...` (com o `τ`, a variante e os segundos no nome), e o [mapa dos nomes](../clusterizacao-fl/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz o resto.
+## Citação
 
-### Efeito do dropout na clusterização
+Se este código ajudar a sua pesquisa, cite o artigo do StoCFL:
 
-O notebook [notebooks/dropout/clusterizacao.ipynb](notebooks/dropout/clusterizacao.ipynb) compara a clusterização (`executar_pipeline.py --cenario stocfl --train 0`) **sem dropout** e **com dropout** (`--drop` = 0.05 e 0.1, `--drop_rounds 10`, ou seja, ausências de 1 a 10 rodadas) em Rotated MNIST com `n = 240`, 50 rodadas, `τ = 0.75` e 10 seeds (0 a 9), para `m` = 100% e 50% e `k` = 8 e 16 grupos reais (D-035). Ele chama o script por `subprocess`, sem alterar o código do StoCFL, lê o `cluster.pkl`, o `availability.pkl` e o log de cada execução e mostra, em gráficos interativos do Plotly: o nº de clusters, o ARI, a cobertura e os participantes por rodada (média e faixa mín–máx entre as seeds), a distribuição do resultado final por seed, **matrizes de confusão** (grupo real × grupo previsto somada nas seeds, e cluster × grupo real por seed) e a diferença dropout − sem dropout por seed com o teste de Wilcoxon.
-
-- Use o kernel `.venv` da raiz (ver o [README da raiz](../../README.md#ambiente)) e abra o notebook a partir desta pasta.
-- A grade completa são **120 execuções** (2 `k` × 2 `m` × 3 cenários × 10 seeds): cada uma gravava `psi.pkl` (~1,6 GB) a cada rodada em `logs/` (~190 GB no total; o pipeline de hoje não grava o `psi.pkl`, D-103), e as partições de dados ocupam ~1,8 GB (`k = 8`) e ~3,6 GB (`k = 16`) por seed (~54 GB). A célula de execução confere o espaço livre antes de começar. Reduza `SEEDS`, `KS`, `FRACOES` ou `DROPS` para uma grade menor. **As pastas de logs da grade de 2026-11-09 já foram apagadas** (D-039): os dados importantes estão no `resultados-dropout.json`, e `DADOS_JSON = True` replota sem elas.
-- Execuções concluídas com os mesmos parâmetros, **inclusive `τ`** (lido da linha de argumentos do log, já que o nome da pasta não o traz), são reaproveitadas, a menos que `REEXECUTAR = True`. As execuções sem dropout do notebook de `m` (`τ = 0.9`) não são reaproveitadas.
-- `τ = 0.75` fica na borda inferior da janela de `k = 16` no [relatório de m, k e τ](../../docs/relatorio-m-k-tau.md): algumas seeds poderiam fundir grupos vizinhos, com e sem dropout. O notebook mostra isso (`seeds_colapso`, matrizes de confusão). Na execução de 2026-11-09, nenhuma das 10 seeds colapsou, mas com `k = 16` a margem é pequena: para a seed 0, a borda inferior de `τ`, calculada dos cossenos entre clientes, é 0,7397, só 0,010 abaixo de `τ` (guia, seção 4.11, e [relatório](../../docs/relatorio-m-k-tau.md)).
-- **Resultado da execução de 2026-11-09** (120 execuções, 205 min): o ARI final foi 1,0 e o nº de clusters foi `k` em todas, com e sem dropout, então o dropout só **atrasou** a rodada estável (que é a 1ª rodada com cobertura de 100%): de 1 para ~11 com `m` = 100% e de ~10 para ~14 com `m` = 50%. A grade não mostra se o dropout piora a partição final, porque em 50 rodadas todo cliente foi observado. Números e limites no [guia](../../docs/guia.md), seção 4.11 (D-037), e a comparação com a grade com treino no [relatório do dropout](../../docs/relatorio-dropout.md).
-- **Para ver os gráficos sem rodar a grade**, execute o notebook desta pasta com todas as células e `DADOS_JSON = True` (célula 1): ele lê o JSON, não precisa dos logs e leva segundos, e mostra as 12 figuras interativas e as tabelas (D-038, D-039). A cópia executada `logs/teste-dropout-executado.ipynb` foi apagada (D-068).
-- A última célula grava `logs/resultados-dropout.json` (~13 MB) com os parâmetros, as métricas finais e por rodada de cada execução, as tabelas de resumo, as matrizes de confusão somadas nas seeds e os **dados brutos de cada execução**, que bastam para replotar sem os logs: o cluster de cada cliente em cada rodada, os clientes sorteados e os indisponíveis por rodada e os cossenos entre os clusters da última rodada. Com `DADOS_JSON = True` o notebook lê esse arquivo no lugar dos logs e não grava nada. Sem as pastas de logs e com o JSON desta grade já gravado, o notebook **para com um aviso** em vez de rodar a grade de novo (`REEXECUTAR = True` força a nova execução). Como `logs/` é ignorado pelo git, a cópia versionada é a compactada em `docs/resultados/resultados-dropout.json.gz` (D-041); para restaurá-lo, `gunzip -c docs/resultados/resultados-dropout.json.gz > projetos/StoCFL/logs/resultados-dropout.json`, a partir da raiz.
-- `datasets/rotated_*/` (na raiz do repositório) e `logs/` são ignorados pelo git. O notebook é versionado **sem saídas de execução**.
-
-### Efeito do dropout no aprendizado, com rótulos non-IID (Dirichlet)
-
-O notebook [notebooks/dropout/treino.ipynb](notebooks/dropout/treino.ipynb) roda o StoCFL completo (`executar_pipeline.py --cenario stocfl --train 1`) com `--dirichlet_alpha` 0.5 e 1.0, **sem dropout e com `--drop` 0.05 e 0.1** (`--drop_rounds 10`), `m` = 100% e 50%, 10 seeds, 50 rodadas, `n = 240` e `τ` = 0.84683 e 0.8 (240 execuções; D-043 a D-051). Mostra, em Plotly, o nº e o tamanho dos clusters, a acurácia do modelo do cluster e do global (no teste balanceado e ponderada pela distribuição de rótulos do cluster, a partir do recall por classe) e os participantes por rodada, as acurácias separadas entre clusters de um cliente e clusters de 2 ou mais, a distribuição final por seed, a diferença dropout − sem dropout com Wilcoxon e heatmaps cluster × classe.
-
-- Use o kernel `.venv` da raiz e abra o notebook a partir desta pasta. A cobertura (I5) se confere com o `psi_cos.pkl` de cada execução (D-103).
-- Segue a política 7, mas sem cópia no repositório (D-053): grava `logs/resultados-dropout-treino.json.gz` (JSON compactado, fora do git) com os dados brutos; `DADOS_JSON = True` só lê o JSON e plota; sem os logs e com o JSON da grade já gravado, para com um aviso (`REEXECUTAR = True` força).
-- **Grade executada de 2026-11-10 a 12** (240 execuções, 22,5 h de GPU; D-052, D-055). O dropout não muda o modelo global e muda menos de meio ponto a acurácia ponderada dos modelos de cluster; ele atrasa a convergência (2 a 7 rodadas com `m` = 100%) e, com `m` = 100%, deixa mais clusters e menores, o que derruba a acurácia do cluster no teste balanceado (até −3,7 pontos) sem mudá-la na distribuição do próprio cluster. Com `α = 0.5`, os modelos de cluster ficam 1,3 a 1,6 ponto acima do global; o ganho vem dos clusters de 2 ou mais clientes, e os singletons não ajudam. Números no [guia](../../docs/guia.md), seção 4.11, e a leitura das duas grades no [relatório do dropout](../../docs/relatorio-dropout.md).
-- Os resultados estão em `logs/resultados-dropout-treino.json.gz` (45,6 MB, fora do git, D-053), e os logs da grade foram apagados: `DADOS_JSON = True` replota em segundos. A cópia executada `logs/teste-dropout-treino-executado.ipynb` foi apagada (D-068).
-
-### Escolha de τ com rótulos non-IID (Dirichlet)
-
-O notebook [notebooks/varredura-tau-dirichlet.ipynb](notebooks/varredura-tau-dirichlet.ipynb) escolhe o `τ` da simulação do dropout com treino (D-046) por **Monte Carlo sobre `τ`**: 400 valores de `τ ~ U[0.3, 1.0]`, cada um na grade inteira (`--dirichlet_alpha` 0.5 e 1.0, seeds 0 a 9, `m` = 100% e 50%, `d` = 0, 0.05 e 0.1, 50 rodadas, `n = 240`). O critério é o maior ARI médio contra um **gabarito construído** (agrupamento Ward das proporções de classes dos clientes, `k` pela silhueta). As simulações usam um simulador da fusão a partir da matriz de cossenos entre os `Ψ` (calculados pelo script real), validado contra 9 execuções reais do script, idênticas em todas as rodadas.
-
-- Use o kernel `.venv` da raiz e abra o notebook a partir desta pasta. A primeira execução gera as partições Dirichlet (`datasets/rotated_mnist_240_<seed>_k1_a<α>/`, 228 MB cada) e leva ~42 min.
-- **Resultado de 2026-11-10:** `τ = 0.84683` (ARI médio 0,305), com ~110 clusters e ~82 singletons em média. O gabarito é fraco (silhueta 0,15–0,26, e com `α = 1.0` o `k` bate no limite de 40 em 5 seeds). Números no [guia](../../docs/guia.md), seção 4.11.
-- **Sensibilidade ao gabarito** (seção 7, D-050): com outros três gabaritos (Ward com `k` até 80, ligação média com cosseno, `k` fixo em 10), o `τ` de maior ARI fica entre 0,830 e 0,871, e `τ = 0.84683` fica a no máximo 0,014 do ARI máximo de cada um. A seção também mostra o regime do segundo `τ` da grade, 0.8.
-- **Os logs foram apagados** (D-046); com `DADOS_JSON = True` (célula 1) o notebook lê `logs/resultados-varredura-tau-dirichlet.json` e replota em segundos. Sem os logs, o modo normal para com um aviso em vez de rodar tudo de novo (`REEXECUTAR = True` força). Cópia versionada: `docs/resultados/resultados-varredura-tau-dirichlet.json.gz` (`gunzip -c ../../docs/resultados/resultados-varredura-tau-dirichlet.json.gz > logs/resultados-varredura-tau-dirichlet.json`, a partir desta pasta).
-
-### Efeito da fração de clientes por rodada (m)
-
-O notebook [notebooks/fracao-clientes.ipynb](notebooks/fracao-clientes.ipynb) roda a clusterização (`executar_pipeline.py --cenario stocfl --train 0`) em Rotated MNIST com `n = 240` e 50 rodadas, com `τ = 0.9`, variando `m` em 100%, 50%, 25%, 10% e 5% (240, 120, 60, 24 e 12 clientes por rodada) e o nº de grupos reais `k` em `KS = [4, 8, 16]` (D-029). Ele chama o script por `subprocess`, sem alterar o código do StoCFL, lê o `cluster.pkl` de cada execução e mostra, em gráficos interativos do Plotly, por rodada, o nº de clusters, o ARI e a pureza contra os grupos reais e a fração de clientes já observados, além da rodada em que a partição para de mudar.
-
-- Use o kernel `.venv` da raiz (ver o [README da raiz](../../README.md#ambiente)) e abra o notebook a partir desta pasta.
-- Na primeira execução, o MNIST é baixado em `datasets/mnist/` e as partições rotacionadas são gravadas em `datasets/rotated_mnist_240_<seed>/` (`k = 4`) e `datasets/rotated_mnist_240_<seed>_k<k>/` (outros `k`) (~900 MB por seed e por `k`).
-- Execuções concluídas são reaproveitadas, a menos que `REEXECUTAR = True`. O pipeline atual não grava o `psi.pkl` (D-103), então cada execução ocupa poucos MB.
-- `datasets/mnist/` e `datasets/rotated_*/` (na raiz do repositório) e `logs/` são ignorados pelo git.
-
-### Busca de τ
-
-A seção 5 do mesmo notebook procura o `τ` que melhor recupera os `k` grupos reais (o gabarito), para cada `k` de `TAU_KS` (por padrão, `KS`) e `m` = 100%, 25% e 10%. Ela roda uma varredura grossa em `τ` = 0.05, 0.25, 0.5, 0.75 e 1.0 e depois até 6 bisseções: a cada passo avalia o ponto médio do maior intervalo entre a borda do conjunto de `τ` com maior ARI final e o vizinho avaliado, parando se o intervalo ficar menor que 0.005. Mostra o intervalo ótimo, o `τ` sugerido (centro do intervalo) e gráficos de nº de clusters (escala log, porque vai de 1 a 200), ARI e pureza em função de `τ`, com uma faixa de fundo no intervalo ótimo de cada `m` (D-028).
-
-- Cada `τ` é uma execução do pipeline com `--tau` diferente (até 11 execuções por par `k`, `m`, ou seja, até 99 execuções com `KS = [4, 8, 16]`: reduza `TAU_KS` ou `TAU_FRACOES` para encurtar o tempo). Os resultados ficam em `logs/busca-tau.json`, e reexecutar a célula reaproveita o que já foi rodado.
-- **Os logs do teste de `m` e da busca de `τ` foram apagados** em 2026-11-10 (153 execuções, ~222 GB; D-040). Os dados importantes estão em `logs/resultados-fracao-clientes.json` (~23 MB; cópia versionada compactada em `docs/resultados/resultados-fracao-clientes.json.gz`, D-041): por execução, os parâmetros, as métricas finais e por rodada, o cluster de cada cliente e os sorteados por rodada e os cossenos; e a matriz de cossenos entre clientes da rodada 0 para cada `n` e `k`, com a qual a janela de `τ` se calcula sem rodar nada. **O notebook ainda não lê esse JSON**, então executar suas células de execução roda tudo de novo (~25 GB o teste de `m`, até ~160 GB a busca de `τ`), e o `logs/busca-tau.json` só tem nomes de pastas que não existem mais.
-- Só a primeira seed (`SEEDS[0]`) é usada. A varredura e a bisseção supõem que o ARI varia de forma razoavelmente suave em `τ`, o que vale para uma seed, mas pode não valer entre seeds.
-
-### Smoke tests da divisão pelo CFL
-
-Em 2026-11-12, o `StoCFL-FCC+CFL-split.py` (hoje o `--cenario stocfl_cfl_tardio` do pipeline, D-103) rodou em Rotated MNIST com `n = 40`, `k = 4`, `m = 100%`, 40 rodadas e seeds 0 e 1, sem dropout e sem Dirichlet (D-058, D-059). Foram 20 execuções, com `ε1 = 0.09`, `ε2 = 0.146` e `γ_max = 0.5`, em três cenários: tudo fundido (`τ = 0.25`), um par encadeado (`τ` = 0.28 na seed 0 e 0.26 na seed 1) e controle (`τ = 0.6`).
-
-- **O CFL dividiu os clusters encadeados exatamente entre as rotações.** Com `reanchor` ou `cannot_link`, chegou aos 4 grupos certos. A acurácia do modelo do cluster de cada cliente subiu de 0,655 para 0,86 (tudo fundido) e de 0,835 para 0,89 (par encadeado), contra 0,894 no controle.
-- **Com `none`, os clientes separados voltaram ao mesmo cluster na rodada seguinte, todas as vezes,** quando o cosseno entre os centros das partes passava de `τ` (tudo fundido). Nesse caso, a acurácia ficou idêntica à da execução sem divisão. No par encadeado, os centros ficavam abaixo de `τ`, e as partes não voltaram.
-- **Com `reanchor`, os cossenos entre rotações no `Ψ` recalculado ficaram negativos,** e as partes não voltaram. O resultado foi idêntico ao do `cannot_link`.
-- **Onde estão os dados:** números e leitura na [hipótese](../../docs/hipotese-stocfl-divisao-cfl.md), seção 13. Os resultados estão em `logs/resultados-divisao-cfl-smoke.json.gz` (fora do git, política 7), e os logs foram apagados. Até a D-067, o notebook `notebooks/divisao-cfl/grade-mnist.ipynb` lia esse JSON e mostrava, em Plotly: a **evolução dos clusters** como linha do tempo em dispersão (cada ponto é um cluster num instante, com tamanho pelo nº de clientes e cor pelos grupos que ele contém, e linhas ligando cada cluster aos de onde vieram os seus clientes: azuis nas fusões do StoCFL e verdes nas divisões do CFL), o nº de clusters e a acurácia por rodada, as normas do critério do CFL com `ε1` e `ε2`, os cossenos entre os `Ψ` antes e depois da reancoragem e a tabela das divisões (D-060). Essa versão está no histórico do git; a cópia executada, com as 17 figuras, foi apagada (D-068).
-
-**MNIST sem rotação, com grupos de classes (padrão desde a D-061).** Com `--label_groups 1`, o pipeline divide o MNIST sem rotação em 4 grupos de clientes com as classes {0,1,2}, {3,4}, {5,6} e {7,8,9}. No CIFAR-100 (D-092), `--label_groups 1 --dataset cifar100 --k K` divide os clientes em `K` grupos de superclasses (`K` divisor de 20; blocos contíguos de `20/K` superclasses), cada cliente com uma fatia IID das classes do seu grupo, para medir a clusterização contra um gabarito ([guia](../../docs/guia.md), 4.11 e tabela de flags). Com `--mix q` (D-093), uma fração `q` das amostras de cada cliente vem do conjunto todo, de `q = 0` (grupos disjuntos) a `q = 1` (IID). Uma varredura sem treino mede quanto o StoCFL acerta o gabarito ao longo de `q` e `τ`; resultados em `logs/resultados-gabarito-stocfl.json.gz` ao fim. Com `--dataset cifar --k 4 --label_groups 1` (D-095), o CIFAR-10 sem rotação recebe os mesmos 4 grupos de classes do MNIST, e a mesma varredura roda nele (`logs/resultados-gabarito-cifar10.json.gz`). Os smoke tests foram repetidos nesse conjunto (`τ` = −0.3, −0.22 e 0.5; `ε1 = 0.07`, `ε2 = 0.378`; 20 execuções). O CFL separou grupos inteiros; com *cannot-link* a acurácia do cenário tudo fundido subiu de 0,865 para 0,957, contra 0,978 do controle. Aqui o `reanchor` não impediu a volta numa das seeds, e no par encadeado o pré-filtro do `Ψ` nem disparou ([hipótese](../../docs/hipotese-stocfl-divisao-cfl.md), seção 14). Resultados em `logs/resultados-divisao-cfl-classes.json.gz`. A cópia executada foi apagada (D-068); o notebook dessa versão está no histórico do git.
-
-**Grade no MNIST com rótulos Dirichlet (D-064 a D-067).** São 80 execuções: `--dirichlet_alpha` 0.5 e 1.0, `n = 240`, `τ` = 0.8 e 0.84683, seeds 0 a 4, 50 rodadas e as 4 variantes. Com `τ = 0.84683`, as três variantes melhoram a acurácia ponderada em todas as seeds, mas pouco: o *cannot-link* sobe de 0,913 para 0,922 com `α = 0.5`, fragmentando os clusters, e o `reanchor` sobe de 0,904 para 0,908 com `α = 1.0`, com menos clusters. Com `τ = 0.8`, nada muda ([hipótese](../../docs/hipotese-stocfl-divisao-cfl.md), seção 15). O notebook [notebooks/divisao-cfl/grade-mnist.ipynb](notebooks/divisao-cfl/grade-mnist.ipynb), que roda aberto da raiz do repositório, desta pasta ou de `logs/`, lê as execuções do registro do orquestrador (`logs/orquestracao-dir/execucoes-dir.json`), grava `logs/resultados-divisao-cfl-dirichlet.json.gz` e apaga os logs. Com `DADOS_JSON = True`, só lê o JSON. Ele mostra a tabela de resumo, a evolução por rodada da acurácia ponderada, do ARI contra o gabarito Ward, do nº de clusters e do maior cluster, os valores finais por seed, o critério do CFL nas execuções sem divisão e as divisões, voltas e bloqueios. Cópia executada em `logs/notebooks-executados/divisao-cfl-grade-mnist-executado.ipynb`.
-
-**Grade no CIFAR-100 com rótulos Dirichlet, 5 seeds (D-072, D-073, D-083, D-084).** O notebook [notebooks/divisao-cfl/grade-cifar100.ipynb](notebooks/divisao-cfl/grade-cifar100.ipynb) junta os JSONs `logs/resultados-divisao-cfl-cifar100.json.gz` (o `nosplit` das seeds 0 a 2), `logs/resultados-eps-cifar100.json.gz` (as outras variantes das seeds 0 a 2, com `ε` 0.4818 e 0.3377) e `logs/resultados-seeds34-cifar100.json.gz` (seeds 3 e 4), sem rodar nada. Ele mostra o resumo da nota (cluster − global ponderadas, rodadas 41 a 50) por cenário e variante, a evolução por rodada, os valores finais por seed e as divisões, voltas e bloqueios. A nota é negativa em todas as execuções. Com `τ = 0.4426`, o `reanchor` supera o `nosplit` nas 5 seeds dos dois `α`, e o `cannot_link` fica abaixo dele. Com `τ = 0.5847`, as variantes empatam. Cópia executada em `logs/notebooks-executados/divisao-cfl-grade-cifar100-executado.ipynb`.
-
-**Convergência no CIFAR-100 (D-086 a D-090).** Para ver quando o global e os clusters convergem (com 50 rodadas e 3 épocas, o global ainda sobe na rodada 50), o `reanchor` rodou nos mesmos 4 cenários, só na seed 0, com 100 rodadas e 5 épocas. O treino divergiu nos 4 jobs, entre as rodadas 42 e 89 (`logs/resultados-conv100-cifar100.json.gz`). Com 3 épocas (D-088), que mantêm os `ε` da D-073 válidos, nenhum divergiu. O global não convergiu em 100 rodadas (0,21 na rodada 100, ainda subindo ~0,8 ponto a cada 10 rodadas), e com `α` 0.5 o cluster alcança o global nas rodadas 91 a 100. Resultados em `logs/resultados-conv100e3-cifar100.json.gz`. Com 200 rodadas (D-089, cada job na máquina da D-088), o global chega a 0,25–0,26 e ainda sobe; a nota fica positiva no fim, mas por causa dos clientes sozinhos, não da divisão, e o critério do CFL para de disparar depois da rodada ~160. Resultados em `logs/resultados-conv200-cifar100.json.gz`. O `nosplit` com 200 rodadas nos mesmos 4 cenários e máquinas (D-090) mostra que a nota positiva do fim aparece também sem divisão; a divisão acrescenta no máximo +0,008 (`α` 0.5, `τ` 0.4426) nas rodadas 191 a 200. Resultados em `logs/resultados-conv200ns-cifar100.json.gz`. O notebook [notebooks/divisao-cfl/convergencia-cifar100.ipynb](notebooks/divisao-cfl/convergencia-cifar100.ipynb) lê os quatro JSONs e mostra a nota de 10 em 10 rodadas, a diferença para o `nosplit` e quanto os `ε` da D-073 disparariam nas rodadas finais ([guia](../../docs/guia.md), 4.11).
-
-**Grade de 200 rodadas no CIFAR-100 (D-091), abortada em 2026-11-20 22:57 com 9 de 24 jobs.** Compara as 4 variantes nos 4 cenários, com as seeds 0 e 1, para escolher a estratégia de divisão. O critério é a diferença pareada para o `nosplit` da mesma seed e máquina na acurácia ponderada do cluster, nas rodadas 191 a 200. A seed 0 do `reanchor` e do `nosplit` vem das D-089 e D-090. Os 9 jobs completos estão em `logs/resultados-grade200-cifar100.json.gz`, e os logs foram apagados ([guia](../../docs/guia.md), 4.11).
-
-**Grade no CIFAR-100 com rótulos Dirichlet (D-071, D-072).** São 72 execuções do `--dataset cifar100`: `n = 240`, 50 rodadas, `α` 0.5 e 1.0, `τ` = 0.4426, 0.5847 e 0.7269, seeds 0 a 2 e as 4 variantes. O critério do CFL não disparou em nenhuma, porque os `ε` calibrados pelo método da D-064 ficaram fora do alcance; com `τ = 0.7269`, nenhum cliente se juntou a outro. Quase todo cliente fica sozinho, e os modelos de cluster perdem para o global ([hipótese](../../docs/hipotese-stocfl-divisao-cfl.md), seção 16). Resultados em `logs/resultados-divisao-cfl-cifar100.json.gz`; os logs foram apagados. Ainda não há notebook que leia esse JSON.
-
-### Mini cenário determinístico: o centro atrai (hipótese 3.3)
-
-O notebook [notebooks/divisao-cfl/centro-atrai.ipynb](notebooks/divisao-cfl/centro-atrai.ipynb) testa a seção 3.3 da [hipótese da divisão](../../docs/hipotese-stocfl-divisao-cfl.md) sem treino, dados ou sorteio (D-070): cada cenário é uma matriz de cossenos entre os `ψ` escrita à mão, os `ψ` saem dela por Cholesky, o calendário de participação é fixo, e a fusão roda no `fundir_clusters` real do `ServidorStoCFL`. Ele confere o cosseno dos centros contra a fórmula `s̄/√(ρ_C·ρ_E)` e uma segunda execução contra a primeira.
-
-- **Cenários:** E1 (o caso da proposta: `cos(A,B) = cos(B,C) = 0,9`, `cos(A,C) = 0,7`, `τ = 0.8`; C entra com 0,821), E2 (nenhum par acima de `τ = 0.5`; C entra com 0,557), E3 (bola de neve: um cluster de 12 clientes com `ρ = 0,281` aceita um cliente com cosseno 0,30 com todos) e E4 (controle: cosseno 0,6, C não entra).
-- **Figuras (Plotly):** matriz de cossenos, `ψ` na esfera com os centros, barras do que a regra por pares e a do centro comparam, partição por rodada, o mapa `s̄` × `ρ` e a tabela-resumo.
-- Use o kernel `.venv` da raiz e abra o notebook a partir desta pasta, da raiz ou de `logs/`. Roda em segundos, sem GPU. Não gera JSON nem logs; é versionado sem saídas.
+```
+@article{zeng2023stochastic,
+  title={Stochastic clustered federated learning},
+  author={Zeng, Dun and Hu, Xiangjing and Liu, Shiyu and Yu, Yue and Wang, Qifan and Xu, Zenglin},
+  journal={arXiv preprint arXiv:2303.00897},
+  year={2023}
+}
+```

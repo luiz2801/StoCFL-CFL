@@ -12,8 +12,8 @@ cfl_stocfl/
 ├── docs/                               # artigos, guia técnico, decisões, relatórios e planos
 ├── projetos/                           # um subprojeto por algoritmo/implementação
 │   ├── clustered-federated-learning/   # CFL original de Sattler et al. (notebook Jupyter)
-│   ├── clusterizacao-fl/               # StoCFL, CFL e StoCFL + CFL tardio num pacote só, com um pipeline (FedLab)
-│   └── StoCFL/                         # logs e notebooks dos estudos, sem código
+│   ├── StoCFL/                         # StoCFL, CFL e StoCFL + CFL tardio num pacote só (stocfl/), com um pipeline (FedLab)
+│   └── algoritmos/                     # logs e notebooks dos estudos, sem código
 ├── apresentações/                      # slides em LaTeX (Beamer) do CFL e do StoCFL
 ├── requirements.txt                    # dependências do ambiente único (.venv)
 └── .venv/                              # ambiente virtual Python 3.12 único, com tudo para rodar os projetos
@@ -24,8 +24,8 @@ cfl_stocfl/
 | Projeto | Algoritmo | Como executar | Situação |
 |---|---|---|---|
 | [clustered-federated-learning](projetos/clustered-federated-learning/) | CFL, divisivo, com PyTorch | Notebook `clustered_federated_learning.ipynb` | Funciona; algoritmo corrigido para seguir o artigo (ver guia, seção 3.10) |
-| [clusterizacao-fl](projetos/clusterizacao-fl/) | StoCFL (aglomerativo, com FedLab 1.2.1), CFL isolado e StoCFL + CFL tardio, sobre o mesmo servidor | `python pipelines/executar_pipeline.py --cenario stocfl \| cfl \| stocfl_cfl_tardio` | Os três cenários rodam, e o algoritmo foi corrigido para seguir o artigo (ver guia, seção 4.16). Tem dropout com retorno opcional (`--drop`; guia, seção 4.1), rótulos non-IID por Dirichlet (`--dirichlet_alpha`) ou por grupos de classes com gabarito (`--label_groups`), e a divisão pelo CFL (D-058, D-097, D-098). O efeito do dropout foi medido (guia, seção 4.11; [relatório do dropout](docs/relatorio-dropout.md)). Reorganizado em pacote, com nomes em português, na D-103: o resultado é idêntico bit a bit ao dos scripts antigos (guia, seção 4.11) |
-| [StoCFL](projetos/StoCFL/) | Logs e notebooks dos estudos | Notebooks em `projetos/StoCFL/notebooks/` | Sem código desde a D-103; os dados (`datasets/`) ficam na raiz do repositório desde a D-116; os notebooks leem os logs de `logs/` ou os JSONs de resultados (política 7) |
+| [StoCFL](projetos/StoCFL/) | StoCFL (aglomerativo, com FedLab 1.2.1), CFL isolado e StoCFL + CFL tardio, sobre o mesmo servidor | `python pipelines/executar_pipeline.py --cenario stocfl \| cfl \| stocfl_cfl_tardio` | Os três cenários rodam, e o algoritmo foi corrigido para seguir o artigo (ver guia, seção 4.16). Tem dropout com retorno opcional (`--drop`; guia, seção 4.1), rótulos non-IID por Dirichlet (`--dirichlet_alpha`) ou por grupos de classes com gabarito (`--label_groups`), e a divisão pelo CFL (D-058, D-097, D-098). O efeito do dropout foi medido (guia, seção 4.11; [relatório do dropout](docs/relatorio-dropout.md)). Reorganizado em pacote, com nomes em português, na D-103: o resultado é idêntico bit a bit ao dos scripts antigos (guia, seção 4.11) |
+| [algoritmos](projetos/algoritmos/) | Logs e notebooks dos estudos | Notebooks em `projetos/algoritmos/notebooks/` | Sem código desde a D-103; os dados (`datasets/`) ficam na raiz do repositório desde a D-116; os notebooks leem os logs de `logs/` ou os JSONs de resultados (política 7) |
 
 ## Ambiente
 
@@ -47,7 +47,7 @@ Este repositório parte de trabalhos de outros autores, que aqui são estudados 
 | Projeto | Autoria original | Origem | Licença |
 |---|---|---|---|
 | `projetos/clustered-federated-learning/` (CFL) | Felix Sattler (Fraunhofer HHI; commits também como `felisat`), com Klaus-Robert Müller e Wojciech Samek, autores do artigo *Clustered Federated Learning: Model-Agnostic Distributed Multi-Task Optimization under Privacy Constraints* ([arXiv:1910.01991](https://arxiv.org/abs/1910.01991)) | Repositório [felisat/clustered-federated-learning](https://github.com/felisat/clustered-federated-learning), de 2020 | MIT, segundo o mantenedor deste repositório. **A origem dessa informação precisa ser confirmada:** o repositório original não tem arquivo de licença, e o README dele não menciona licença (verificado em 2026-11-04). Sem o texto, o aviso de copyright não pode ser acrescentado aqui. |
-| `projetos/clusterizacao-fl/` (StoCFL; antes `projetos/StoCFL/`) | Dun Zeng, Xiangjing Hu, Shiyu Liu, Yue Yu, Qifan Wang e Zenglin Xu, autores do artigo *StoCFL* ([arXiv:2303.00897](https://arxiv.org/abs/2303.00897)). Os commits originais são de Dun Zeng e de `Zed`/`zed`. | Código publicado pelos autores (URL não registrado) | MIT, Copyright (c) 2023 Dun Zeng ([LICENSE](projetos/clusterizacao-fl/LICENSE)) |
+| `projetos/StoCFL/` (StoCFL; antes `projetos/clusterizacao-fl/`, D-119) | Dun Zeng, Xiangjing Hu, Shiyu Liu, Yue Yu, Qifan Wang e Zenglin Xu, autores do artigo *StoCFL* ([arXiv:2303.00897](https://arxiv.org/abs/2303.00897)). Os commits originais são de Dun Zeng e de `Zed`/`zed`. | Código publicado pelos autores (URL não registrado) | MIT, Copyright (c) 2023 Dun Zeng ([LICENSE](projetos/StoCFL/LICENSE)) |
 
 - **Código de terceiros:** o StoCFL original trazia o FedScale, o LEAF (com o adaptador do FedLab) e o Faster R-CNN adaptado por Jianwei Yang, que **foram removidos na D-103** (nenhum cenário os usava); continuam no histórico do git, com as licenças originais.
 - **Modificações neste repositório** (feitas por `luiz2801`, a partir de 2026-11-04): documentação em `docs/`, diagramas Mermaid de cada algoritmo, `CLAUDE.md`, as correções do CFL e do StoCFL para seguir o texto dos artigos (D-014 em [docs/decisoes.md](docs/decisoes.md)), o dropout com retorno, a divisão pelo CFL no StoCFL, a reorganização do StoCFL em pacote com um pipeline (D-103) e as mudanças que vierem nos algoritmos. O que não está listado aqui continua sendo obra dos autores originais.
@@ -56,10 +56,10 @@ Este repositório parte de trabalhos de outros autores, que aqui são estudados 
 
 Este repositório usa a licença **MIT** ([LICENSE](LICENSE)), Copyright (c) 2026 luiz2801. O texto do copyright pode ser ajustado pelo mantenedor, por exemplo para o nome completo.
 
-Os subprojetos são MIT e mantêm o aviso de copyright dos autores originais: `clusterizacao-fl` (código de Dun Zeng) tem arquivo `LICENSE` próprio. O CFL (Felix Sattler) é MIT segundo o mantenedor, mas não tem arquivo `LICENSE` aqui nem no repositório original (ver a tabela de créditos). A MIT exige manter o aviso de copyright nas cópias e modificações, então não remova os arquivos `LICENSE`.
+Os subprojetos são MIT e mantêm o aviso de copyright dos autores originais: `StoCFL` (código de Dun Zeng) tem arquivo `LICENSE` próprio. O CFL (Felix Sattler) é MIT segundo o mantenedor, mas não tem arquivo `LICENSE` aqui nem no repositório original (ver a tabela de créditos). A MIT exige manter o aviso de copyright nas cópias e modificações, então não remova os arquivos `LICENSE`.
 
 ## Documentação por diretório
 
 - [docs/](docs/README.md): artigos e guia técnico
 - [projetos/](projetos/README.md): visão dos projetos
-- [projetos/clusterizacao-fl/](projetos/clusterizacao-fl/README.md): como rodar os três cenários, a estrutura do pacote e o mapa dos nomes antigos
+- [projetos/StoCFL/](projetos/StoCFL/README.md): como rodar os três cenários, a estrutura do pacote e o mapa dos nomes antigos

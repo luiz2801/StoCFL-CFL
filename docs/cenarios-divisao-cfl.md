@@ -1,6 +1,6 @@
 # Cenários dos smoke tests da divisão pelo CFL
 
-Explica os três cenários usados para testar a [hipótese da divisão](hipotese-stocfl-divisao-cfl.md): **tudo fundido**, **um encadeamento** e **controle**. Cada um foi rodado nas duas partições do MNIST, nos grupos de classes (o padrão de testes desde a [D-061](decisoes.md)) e na rotação. Os números vêm dos smoke tests de 2026-11-12 (seções 13 e 14 da hipótese; [D-058](decisoes.md) a D-061). Os gráficos estão no notebook [notebooks/divisao-cfl/grade-mnist.ipynb](../projetos/StoCFL/notebooks/divisao-cfl/grade-mnist.ipynb), em especial na linha do tempo da evolução dos clusters (D-062).
+Explica os três cenários usados para testar a [hipótese da divisão](hipotese-stocfl-divisao-cfl.md): **tudo fundido**, **um encadeamento** e **controle**. Cada um foi rodado nas duas partições do MNIST, nos grupos de classes (o padrão de testes desde a [D-061](decisoes.md)) e na rotação. Os números vêm dos smoke tests de 2026-11-12 (seções 13 e 14 da hipótese; [D-058](decisoes.md) a D-061). Os gráficos estão no notebook [notebooks/divisao-cfl/grade-mnist.ipynb](../projetos/algoritmos/notebooks/divisao-cfl/grade-mnist.ipynb), em especial na linha do tempo da evolução dos clusters (D-062).
 
 ## 1. O que é comum aos três
 
