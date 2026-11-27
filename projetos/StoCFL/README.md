@@ -1,6 +1,6 @@
-# StoCFL: dados, logs e notebooks dos estudos
+# StoCFL: logs e notebooks dos estudos
 
-Esta pasta guarda o que **não é código** dos experimentos de aprendizado federado com clusterização: os datasets e as partições dos clientes, os logs das execuções e os notebooks dos estudos. **O código está em [projetos/clusterizacao-fl/](../clusterizacao-fl/README.md)** (D-103), que roda o StoCFL, o CFL e o StoCFL + CFL tardio por um só ponto de entrada. Os dados e os logs ficam aqui, e não junto do código, porque ocupam centenas de GB e porque os orquestradores, os vigias e as cópias nas máquinas remotas usam estes caminhos.
+Esta pasta guarda o que **não é código** dos experimentos de aprendizado federado com clusterização: os logs das execuções e os notebooks dos estudos. Os datasets e as partições dos clientes ficam em [datasets/](../../datasets/README.md), na raiz do repositório (D-116). **O código está em [projetos/clusterizacao-fl/](../clusterizacao-fl/README.md)** (D-103), que roda o StoCFL, o CFL e o StoCFL + CFL tardio por um só ponto de entrada. Os logs ficam aqui, e não junto do código, porque ocupam dezenas de GB e porque os orquestradores, os vigias e as cópias nas máquinas remotas usam este caminho.
 
 > **Origem.** O StoCFL é o código de Dun Zeng et al. (artigo [arXiv:2303.00897](https://arxiv.org/abs/2303.00897)), **modificado neste repositório** para seguir o texto do artigo: modelo global por FedAvg, `Ψ` como gradiente normalizado na âncora, centro do cluster com todos os membros, modelos de cluster em `ω₀` e limiar estrito. **Com isso, os resultados ficam abaixo das tabelas publicadas**, que parecem ter vindo do código original. Detalhes no [guia técnico](../../docs/guia.md), seções 4.12 e 4.16. A licença (MIT, Dun Zeng) e a citação estão no [README do projeto](../clusterizacao-fl/README.md).
 
@@ -10,7 +10,6 @@ Esta pasta guarda o que **não é código** dos experimentos de aprendizado fede
 
 ```
 projetos/StoCFL/
-├── datasets/    # datasets baixados (mnist, cifar, cifar100) e partições dos clientes (rotated_*): ignorado pelo git
 ├── logs/        # logs das execuções (runs-split-*), JSONs de resultados, orquestradores e cópias executadas dos notebooks: ignorado pelo git
 └── notebooks/   # notebooks dos estudos, por tema (índice em notebooks/README.md)
 ```
@@ -47,7 +46,7 @@ O notebook [notebooks/dropout/clusterizacao.ipynb](notebooks/dropout/clusterizac
 - **Resultado da execução de 2026-11-09** (120 execuções, 205 min): o ARI final foi 1,0 e o nº de clusters foi `k` em todas, com e sem dropout, então o dropout só **atrasou** a rodada estável (que é a 1ª rodada com cobertura de 100%): de 1 para ~11 com `m` = 100% e de ~10 para ~14 com `m` = 50%. A grade não mostra se o dropout piora a partição final, porque em 50 rodadas todo cliente foi observado. Números e limites no [guia](../../docs/guia.md), seção 4.11 (D-037), e a comparação com a grade com treino no [relatório do dropout](../../docs/relatorio-dropout.md).
 - **Para ver os gráficos sem rodar a grade**, execute o notebook desta pasta com todas as células e `DADOS_JSON = True` (célula 1): ele lê o JSON, não precisa dos logs e leva segundos, e mostra as 12 figuras interativas e as tabelas (D-038, D-039). A cópia executada `logs/teste-dropout-executado.ipynb` foi apagada (D-068).
 - A última célula grava `logs/resultados-dropout.json` (~13 MB) com os parâmetros, as métricas finais e por rodada de cada execução, as tabelas de resumo, as matrizes de confusão somadas nas seeds e os **dados brutos de cada execução**, que bastam para replotar sem os logs: o cluster de cada cliente em cada rodada, os clientes sorteados e os indisponíveis por rodada e os cossenos entre os clusters da última rodada. Com `DADOS_JSON = True` o notebook lê esse arquivo no lugar dos logs e não grava nada. Sem as pastas de logs e com o JSON desta grade já gravado, o notebook **para com um aviso** em vez de rodar a grade de novo (`REEXECUTAR = True` força a nova execução). Como `logs/` é ignorado pelo git, a cópia versionada é a compactada em `docs/resultados/resultados-dropout.json.gz` (D-041); para restaurá-lo, `gunzip -c docs/resultados/resultados-dropout.json.gz > projetos/StoCFL/logs/resultados-dropout.json`, a partir da raiz.
-- `datasets/rotated_*/` e `logs/` são ignorados pelo git. O notebook é versionado **sem saídas de execução**.
+- `datasets/rotated_*/` (na raiz do repositório) e `logs/` são ignorados pelo git. O notebook é versionado **sem saídas de execução**.
 
 ### Efeito do dropout no aprendizado, com rótulos non-IID (Dirichlet)
 
@@ -74,7 +73,7 @@ O notebook [notebooks/fracao-clientes.ipynb](notebooks/fracao-clientes.ipynb) ro
 - Use o kernel `.venv` da raiz (ver o [README da raiz](../../README.md#ambiente)) e abra o notebook a partir desta pasta.
 - Na primeira execução, o MNIST é baixado em `datasets/mnist/` e as partições rotacionadas são gravadas em `datasets/rotated_mnist_240_<seed>/` (`k = 4`) e `datasets/rotated_mnist_240_<seed>_k<k>/` (outros `k`) (~900 MB por seed e por `k`).
 - Execuções concluídas são reaproveitadas, a menos que `REEXECUTAR = True`. O pipeline atual não grava o `psi.pkl` (D-103), então cada execução ocupa poucos MB.
-- `datasets/mnist/`, `datasets/rotated_*/` e `logs/` são ignorados pelo git.
+- `datasets/mnist/` e `datasets/rotated_*/` (na raiz do repositório) e `logs/` são ignorados pelo git.
 
 ### Busca de τ
 

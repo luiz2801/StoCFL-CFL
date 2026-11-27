@@ -1,7 +1,7 @@
 """Caminhos usados pelo projeto: um lugar só, que não depende do diretório de trabalho.
 
-Os dados brutos, as partições dos clientes e os logs das execuções ficam em `projetos/StoCFL/` (D-103), fora do
-código, porque ocupam centenas de GB e porque os orquestradores e as máquinas remotas usam esses caminhos.
+Os dados brutos e as partições dos clientes ficam em `datasets/`, na raiz do repositório (D-116), e os logs das
+execuções em `projetos/StoCFL/logs/` (D-103), fora do código, porque ocupam centenas de GB.
 
 Para guardar em outro lugar, defina as variáveis de ambiente `CLUSTERIZACAO_FL_DADOS` e `CLUSTERIZACAO_FL_LOGS`.
 """
@@ -12,10 +12,10 @@ from pathlib import Path
 RAIZ_DO_PROJETO = Path(__file__).resolve().parents[1]
 # raiz do repositório git (cfl_stocfl/)
 RAIZ_DO_REPOSITORIO = RAIZ_DO_PROJETO.parents[1]
-# projetos/StoCFL/: dados, logs e notebooks dos estudos
+# projetos/StoCFL/: logs e notebooks dos estudos
 DIR_ESTUDOS = RAIZ_DO_REPOSITORIO / "projetos" / "StoCFL"
 
-DIR_DADOS = Path(os.environ.get("CLUSTERIZACAO_FL_DADOS", DIR_ESTUDOS / "datasets"))
+DIR_DADOS = Path(os.environ.get("CLUSTERIZACAO_FL_DADOS", RAIZ_DO_REPOSITORIO / "datasets"))
 DIR_LOGS = Path(os.environ.get("CLUSTERIZACAO_FL_LOGS", DIR_ESTUDOS / "logs"))
 
 

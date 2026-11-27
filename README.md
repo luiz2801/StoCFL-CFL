@@ -8,11 +8,12 @@ Para a explicação detalhada dos algoritmos, das funções, dos bugs conhecidos
 
 ```
 cfl_stocfl/
+├── datasets/                           # datasets baixados e partições dos clientes (ignorado pelo git, exceto o README; D-116)
 ├── docs/                               # artigos, guia técnico, decisões, relatórios e planos
 ├── projetos/                           # um subprojeto por algoritmo/implementação
 │   ├── clustered-federated-learning/   # CFL original de Sattler et al. (notebook Jupyter)
 │   ├── clusterizacao-fl/               # StoCFL, CFL e StoCFL + CFL tardio num pacote só, com um pipeline (FedLab)
-│   └── StoCFL/                         # dados (datasets/), logs e notebooks dos estudos, sem código
+│   └── StoCFL/                         # logs e notebooks dos estudos, sem código
 ├── apresentações/                      # slides em LaTeX (Beamer) do CFL e do StoCFL
 ├── requirements.txt                    # dependências do ambiente único (.venv)
 └── .venv/                              # ambiente virtual Python 3.12 único, com tudo para rodar os projetos
@@ -24,7 +25,7 @@ cfl_stocfl/
 |---|---|---|---|
 | [clustered-federated-learning](projetos/clustered-federated-learning/) | CFL, divisivo, com PyTorch | Notebook `clustered_federated_learning.ipynb` | Funciona; algoritmo corrigido para seguir o artigo (ver guia, seção 3.10) |
 | [clusterizacao-fl](projetos/clusterizacao-fl/) | StoCFL (aglomerativo, com FedLab 1.2.1), CFL isolado e StoCFL + CFL tardio, sobre o mesmo servidor | `python pipelines/executar_pipeline.py --cenario stocfl \| cfl \| stocfl_cfl_tardio` | Os três cenários rodam, e o algoritmo foi corrigido para seguir o artigo (ver guia, seção 4.16). Tem dropout com retorno opcional (`--drop`; guia, seção 4.1), rótulos non-IID por Dirichlet (`--dirichlet_alpha`) ou por grupos de classes com gabarito (`--label_groups`), e a divisão pelo CFL (D-058, D-097, D-098). O efeito do dropout foi medido (guia, seção 4.11; [relatório do dropout](docs/relatorio-dropout.md)). Reorganizado em pacote, com nomes em português, na D-103: o resultado é idêntico bit a bit ao dos scripts antigos (guia, seção 4.11) |
-| [StoCFL](projetos/StoCFL/) | Dados, logs e notebooks dos estudos | Notebooks em `projetos/StoCFL/notebooks/` | Sem código desde a D-103; os notebooks leem os logs de `logs/` ou os JSONs de resultados (política 7) |
+| [StoCFL](projetos/StoCFL/) | Logs e notebooks dos estudos | Notebooks em `projetos/StoCFL/notebooks/` | Sem código desde a D-103; os dados (`datasets/`) ficam na raiz do repositório desde a D-116; os notebooks leem os logs de `logs/` ou os JSONs de resultados (política 7) |
 
 ## Ambiente
 

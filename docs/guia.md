@@ -27,6 +27,7 @@ Este guia explica os dois códigos de *Clustered Federated Learning* deste diret
 cfl_stocfl/
 ├── requirements.txt                    # dependências do ambiente único
 ├── .venv/                              # Python 3.12 único, com torch, fedlab etc.
+├── datasets/                           # datasets baixados e partições dos clientes (ignorado pelo git; D-116)
 ├── docs/
 │   ├── Clustered_Federated_Learning_...pdf # artigo do CFL (IEEE TNNLS, 2021)
 │   ├── StoCFL.pdf                      # artigo do StoCFL (Neural Networks, 2025)
@@ -51,8 +52,7 @@ cfl_stocfl/
     │   │   └── modelos/                    # MLPMnist, CNNCifar10, CNNCifar100
     │   ├── tests/                          # testes unittest (cenários, disponibilidade, Dirichlet, avaliação, cache de lotes)
     │   └── diagrama-*-stocfl.md            # diagramas do StoCFL (simples, atividades e sequência)
-    └── StoCFL/                         # dados, logs e notebooks dos estudos (sem código)
-        ├── datasets/                       # datasets baixados e partições dos clientes (ignorado pelo git)
+    └── StoCFL/                         # logs e notebooks dos estudos (sem código)
         ├── logs/                           # logs, JSONs de resultados e orquestradores (ignorado pelo git)
         └── notebooks/                      # notebooks dos estudos, por tema (D-085; índice em notebooks/README.md)
 ```
@@ -266,7 +266,7 @@ cd clustered-federated-learning
 jupyter notebook clustered_federated_learning.ipynb
 ```
 
-O EMNIST é baixado em `./EMNIST` (`root="."`).
+O EMNIST é baixado em `datasets/emnist/` (na raiz do repositório; `root="../../datasets/emnist"`, D-116). Antes da D-116, ia para `./EMNIST`, na pasta do notebook.
 
 ### 3.9 Fundamentos do artigo (por que o algoritmo funciona)
 
@@ -710,7 +710,7 @@ Avaliação: cada cluster amostrado é testado no conjunto de teste do grupo do 
 
 > **Nomes antigos nos registros desta seção.** As verificações e os resultados datados abaixo foram feitos com os scripts de antes da D-103 (`StoCFL-FCC+CFL.py` e `StoCFL-FCC+CFL-split.py`, `trainer.py`, `functional.py`...). Os resultados continuam valendo: o pipeline novo foi conferido contra o script antigo, bit a bit, nos três cenários (D-103; no fim desta seção). Os nomes de arquivos, funções e variáveis dos textos datados são os antigos; o [mapa](../projetos/clusterizacao-fl/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz cada um, e os comandos de `python StoCFL-FCC+CFL.py ...` valem como `python pipelines/executar_pipeline.py --cenario stocfl ...`.
 
-**Notebooks.** Ficam em `projetos/StoCFL/notebooks/`, por tema, com o índice em [notebooks/README.md](../projetos/StoCFL/notebooks/README.md) (D-085). Cada um acha a pasta `projetos/StoCFL/` subindo a partir da pasta de trabalho e passa a trabalhar nela, então roda aberto da própria pasta, da raiz do repositório ou de `logs/notebooks-executados/`. São versionados sem saídas, e as cópias executadas ficam em `projetos/StoCFL/logs/notebooks-executados/`, fora do git.
+**Notebooks.** Ficam em `projetos/StoCFL/notebooks/`, por tema, com o índice em [notebooks/README.md](../projetos/StoCFL/notebooks/README.md) (D-085). Cada um acha a pasta `projetos/StoCFL/` (a que tem `logs/` e `notebooks/`) subindo a partir da pasta de trabalho e passa a trabalhar nela; os dados vêm de `datasets/`, na raiz do repositório (D-116). Assim, roda aberto da própria pasta, da raiz do repositório ou de `logs/notebooks-executados/`. São versionados sem saídas, e as cópias executadas ficam em `projetos/StoCFL/logs/notebooks-executados/`, fora do git.
 
 ```bash
 cd projetos/clusterizacao-fl
@@ -718,7 +718,7 @@ cd projetos/clusterizacao-fl
     --n 200 --com_round 200 --num_per_round 20 --batch_size 50 \
     --lr 0.1 --epochs 5 --mu 0.05 --tau 0.5 --seed 0 \
     --dataset cifar --process 1
-# 1ª execução: --process 1 gera projetos/StoCFL/datasets/rotated_{dataset}_{n}_{seed}/
+# 1ª execução: --process 1 gera datasets/rotated_{dataset}_{n}_{seed}/ (na raiz do repositório)
 # execuções seguintes com o mesmo dataset/n/seed: --process 0
 ```
 
@@ -729,7 +729,7 @@ Observações de ambiente:
 - Testado com Python 3.12, torch 2.15, scikit-learn 1.9 e `fedlab==1.2.1`. O `.venv` da raiz tem tudo isso (`pip install -r requirements.txt` na raiz; torch 2.15.0 com CUDA, e o pipeline usa a GPU se houver). Rode com `../../.venv/bin/python` a partir de `projetos/clusterizacao-fl/`.
 - O pipeline usa GPU se `torch.cuda.is_available()`, e CPU caso contrário.
 - `--batch_size` e `--obbs` omitidos valem `None`, e os loaders usam o dataset inteiro como um único batch. Os outros argumentos sem default (`--n`, `--com_round`, `--num_per_round`, `--seed`) são obrigatórios na prática, e o `--cenario` é obrigatório.
-- Os dados e os logs ficam em `projetos/StoCFL/datasets/` e `projetos/StoCFL/logs/`, qualquer que seja o diretório de trabalho (`CLUSTERIZACAO_FL_DADOS` e `CLUSTERIZACAO_FL_LOGS` mudam o lugar).
+- Os dados ficam em `datasets/`, na raiz do repositório (D-116; antes, `projetos/StoCFL/datasets/`), e os logs em `projetos/StoCFL/logs/`, qualquer que seja o diretório de trabalho (`CLUSTERIZACAO_FL_DADOS` e `CLUSTERIZACAO_FL_LOGS` mudam o lugar).
 
 **Dropout com retorno (`--drop`).** Exemplo (não executado nesse tamanho; os testes abaixo usam `n` pequeno), a partir de `projetos/clusterizacao-fl/`, com 10% de chance de cair por rodada e ausências de 1 a 10 rodadas:
 

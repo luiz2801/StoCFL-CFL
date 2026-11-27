@@ -1,6 +1,6 @@
 # notebooks
 
-Os notebooks do StoCFL, agrupados por estudo (D-085). Todos acham a pasta `projetos/StoCFL/` (a que tem `datasets/` e `notebooks/`) sozinhos, subindo a partir da pasta de trabalho, e passam a trabalhar nela. Assim, rodam abertos desta pasta, da raiz do repositório ou de `logs/notebooks-executados/`, e os caminhos `logs/` e `datasets/` continuam relativos a `projetos/StoCFL/`. O kernel é o `.venv` da raiz.
+Os notebooks do StoCFL, agrupados por estudo (D-085). Todos acham a pasta `projetos/StoCFL/` (a que tem `logs/` e `notebooks/`) sozinhos, subindo a partir da pasta de trabalho, e passam a trabalhar nela. Assim, rodam abertos desta pasta, da raiz do repositório ou de `logs/notebooks-executados/`, e o caminho `logs/` continua relativo a `projetos/StoCFL/`. Os dados ficam em `datasets/`, na raiz do repositório (D-116): os notebooks que leem as partições usam `RAIZ / "datasets/..."`, com `RAIZ` a raiz do repositório (`PROJETO.parents[1]`). O kernel é o `.venv` da raiz.
 
 Os notebooks são versionados sem saídas. As cópias executadas, com as figuras, ficam em `logs/notebooks-executados/<estudo>-<nome>-executado.ipynb`, fora do git. Quem tem um JSON de resultados replota em segundos com `DADOS_JSON = True`, sem rodar nenhuma simulação (política 7). Os notebooks que lançam simulações (`dropout/` e `fracao-clientes`) chamam o pipeline `projetos/clusterizacao-fl/pipelines/executar_pipeline.py --cenario stocfl` e leem as pastas `logs/runs-split-...-nosplit-...` (D-103).
 

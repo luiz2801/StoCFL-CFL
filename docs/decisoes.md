@@ -1893,7 +1893,7 @@ Para cada decisão, a entrada segue este modelo:
   - **O que não mudou, de propósito:** os orquestradores e os vigias em `logs/orquestracao-dir/` e as cópias do script nas máquinas remotas continuam chamando o script antigo. As simulações da D-098 já terminaram, mas as próximas precisam apontar para o pipeline (backlog).
 - **Alternativas consideradas:**
   - Tudo dentro de `projetos/StoCFL/`: descartada pelo usuário, porque a pasta continuaria misturando código, dados e resultados.
-  - Mover também `datasets/`, `logs/` e `notebooks/`: descartada pelo usuário, porque quebra os orquestradores, os vigias e as cópias remotas, que usam caminhos fixos.
+  - Mover também `datasets/`, `logs/` e `notebooks/`: descartada pelo usuário, porque quebra os orquestradores, os vigias e as cópias remotas, que usam caminhos fixos. **Substituída em parte pela D-116 quanto ao `datasets/`**, que foi para a raiz; `logs/` e `notebooks/` continuam em `projetos/StoCFL/`.
   - Um arquivo por cenário, ou os dois: descartadas pelo usuário; um ponto de entrada só basta.
   - Argumentos em português, ou argumentos e pastas de log em português: descartadas pelo usuário, porque quebram os notebooks e a leitura dos logs antigos.
   - Nomes e comentários em inglês: descartada pelo usuário, que preferiu o idioma da documentação.
@@ -2047,3 +2047,23 @@ Para cada decisão, a entrada segue este modelo:
   - Média com o desvio entre as seeds nas tabelas: não feita; o usuário pediu só a média, e o desvio está nos gráficos do notebook.
   - Manter a seed 0 e avisar que a média é outra: descartada; o usuário pediu a média.
   - Calcular as métricas sobre a "partição média": não existe; a média vale para a métrica, como no notebook.
+
+## D-116: Mover `datasets/` para a raiz do repositório
+
+- **Data:** 2026-11-27
+- **Decidido por:** o usuário pediu: "os datasets estão dentro de StoCFL, acho que eles devem estar na raiz e os algoritmos o referenciam direto da raiz". Nas perguntas, escolheu não deixar link no lugar antigo, os notebooks com caminho relativo à raiz, o EMNIST do CFL em `datasets/` e a edição do notebook sujo só com a parte de Claude. **Claude:** os detalhes abaixo marcados como "Claude" (triviais e reversíveis).
+- **Contexto:** a D-103 deixou `datasets/` (199 GB) em `projetos/StoCFL/`, ao lado de `logs/` e `notebooks/`, e descartou movê-lo porque os orquestradores, os vigias e as cópias remotas usam caminhos fixos. Os dados são entrada compartilhada por todos os algoritmos (o pipeline, os notebooks e o CFL), e não pertencem a um estudo.
+- **Decisão:**
+  - **Pasta (usuário):** `datasets/` passa a ficar na raiz do repositório (`cfl_stocfl/datasets/`). O `mv` foi dentro do mesmo disco, então não copiou nada (282 entradas, 199 GB).
+  - **Pipeline (usuário):** `caminhos.DIR_DADOS` aponta para `<raiz>/datasets/`; `CLUSTERIZACAO_FL_DADOS` continua mudando o lugar. Os logs seguem em `projetos/StoCFL/logs/`.
+  - **Notebooks (usuário):** os que leem as partições (`varredura-tau-dirichlet`, `fracao-clientes`, `dropout/clusterizacao`, `dropout/treino`, `divisao-cfl/grade-mnist`) usam `RAIZ / "datasets/..."`, com `RAIZ` a raiz do repositório. Os nove notebooks passam a achar a pasta `projetos/StoCFL/` por `logs/` e `notebooks/` (antes, `datasets/` e `notebooks/`).
+  - **CFL original (usuário):** o notebook passa a baixar o EMNIST em `datasets/emnist/` (`root="../../datasets/emnist"`), no lugar de `./EMNIST` na pasta do notebook. Não havia EMNIST já baixado para mover.
+  - **Sem link no lugar antigo (usuário):** `projetos/StoCFL/datasets` não existe mais. Os scripts antigos de `logs/orquestracao-dir/` (que usam `./datasets/`, e já apontavam para o script removido na D-103) e as cópias das máquinas remotas não acham os dados sem ajuste. Nas remotas, defina `CLUSTERIZACAO_FL_DADOS` ou mova a pasta.
+  - **Git (Claude):** o `.gitignore` da raiz ignora `datasets/*` e versiona só `datasets/README.md` (antes ficava ignorado, junto com o resto, pelo `.gitignore` de `projetos/StoCFL/`, de onde saiu a linha `/datasets/*`). O README tem os caminhos relativos corrigidos.
+  - **Notebook com alterações não commitadas (usuário, Claude):** `cenarios-gabarito.ipynb` tinha 71 mil linhas de saídas sem commit; o commit leva só a troca da condição de busca da pasta, aplicada sobre o `HEAD`, e as saídas ficam na árvore de trabalho.
+  - **O que não mudou:** os algoritmos, os resultados e os logs; os `.pkl` das partições continuam legíveis. Os registros datados em `decisoes.md` e no guia que citam `projetos/StoCFL/datasets/` continuam como foram escritos.
+- **Alternativas consideradas:**
+  - Link simbólico `projetos/StoCFL/datasets -> ../../datasets`: descartada pelo usuário, para ter um só lugar; custo: os scripts antigos dos orquestradores deixam de achar os dados.
+  - Notebooks com `caminhos.DIR_DADOS`: descartada pelo usuário, que preferiu o caminho relativo à raiz em cada notebook; custo: eles ignoram `CLUSTERIZACAO_FL_DADOS`.
+  - Deixar o CFL original como estava: descartada pelo usuário.
+  - Mover também `logs/`: não pedido; fica como na D-103, por causa dos orquestradores e vigias.

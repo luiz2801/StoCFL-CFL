@@ -6,7 +6,7 @@ Os subprojetos do repositório. Cada um tem a sua própria pasta, e o README de 
 |---|---|---|---|
 | [clustered-federated-learning](clustered-federated-learning/) | CFL: clusterização divisiva de clientes em FL | Python, PyTorch, Jupyter | Felix Sattler et al. |
 | [clusterizacao-fl](clusterizacao-fl/) | StoCFL (clusterização estocástica e aglomerativa de clientes, com participação parcial), CFL isolado e StoCFL + CFL tardio, num pacote só com um pipeline | Python, PyTorch, FedLab 1.2.1 | Dun Zeng et al. (código original) |
-| [StoCFL](StoCFL/) | Dados, logs e notebooks dos estudos (sem código desde a D-103) | Jupyter, Plotly | — |
+| [StoCFL](StoCFL/) | Logs e notebooks dos estudos (sem código desde a D-103; os dados ficam em `datasets/`, na raiz, desde a D-116) | Jupyter, Plotly | — |
 
 ## Diagramas
 
@@ -19,4 +19,4 @@ O CFL e o StoCFL têm três diagramas Mermaid cada, em dois níveis de detalhe:
 
 ## Relação entre os projetos
 
-- `clustered-federated-learning` e `clusterizacao-fl` implementam os algoritmos de aprendizado federado com clusterização: o primeiro, o CFL original em notebook; o segundo, o StoCFL, o CFL e a combinação dos dois num pipeline. `StoCFL/` guarda os dados, os logs e os notebooks dos estudos. O guia em [../docs/guia.md](../docs/guia.md) compara os dois (seção 5).
+- `clustered-federated-learning` e `clusterizacao-fl` implementam os algoritmos de aprendizado federado com clusterização: o primeiro, o CFL original em notebook; o segundo, o StoCFL, o CFL e a combinação dos dois num pipeline. `StoCFL/` guarda os logs e os notebooks dos estudos, e os dados ficam em `datasets/`, na raiz do repositório. O guia em [../docs/guia.md](../docs/guia.md) compara os dois (seção 5).

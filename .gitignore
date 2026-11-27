@@ -4,5 +4,5 @@ __pycache__/
 .ipynb_checkpoints/
 saida-apresentacoes/
 projetos/StoCFL/logs/
-projetos/StoCFL/datasets/mnist/
-projetos/StoCFL/datasets/rotated_*/
+datasets/*
+!datasets/README.md

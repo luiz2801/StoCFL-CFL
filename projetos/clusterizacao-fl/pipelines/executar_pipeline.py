@@ -12,7 +12,7 @@ Exemplos (os argumentos são os do script antigo `StoCFL-FCC+CFL-split.py`; ver 
     # StoCFL + CFL tardio (o CFL só a partir da rodada --split_from, 20 por padrão)
     python executar_pipeline.py --cenario stocfl_cfl_tardio --eps1 0.0252 --eps2 0.2692 --split_from 20 ...
 
-Os dados vêm de `projetos/StoCFL/datasets/` e os logs vão para `projetos/StoCFL/logs/` (ver `clusterizacao_fl/caminhos.py`),
+Os dados vêm de `datasets/`, na raiz do repositório, e os logs vão para `projetos/StoCFL/logs/` (ver `clusterizacao_fl/caminhos.py`),
 qualquer que seja o diretório de onde o script é chamado.
 """
 import sys

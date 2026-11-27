@@ -63,10 +63,10 @@ Os caminhos não dependem do diretório de trabalho: `clusterizacao_fl/caminhos.
 
 | O quê | Onde | Para mudar |
 |---|---|---|
-| Datasets do torchvision e partições dos clientes | `projetos/StoCFL/datasets/` | variável `CLUSTERIZACAO_FL_DADOS` |
+| Datasets do torchvision e partições dos clientes | `datasets/`, na raiz do repositório | variável `CLUSTERIZACAO_FL_DADOS` |
 | Logs das execuções (`runs-split-rotated-...`) | `projetos/StoCFL/logs/` | variável `CLUSTERIZACAO_FL_LOGS` |
 
-Os dois ficam em `projetos/StoCFL/` (D-103), junto dos notebooks dos estudos, porque ocupam centenas de GB e os orquestradores e as máquinas remotas usam esses caminhos. O git ignora `datasets/` e `logs/`.
+Os dados ficam na raiz do repositório desde a D-116 (antes, em `projetos/StoCFL/datasets/`), e os logs continuam em `projetos/StoCFL/` (D-103), junto dos notebooks dos estudos, porque os orquestradores e as máquinas remotas usam esse caminho. O git ignora `datasets/` (menos o README) e `logs/`. Nas máquinas remotas, que ainda têm os dados em `projetos/StoCFL/datasets/`, aponte `CLUSTERIZACAO_FL_DADOS` para essa pasta ou mova-a para a raiz.
 
 ## Estrutura
 
@@ -97,7 +97,7 @@ projetos/clusterizacao-fl/
 
 ## Testes
 
-Rodam sem GPU, a partir desta pasta e com o `.venv` da raiz. Os do particionador Dirichlet precisam do MNIST em `projetos/StoCFL/datasets/mnist/` (sem ele, são pulados).
+Rodam sem GPU, a partir desta pasta e com o `.venv` da raiz. Os do particionador Dirichlet precisam do MNIST em `datasets/mnist/` (na raiz do repositório) (sem ele, são pulados).
 
 ```bash
 ../../.venv/bin/python -m unittest discover -s tests -t . -v
@@ -121,7 +121,7 @@ Os registros em `docs/decisoes.md`, os relatórios e os planos antigos citam os 
 | `datasets.py`: `BaseDataset`, `RotatedMNIST`, `RotatedCIFAR10Partitioner`, `CIFAR100Dirichlet`, `dirichlet_partition` | `dados/`: `ConjuntoDeDados`, `MNISTRotacionado`, `CIFAR10Rotacionado`, `CIFAR100Dirichlet` e `MNISTDirichlet`, `particionar_dirichlet` |
 | `LABEL_GROUPS`, `mixed_shards`, `pre_process_label_groups`, `pre_process_cifar10_label_groups`, `pre_process_superclass_groups` (no `-split.py`) | `dados/grupos_de_rotulos.py`: `GRUPOS_DE_CLASSES`, `fatias_misturadas`, `gerar_particoes_mnist`, `gerar_particoes_cifar10`, `gerar_particoes_cifar100` |
 | `models/`: `SimpleLinear`, `CNN_CIFAR10`, `CNN_CIFAR100` | `modelos/`: `MLPMnist`, `CNNCifar10`, `CNNCifar100` |
-| `./datasets/`, `./logs/` (relativos ao diretório de trabalho) | `caminhos.py`: `DIR_DADOS`, `DIR_LOGS` (absolutos) |
+| `./datasets/`, `./logs/` (relativos ao diretório de trabalho) | `caminhos.py`: `DIR_DADOS` (`<raiz>/datasets/`, D-116), `DIR_LOGS` (`projetos/StoCFL/logs/`), absolutos |
 
 **Removido** (D-103): `StoCFL-FCC.py`, `StoCFL-FEMNIST.py`, `fedscale/`, `leaf/`, `settings.py`, `config/`, `models/model.py`, os trainers e as partições de FEMNIST, Shifted MNIST, label skew e Hybrid, o código de MGDA do `functional.py` e o `requirements.txt` do StoCFL. A leitura dos `.pkl` gravados antes da reorganização continua funcionando (`dados/conjunto.py`).
 
