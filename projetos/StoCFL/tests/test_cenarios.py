@@ -49,6 +49,15 @@ class TestCenarios(unittest.TestCase):
             self.assertEqual(nome_da_pasta_de_logs(args, sufixo_do_cenario(args)),
                              "runs-split-rotated-mnist-n240-p240-seed0-lambda0.05-lg" + final)
 
+    def test_dirichlet_no_cifar10(self):
+        base = ["--cenario", "stocfl", "--n", "100", "--dataset", "cifar", "--dirichlet_alpha", "0.5", "--com_round", "5",
+                "--num_per_round", "100", "--seed", "0"]
+        args = ler_argumentos([*base, "--k", "1"])
+        self.assertEqual(sufixo_do_cenario(args), "_k1_a0.5")
+        for extra in (["--k", "2"], ["--k", "4", "--label_groups", "1"]):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                ler_argumentos([*base, *extra])
+
     def test_sufixo_dos_dados(self):
         args = ler_argumentos(["--cenario", "stocfl", "--n", "240", "--dataset", "cifar100", "--k", "20", "--label_groups", "1",
                                "--mix", "0.5", "--com_round", "5", "--num_per_round", "240", "--seed", "0"])

@@ -2151,3 +2151,31 @@ Para cada decisão, a entrada segue este modelo:
   - Gravar os índices sorteados em cada rodada: descartada por Claude, pelo tamanho; são recalculáveis.
   - Cortar o `n_i` ao tamanho da fatia, sem erro: descartada por Claude; mudaria a distribuição dos tamanhos sem aviso.
   - Pôr as funções da memória no `treino.py`, como no plano: descartada por Claude; num módulo sem torch, os testes rodam sem GPU e a validação dos argumentos as usa sem importar o treinador.
+
+## D-121: Simulação do StoCFL com clientes desbalanceados e memória limitada, com Monte Carlo do `τ` e do treino
+
+- **Data:** 2026-11-27
+- **Decidido por:** o usuário pediu "simule esse novo cenário [o da D-118 e da D-120], apenas StoCFL, com 4 seeds, `q` de 0,5 até 0,9, MNIST, CIFAR-10 e CIFAR-100 e Dirichlet non-IID de `α` = 0,5 e 1", nesta máquina e no esdras, com um Monte Carlo antes "para encontrar o `τ` ideal" e só esse `τ` na simulação. Nas perguntas, escolheu todos os itens de 1 a 9; os detalhes marcados "Claude" são parâmetros dos métodos escolhidos.
+- **Situação:** em preparação (código e orquestração).
+- **Contexto:** o limite de memória só age em quem tem mais imagens que o orçamento (339 no MNIST e 86 no CIFAR, com 520 KiB e metade para as imagens). Com `n = 240`, as fatias do MNIST por grupos têm no máximo ~189 imagens, e o limite nunca agiria nele. A partição do StoCFL sozinho não depende do treino (D-092), então o `τ` pode ser escolhido sem treino; o treino só muda a acurácia dos modelos.
+- **Decisão:**
+  1. **Clientes (usuário):** `n = 100`, todos em toda rodada. Nos grupos de classes, `--tam_min 50 --tam_max 400` (as fatias têm ≥ ~450 imagens com `q` ≥ 0,5). No Dirichlet, os tamanhos do próprio particionador, sem `--tam_min`/`--tam_max` (a menor fatia tem 50 imagens). Memória de 520 KiB, metade para as imagens, FedAvg ponderado (o padrão da D-120).
+  2. **Montagens (usuário):** grupos de classes com `q` ∈ {0,5; 0,6; 0,7; 0,8; 0,9} no MNIST (4 grupos), no CIFAR-10 (4 grupos) e no CIFAR-100 em 4 e em 20 grupos; Dirichlet com `α` ∈ {0,5; 1,0} no MNIST, no CIFAR-10 e no CIFAR-100. O Dirichlet do CIFAR-10 não existia e é implementado nesta decisão. Seeds 0 a 3. Antes de escolher, o usuário perguntou se o gabarito influencia o treino: o nº de grupos muda os dados (25 ou 5 classes por cliente no CIFAR-100), e o grupo de cada cliente só é usado para medir.
+  3. **Os dois modos do `Ψ` (usuário):** `--psi_dados inteiro` e `amostra`, cada um com o seu `τ`. São 160 configurações de grupos e 48 de Dirichlet, 208 no total.
+  4. **Monte Carlo do `τ` (usuário):** execuções reais do pipeline, sem treino (`--train 0`), 20 rodadas, 100 `τ ~ U[−0,5; 0,95]`, os mesmos nas 4 seeds. O `τ` de cada (montagem, `q` ou `α`, modo do `Ψ`) é o de maior ARI médio nas 4 seeds. Nos grupos, o gabarito é o grupo do cliente. No Dirichlet, pelo critério da última simulação (D-098, maior ARI médio contra um gabarito), contra o gabarito de Ward das proporções de classes de cada cliente, com o nº de grupos pela silhueta (D-046).
+  5. **Monte Carlo de `lr` e épocas (usuário):** um par por dataset (MNIST, CIFAR-10 e CIFAR-100), escolhido no Dirichlet `α = 0,5`, seed 0, `Ψ` inteiro, com o `τ` do item 4 e 50 rodadas. 40 sorteios, `lr` log-uniforme em [0,001; 0,2] e épocas em {1, 2, 3, 5}, lote 32 e `μ = 0,05`. A nota é a média de três métricas da classificação, nas rodadas 10, 20, 30, 40 e 50: acurácia, precisão e F1 do modelo do cluster de cada cliente, por classe, ponderadas pela distribuição de rótulos do cliente. Exige gravar a precisão por classe, que a avaliação não gravava.
+  6. **Simulação principal:** as 208 configurações × 4 seeds com o seu `τ`, o par `lr`/épocas do dataset, lote 32, `μ = 0,05` e 50 rodadas, com treino. As métricas que o usuário vai olhar: homogeneidade, ARI, se um par de clientes que deveria estar junto está junto, se um que deveria estar separado está separado, e a fragmentação dos grupos.
+  7. **Máquinas (usuário):** a local (wingman, A4000) e o esdras (gercom, 2070 SUPER).
+- **Alternativas consideradas:**
+  - `n = 240` com tamanhos de 20 a 180 (comparável às varreduras anteriores, mas sem corte no MNIST) e `n = 40` com tamanhos de 50 a 1.000: não escolhidas pelo usuário.
+  - Tamanhos de 20 a 50 no Dirichlet: não escolhida pelo usuário.
+  - Só o CIFAR-100 em 4 grupos, ou só em 20: o usuário escolheu os dois.
+  - Dirichlet só no MNIST e no CIFAR-100: o usuário pediu também o CIFAR-10.
+  - 50 `τ`, ou um simulador da fusão sobre os `Ψ` (D-046): não escolhidos pelo usuário.
+  - Os `τ` da D-072 (0,4426, 0,5847 e 0,7269) no Dirichlet, ou um Monte Carlo como o da D-071: não escolhidos pelo usuário.
+  - Um só `Ψ`: o usuário escolheu os dois.
+  - Treino da D-098 sem Monte Carlo (recomendado por Claude, porque as métricas de clusterização não dependem do treino e os parâmetros já vinham do Monte Carlo da D-071): o usuário escolheu o Monte Carlo de `lr` e épocas.
+  - Um par para tudo, ou um por montagem e `q` (~60 h): não escolhidos pelo usuário.
+  - Sortear no grupo com `q = 0,7`, ou nos dois cenários: não escolhidos.
+  - As faixas da D-071 (`lr` até 0,05), ou 80 sorteios: não escolhidas.
+  - Uma só nota (acurácia na última rodada, nas rodadas 41 a 50, ou o F1 sozinho): o usuário pediu a média das três a cada 10 rodadas. A precisão e o F1 dos pares de clientes não mudam com o `lr` (a partição não depende do treino) e não serviriam para escolher o par.

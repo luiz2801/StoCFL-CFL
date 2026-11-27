@@ -1,4 +1,4 @@
-"""Rótulos non-IID por Dirichlet: MNIST e CIFAR-100 sem rotação (um só grupo de teste, `k = 1`)."""
+"""Rótulos non-IID por Dirichlet: MNIST, CIFAR-10 e CIFAR-100 sem rotação (um só grupo de teste, `k = 1`)."""
 import os
 
 import numpy as np
@@ -49,6 +49,26 @@ class MNISTDirichlet(ParticionadorBase):
 
         mnist_teste = datasets.MNIST(self.root, train=False)
         conjunto = ConjuntoDeDados([para_tensor(x) for x, _ in mnist_teste], mnist_teste.targets)
+        torch.save(conjunto, os.path.join(self.dir, "test", "data0.pkl"))
+
+
+class CIFAR10Dirichlet(ParticionadorBase):
+    """CIFAR-10 sem rotação, com rótulos Dirichlet (D-121), no formato de `CIFAR100Dirichlet` e com a normalização dele."""
+
+    def gerar_particoes(self, n, alpha, seed, tamanho_minimo=50, tamanhos=None):
+        self.criar_pastas()
+        normalizar = transforms.Compose([transforms.ToTensor(), transforms.Normalize((0.5, 0.5, 0.5), (0.5, 0.5, 0.5))])
+        treino = datasets.CIFAR10(self.root, train=True, download=True)
+        particao = particionar_dirichlet(treino.targets, n, alpha, seed, tamanho_minimo, num_classes=10)
+        if tamanhos is not None:
+            particao = reduzir_ao_tamanho(particao, tamanhos, seed)
+        dados = [normalizar(x) for x, _ in treino]
+        for cid in range(n):
+            conjunto = ConjuntoDeDados([dados[i] for i in particao[cid]], [treino.targets[i] for i in particao[cid]])
+            torch.save(conjunto, os.path.join(self.dir, "train", "data{}.pkl".format(cid)))
+
+        teste = datasets.CIFAR10(self.root, train=False)
+        conjunto = ConjuntoDeDados([normalizar(x) for x, _ in teste], teste.targets)
         torch.save(conjunto, os.path.join(self.dir, "test", "data0.pkl"))
 
 

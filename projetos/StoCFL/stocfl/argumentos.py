@@ -43,7 +43,7 @@ def criar_parser():
     parser.add_argument("--label_groups", type=int, default=0)
     # com --label_groups: fração das amostras de cada cliente tirada do dataset inteiro (0 = grupos disjuntos, 1 = IID)
     parser.add_argument("--mix", type=float, default=0.0)
-    # MNIST ou CIFAR-100 sem rotação, rótulos Dirichlet(alpha) entre os clientes (exige k = 1)
+    # MNIST, CIFAR-10 ou CIFAR-100 sem rotação, rótulos Dirichlet(alpha) entre os clientes (exige k = 1)
     parser.add_argument("--dirichlet_alpha", type=float, default=None)
 
     # clientes desbalanceados (D-118): cada cliente fica com n_i ~ U{tam_min..tam_max} amostras da sua fatia
@@ -104,8 +104,9 @@ def validar(args):
             raise ValueError(mensagem)
 
     cifar100_ou_mnist = args.dataset in ("mnist", "cifar100")
-    exigir(cifar100_ou_mnist or args.k == 2 or (args.label_groups and args.k == len(GRUPOS_DE_CLASSES)),
-           "cifar só aceita k = 2 (ou k = 4 com --label_groups)")
+    exigir(cifar100_ou_mnist or args.k == 2 or (args.label_groups and args.k == len(GRUPOS_DE_CLASSES))
+           or (args.dirichlet_alpha is not None and args.k == 1),
+           "cifar só aceita k = 2 (ou k = 4 com --label_groups, ou k = 1 com --dirichlet_alpha)")
     exigir(args.n % args.k == 0, "n precisa ser divisível por k")
     exigir(0 <= args.drop < 1, "drop precisa estar em [0, 1)")
     exigir(args.drop_rounds >= 1, "drop_rounds precisa ser >= 1")
@@ -119,8 +120,8 @@ def validar(args):
     exigir(not args.label_groups or (args.dataset in ("mnist", "cifar") and args.k == len(GRUPOS_DE_CLASSES))
            or (args.dataset == "cifar100" and 20 % args.k == 0 and args.dirichlet_alpha is None),
            "label_groups precisa de mnist ou cifar com k = 4, ou de cifar100 com k divisor de 20")
-    exigir(args.dirichlet_alpha is None or (cifar100_ou_mnist and args.k == 1 and args.dirichlet_alpha > 0),
-           "dirichlet_alpha precisa de mnist ou cifar100, k = 1 e alpha > 0")
+    exigir(args.dirichlet_alpha is None or (args.k == 1 and args.dirichlet_alpha > 0 and not args.label_groups),
+           "dirichlet_alpha precisa de k = 1, alpha > 0 e não combina com --label_groups")
     exigir(args.dataset != "cifar100" or (args.dirichlet_alpha is not None) != bool(args.label_groups),
            "cifar100 precisa de --dirichlet_alpha ou de --label_groups, um dos dois")
     exigir(args.mix == 0 or (args.label_groups and 0 < args.mix <= 1), "mix precisa de --label_groups e 0 < mix <= 1")
