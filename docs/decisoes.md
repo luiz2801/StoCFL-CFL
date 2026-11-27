@@ -798,7 +798,7 @@ Para cada decisão, a entrada segue este modelo:
 - **Contexto:** o non-IID por Dirichlet da [D-044](#d-044-non-iid-por-dirichlet-puro-nos-rótulos-α--05-e-10-e-varredura-de-τ) precisa de um particionador e de uma flag no script, e o plano deixava quatro pendências. No teste global balanceado, um modelo de cluster especializado em poucas classes mede pior do que o global por construção (D-PRIDE, §7.5), e o recall por classe permite ponderar pela distribuição de rótulos do cluster.
 - **Decisão (do usuário):**
   - **P1:** acrescentar o recall por classe, mantendo a acurácia global. Perguntado, escolheu gravá-lo **sempre** (toda execução com `--train 1`), em chaves novas do `accuracy.pkl` (`cluster_recall` e `global_recall`), e não só com `--dirichlet_alpha`.
-  - **P2:** manter o FedAvg sem ponderação por tamanho (clientes de 51 a 709 amostras) e registrar (guia, 4.12 #10).
+  - **P2:** manter o FedAvg sem ponderação por tamanho (clientes de 51 a 709 amostras) e registrar (guia, 4.12 #10). *Substituída pela [D-118](#d-118-desenho-da-simulação-do-stocfl-com-clientes-desbalanceados-e-memória-limitada) (item 9) nas execuções novas: o FedAvg passa a ponderar pelas amostras usadas na rodada.*
   - **P4:** os nomes propostos: `--dirichlet_alpha`, pasta de dados `rotated_mnist_<n>_<seed>_k1_a<α>` e `-k1-a<α>` na pasta de logs.
   - **Particionador** como método de `RotatedMNIST` (`pre_process_dirichlet`), que grava os arquivos no mesmo formato, de modo que o `RotatedMNISTTrainer` e o `get_test_dataloader` não mudam.
 - **Decisão (de Claude, trivial e reversível):**
@@ -2082,7 +2082,7 @@ Para cada decisão, a entrada segue este modelo:
 ## D-118: Desenho da simulação do StoCFL com clientes desbalanceados e memória limitada
 
 - **Data:** 2026-11-27
-- **Decidido por:** o usuário, nas respostas às perguntas sobre o plano (itens 1 a 6). **Claude:** os itens 7 a 9 são propostas que ainda **esperam a confirmação do usuário** antes da implementação, porque mudam o comportamento do algoritmo (política 4).
+- **Decidido por:** o usuário, nas respostas às perguntas sobre o plano (todos os itens; os itens 7 e 8 foram propostos por Claude e confirmados, e a proposta do item 9 foi recusada e trocada).
 - **Situação:** vigente (só o desenho; a implementação ainda não foi feita).
 - **Contexto:** o usuário quer simular o StoCFL com clientes de datasets de tamanhos diferentes e com memória limitada: o cliente tem 520 KiB de memória e pode usar até 50% (260 KiB = 266.240 bytes) para os dados de treino, então a cada rodada ele amostra a parte do seu dataset que cabe nesse orçamento. Hoje o pipeline treina sempre com o dataset inteiro do cliente (`TreinadorClientes.obter_lotes`) e faz o FedAvg com pesos iguais (bug conhecido 10 do guia, seção 4.12; D-045).
 - **Decisão:**
@@ -2093,9 +2093,10 @@ Para cada decisão, a entrada segue este modelo:
   4. **Tamanhos por um gerador próprio, uniforme**: `n_i ~ U[tam_min, tam_max]`, tirados da fatia que a partição dá a cada cliente, o que mantém a distribuição de rótulos dele (e o gabarito do `--label_groups`).
   5. **`Ψ` das duas maneiras**, escolhidas por uma flag: (a) no dataset inteiro, com o gradiente acumulado em lotes que cabem no orçamento (o mesmo `Ψ` de hoje, a menos de ~1e-8); (b) só na amostra da rodada em que o cliente é observado.
   6. **FedAvg ponderado por `m_i`**, as amostras com que cada cliente treinou na rodada, no modelo global e no de cada cluster (o FedLab normaliza os pesos).
-  7. *(Proposta de Claude, a confirmar)* A mesma amostra da rodada serve aos dois treinos do cliente (cluster e global), como no dispositivo real.
-  8. *(Proposta de Claude, a confirmar)* O modo vale para as partições Dirichlet e `--label_groups`, sem a rotação, que não está em uso (D-061).
-  9. *(Proposta de Claude, a confirmar)* A ponderação por `m_i` só vale com o limite de memória ligado; desligado, o FedAvg continua com pesos iguais, e as execuções antigas ficam idênticas bit a bit.
+  6a. **Uma amostra por rodada:** o cliente carrega uma única amostra de até 266.240 bytes e treina todas as épocas locais só com ela. Ele não percorre o resto do dataset trocando o que está na memória (o que, com computação infinita, anularia o limite) nem sorteia uma amostra por época. O `Ψ` no dataset inteiro (item 5, maneira a) é a única exceção: é um gradiente, sem passo de treino, calculado uma vez por cliente.
+  7. A mesma amostra da rodada serve aos dois treinos do cliente (cluster e global), como no dispositivo real.
+  8. O modo vale para as partições Dirichlet e `--label_groups`, sem a rotação, que não está em uso (D-061).
+  9. **A ponderação vale sempre**, com ou sem o limite de memória: sem o limite, `m_i = n_i`, e o FedAvg pondera pelo tamanho do dataset. Isso substitui a P2 da D-045 (FedAvg sem ponderação, guia 4.12 #10) para todas as execuções novas. Com clientes do mesmo tamanho o resultado não muda (os pesos normalizados são todos `1/m`), mas as execuções Dirichlet antigas (clientes de 51 a 709 amostras) deixam de ser reproduzíveis com o código novo, salvo pelo histórico do git.
 - **Alternativas consideradas:**
   - Contar a imagem como o float32 que o pipeline guarda (3.136 B no MNIST, 84 imagens; 12.288 B no CIFAR, 21 imagens): descartada pelo usuário; é quatro vezes mais restritivo que o dispositivo.
   - Contar o rótulo (1 B a mais): descartada pelo usuário; não muda o número de imagens (339 e 86).
@@ -2104,6 +2105,10 @@ Para cada decisão, a entrada segue este modelo:
   - Escolher uma só maneira de calcular o `Ψ`: descartada pelo usuário, que vai rodar as duas.
   - Pesos iguais no FedAvg, com ou sem flag para ponderar: descartada pelo usuário; o cliente que treinou com mais dados na rodada deve pesar mais.
   - Ponderar por `n_i`, o tamanho do dataset inteiro: descartada pelo usuário; o cliente treinou só com `m_i`.
+  - Ponderar só com o limite de memória ligado, mantendo as execuções antigas idênticas (proposta de Claude): descartada pelo usuário; a ponderação deve ocorrer sempre.
+  - Uma amostra por época, ou percorrer o dataset inteiro em partes de 260 KiB: descartadas pelo usuário; com computação infinita, a segunda anularia o limite.
+  - Amostras independentes para o treino do cluster e o do global: descartada pelo usuário; o cliente veria o dobro de dados por rodada.
+  - Incluir a rotação: descartada pelo usuário; as partições por rotação não estão em uso.
 
 ## D-119: Separar o StoCFL e o CFL em diretórios próprios e renomear o diretório dos estudos
 
