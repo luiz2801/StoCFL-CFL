@@ -107,27 +107,27 @@ Intuição: o FedAvg converge para um ponto que é ótimo "em média". Se ali a 
 
 | Função/método | Linha | O que faz |
 |---|---|---|
-| `device` | [fl_devices.py:6](clustered-federated-learning/fl_devices.py#L6) | `"cuda"` se disponível, senão `"cpu"` (global). |
-| `train_op(model, loader, optimizer, epochs)` | [fl_devices.py:8](clustered-federated-learning/fl_devices.py#L8) | Treino SGD padrão com `CrossEntropyLoss`. Retorna a loss média da **última** época. |
-| `eval_op(model, loader)` | [fl_devices.py:25](clustered-federated-learning/fl_devices.py#L25) | Acurácia no loader. ⚠️ Chama `model.train()` em vez de `model.eval()` (inofensivo para a `ConvNet`, que não tem dropout/BN). |
-| `copy(target, source)` | [fl_devices.py:43](clustered-federated-learning/fl_devices.py#L43) | `target[k].data = source[k].data.clone()` para cada parâmetro (in-place no modelo). |
-| `subtract_(target, minuend, subtrahend)` | [fl_devices.py:47](clustered-federated-learning/fl_devices.py#L47) | `target = minuend − subtrahend` (usado para `dW = W − W_old`). |
-| `reduce_add_average(targets, sources)` | [fl_devices.py:51](clustered-federated-learning/fl_devices.py#L51) | Para cada `target`: `target += média(sources)`. É a agregação FedAvg sobre atualizações. |
-| `flatten(source)` | [fl_devices.py:57](clustered-federated-learning/fl_devices.py#L57) | Concatena todos os tensores de um dict de parâmetros em um vetor 1-D. |
-| `pairwise_angles(sources)` | [fl_devices.py:61](clustered-federated-learning/fl_devices.py#L61) | Matriz N×N de **similaridade de cosseno** entre as atualizações (apesar do nome, não é ângulo). |
-| `FederatedTrainingDevice` | [fl_devices.py:73](clustered-federated-learning/fl_devices.py#L73) | Base: cria o modelo e `self.W` = dict `{nome: Parameter}` (referências **vivas** aos parâmetros do modelo). |
-| `Client.__init__` | [fl_devices.py:85](clustered-federated-learning/fl_devices.py#L85) | Cria otimizador, divide os dados em treino/validação (`train_frac`), cria `dW` e `W_old`. |
-| `Client.synchronize_with_server` | [fl_devices.py:102](clustered-federated-learning/fl_devices.py#L102) | `W ← W_servidor`. Usado só na rodada 1, para todos partirem da mesma inicialização. |
-| `Client.compute_weight_update` | [fl_devices.py:105](clustered-federated-learning/fl_devices.py#L105) | `W_old ← W`; treina; `dW ← W − W_old`. |
-| `Client.reset` | [fl_devices.py:111](clustered-federated-learning/fl_devices.py#L111) | `W ← W_old`. Desfaz o treino local; o efeito fica guardado só em `dW`. |
-| `Server.select_clients` | [fl_devices.py:121](clustered-federated-learning/fl_devices.py#L121) | Amostra `frac` dos clientes (o notebook usa `frac=1.0`). |
-| `Server.aggregate_weight_updates` | [fl_devices.py:124](clustered-federated-learning/fl_devices.py#L124) | ⚠️ **Quebrado e não usado**: passa `target=` em vez de `targets=`. |
-| `Server.compute_pairwise_similarities` | [fl_devices.py:127](clustered-federated-learning/fl_devices.py#L127) | `pairwise_angles` sobre os `dW` de todos os clientes. |
-| `Server.cluster_clients(S)` | [fl_devices.py:130](clustered-federated-learning/fl_devices.py#L130) | Algoritmo 1 do artigo: percorre os pares em ordem decrescente de similaridade e funde os grupos que os contêm até restarem 2. Retorna `c1, c2` como **posições dentro de S**, e não ids de cliente; o notebook os converte com `idc[c1]` e `idc[c2]`. |
-| `Server.aggregate_clusterwise` | [fl_devices.py:144](clustered-federated-learning/fl_devices.py#L144) | Para cada cluster: `W_i += média(dW_j, j ∈ cluster)` em todos os membros. |
-| `Server.compute_max_update_norm` | [fl_devices.py:150](clustered-federated-learning/fl_devices.py#L150) | `max_i ‖dW_i‖`. |
-| `Server.compute_mean_update_norm` | [fl_devices.py:154](clustered-federated-learning/fl_devices.py#L154) | `‖média_i dW_i‖`. |
-| `Server.cache_model` | [fl_devices.py:158](clustered-federated-learning/fl_devices.py#L158) | Guarda `(ids, cópia dos pesos, acurácias desses clientes)` em `server.model_cache`. |
+| `device` | [fl_devices.py:6](../projetos/clustered-federated-learning/fl_devices.py#L6) | `"cuda"` se disponível, senão `"cpu"` (global). |
+| `train_op(model, loader, optimizer, epochs)` | [fl_devices.py:8](../projetos/clustered-federated-learning/fl_devices.py#L8) | Treino SGD padrão com `CrossEntropyLoss`. Retorna a loss média da **última** época. |
+| `eval_op(model, loader)` | [fl_devices.py:25](../projetos/clustered-federated-learning/fl_devices.py#L25) | Acurácia no loader. ⚠️ Chama `model.train()` em vez de `model.eval()` (inofensivo para a `ConvNet`, que não tem dropout/BN). |
+| `copy(target, source)` | [fl_devices.py:43](../projetos/clustered-federated-learning/fl_devices.py#L43) | `target[k].data = source[k].data.clone()` para cada parâmetro (in-place no modelo). |
+| `subtract_(target, minuend, subtrahend)` | [fl_devices.py:47](../projetos/clustered-federated-learning/fl_devices.py#L47) | `target = minuend − subtrahend` (usado para `dW = W − W_old`). |
+| `reduce_add_average(targets, sources)` | [fl_devices.py:51](../projetos/clustered-federated-learning/fl_devices.py#L51) | Para cada `target`: `target += média(sources)`. É a agregação FedAvg sobre atualizações. |
+| `flatten(source)` | [fl_devices.py:57](../projetos/clustered-federated-learning/fl_devices.py#L57) | Concatena todos os tensores de um dict de parâmetros em um vetor 1-D. |
+| `pairwise_angles(sources)` | [fl_devices.py:61](../projetos/clustered-federated-learning/fl_devices.py#L61) | Matriz N×N de **similaridade de cosseno** entre as atualizações (apesar do nome, não é ângulo). |
+| `FederatedTrainingDevice` | [fl_devices.py:73](../projetos/clustered-federated-learning/fl_devices.py#L73) | Base: cria o modelo e `self.W` = dict `{nome: Parameter}` (referências **vivas** aos parâmetros do modelo). |
+| `Client.__init__` | [fl_devices.py:85](../projetos/clustered-federated-learning/fl_devices.py#L85) | Cria otimizador, divide os dados em treino/validação (`train_frac`), cria `dW` e `W_old`. |
+| `Client.synchronize_with_server` | [fl_devices.py:102](../projetos/clustered-federated-learning/fl_devices.py#L102) | `W ← W_servidor`. Usado só na rodada 1, para todos partirem da mesma inicialização. |
+| `Client.compute_weight_update` | [fl_devices.py:105](../projetos/clustered-federated-learning/fl_devices.py#L105) | `W_old ← W`; treina; `dW ← W − W_old`. |
+| `Client.reset` | [fl_devices.py:111](../projetos/clustered-federated-learning/fl_devices.py#L111) | `W ← W_old`. Desfaz o treino local; o efeito fica guardado só em `dW`. |
+| `Server.select_clients` | [fl_devices.py:121](../projetos/clustered-federated-learning/fl_devices.py#L121) | Amostra `frac` dos clientes (o notebook usa `frac=1.0`). |
+| `Server.aggregate_weight_updates` | [fl_devices.py:124](../projetos/clustered-federated-learning/fl_devices.py#L124) | ⚠️ **Quebrado e não usado**: passa `target=` em vez de `targets=`. |
+| `Server.compute_pairwise_similarities` | [fl_devices.py:127](../projetos/clustered-federated-learning/fl_devices.py#L127) | `pairwise_angles` sobre os `dW` de todos os clientes. |
+| `Server.cluster_clients(S)` | [fl_devices.py:130](../projetos/clustered-federated-learning/fl_devices.py#L130) | Algoritmo 1 do artigo: percorre os pares em ordem decrescente de similaridade e funde os grupos que os contêm até restarem 2. Retorna `c1, c2` como **posições dentro de S**, e não ids de cliente; o notebook os converte com `idc[c1]` e `idc[c2]`. |
+| `Server.aggregate_clusterwise` | [fl_devices.py:144](../projetos/clustered-federated-learning/fl_devices.py#L144) | Para cada cluster: `W_i += média(dW_j, j ∈ cluster)` em todos os membros. |
+| `Server.compute_max_update_norm` | [fl_devices.py:150](../projetos/clustered-federated-learning/fl_devices.py#L150) | `max_i ‖dW_i‖`. |
+| `Server.compute_mean_update_norm` | [fl_devices.py:154](../projetos/clustered-federated-learning/fl_devices.py#L154) | `‖média_i dW_i‖`. |
+| `Server.cache_model` | [fl_devices.py:158](../projetos/clustered-federated-learning/fl_devices.py#L158) | Guarda `(ids, cópia dos pesos, acurácias desses clientes)` em `server.model_cache`. |
 
 O servidor **nunca atualiza o próprio `W`**. A agregação é aplicada diretamente nos `W` dos clientes. Como todos os membros de um cluster partem do mesmo `W` e recebem a mesma média, eles continuam idênticos ("modelo do cluster" = `W` de qualquer membro).
 
@@ -135,17 +135,17 @@ O servidor **nunca atualiza o próprio `W`**. A agregação é aplicada diretame
 
 | Função | Linha | O que faz |
 |---|---|---|
-| `split_noniid(train_idcs, train_labels, alpha, n_clients)` | [data_utils.py:4](clustered-federated-learning/data_utils.py#L4) | Para cada classe, sorteia proporções `Dirichlet(alpha)` entre os clientes e divide as amostras da classe nessas proporções. Os clientes ficam com tamanhos e distribuições de rótulos diferentes. |
-| `CustomSubset` | [data_utils.py:26](clustered-federated-learning/data_utils.py#L26) | `Subset` com `subset_transform` próprio. É por ele que cada cliente recebe sua transformação (ex.: rotação 180°). |
+| `split_noniid(train_idcs, train_labels, alpha, n_clients)` | [data_utils.py:4](../projetos/clustered-federated-learning/data_utils.py#L4) | Para cada classe, sorteia proporções `Dirichlet(alpha)` entre os clientes e divide as amostras da classe nessas proporções. Os clientes ficam com tamanhos e distribuições de rótulos diferentes. |
+| `CustomSubset` | [data_utils.py:26](../projetos/clustered-federated-learning/data_utils.py#L26) | `Subset` com `subset_transform` próprio. É por ele que cada cliente recebe sua transformação (ex.: rotação 180°). |
 
 #### `models.py`
 
-`ConvNet` ([models.py:5](clustered-federated-learning/models.py#L5)): `1×28×28 → conv5(6) → pool → conv5(16) → pool → 256 → Linear(62)`. As 62 saídas correspondem às classes do EMNIST `byclass`.
+`ConvNet` ([models.py:5](../projetos/clustered-federated-learning/models.py#L5)): `1×28×28 → conv5(6) → pool → conv5(16) → pool → 256 → Linear(62)`. As 62 saídas correspondem às classes do EMNIST `byclass`.
 
 #### `helper.py`
 
-- `ExperimentLogger.log(dict)` ([helper.py:5](clustered-federated-learning/helper.py#L5)): acumula cada chave em uma lista (`cfl_stats.acc_clients`, `cfl_stats.split`, ...).
-- `display_train_stats(...)` ([helper.py:15](clustered-federated-learning/helper.py#L15)): à esquerda, acurácia média ± desvio dos clientes com linhas verticais nas divisões; à direita, `mean_norm` e `max_norm` com as retas `EPS_1`/`EPS_2`.
+- `ExperimentLogger.log(dict)` ([helper.py:5](../projetos/clustered-federated-learning/helper.py#L5)): acumula cada chave em uma lista (`cfl_stats.acc_clients`, `cfl_stats.split`, ...).
+- `display_train_stats(...)` ([helper.py:15](../projetos/clustered-federated-learning/helper.py#L15)): à esquerda, acurácia média ± desvio dos clientes com linhas verticais nas divisões; à direita, `mean_norm` e `max_norm` com as retas `EPS_1`/`EPS_2`.
 
 ### 3.3 Fluxo de execução (notebook `clustered_federated_learning.ipynb`)
 
@@ -396,7 +396,7 @@ O notebook implementa o **Algoritmo 5**, sem a permutação opcional `P`. Até 2
 | Elemento | Artigo | Notebook / `fl_devices.py` | Consequência |
 |---|---|---|---|
 | Critério de divisão | `‖Δθ_c‖ < ε1` e `max‖Δθ_i‖ > ε2` e `γ_max < √((1−α_cross^max)/2)` | `mean_norm < EPS_1` e `max_norm > EPS_2` e `GAMMA_MAX < √((1−α_cross^max)/2)` (célula 9), mais `len(idc) > 1` | **Segue o artigo.** `len(idc) > 1` só garante que os dois lados da bipartição existam (Definição 1). O notebook original não tinha a checagem de `γ_max` e exigia `len(idc) > 2` e `c_round > 20`. |
-| Algoritmo de bipartição | Alg. 1: ordem decrescente de `α`, fundindo até restarem 2 (≡ *single linkage*; minimiza o maior `α` entre os lados) | `Server.cluster_clients` transcreve o Alg. 1 ([fl_devices.py:130](clustered-federated-learning/fl_devices.py#L130)) | **Segue o artigo.** Atinge o ótimo da Eq. 33 em todas as matrizes testadas. O notebook original usava *complete linkage*. Com `g(α) > 0` os dois dão o mesmo resultado, porque qualquer linkage acerta (Corolário 1). Com `g(α) ≤ 0` eles divergem, e a garantia do artigo não vale: em matrizes sintéticas, o *complete* acertou os grupos verdadeiros mais vezes (652 contra 447 de 1391), porque o Alg. 1 tende a isolar um único cliente. |
+| Algoritmo de bipartição | Alg. 1: ordem decrescente de `α`, fundindo até restarem 2 (≡ *single linkage*; minimiza o maior `α` entre os lados) | `Server.cluster_clients` transcreve o Alg. 1 ([fl_devices.py:130](../projetos/clustered-federated-learning/fl_devices.py#L130)) | **Segue o artigo.** Atinge o ótimo da Eq. 33 em todas as matrizes testadas. O notebook original usava *complete linkage*. Com `g(α) > 0` os dois dão o mesmo resultado, porque qualquer linkage acerta (Corolário 1). Com `g(α) ≤ 0` eles divergem, e a garantia do artigo não vale: em matrizes sintéticas, o *complete* acertou os grupos verdadeiros mais vezes (652 contra 447 de 1391), porque o Alg. 1 tende a isolar um único cliente. |
 | Agregação | Alg. 2 pondera por `|D_i|/|D_c|`; Alg. 5 usa `1/|c|` | Média uniforme (`reduce_add_average`) | Consistente com o Alg. 5. |
 | Quando divide | Alg. 3: só depois do FL convergir. Alg. 5: checa a cada rodada. | Checa a cada rodada | **Segue o Alg. 5.** A proximidade do ponto estacionário depende só de `EPS_1`: com `EPS_2` baixo, as divisões podem sair cedo demais (nas rodadas 3 e 4, com `EPS_2 = 0.5`). |
 | Otimizador local | `SGD(θ, D)`: SGD com minilotes, função só de `θ` e `D` (Eq. 1); lr e momentum não informados | `SGD(lr=0.1)`, um otimizador por cliente, sem momentum e sem decaimento | **Segue o artigo.** O notebook original usava `momentum=0.9`, com buffers que persistiam entre rodadas (`dW` ~1,8× maior e cosseno ~0.86 com os buffers zerados), e decaimento ×0.99 por rodada, que levava `mean_norm` abaixo de `EPS_1` mais cedo. |
@@ -1309,7 +1309,7 @@ Para as 5 sementes, faça uma execução por valor de `--seed` (0, 42, 1998, 442
 | Objetivo | Onde |
 |---|---|
 | Trocar a métrica de similaridade (StoCFL) | `cosseno` e `matriz_de_cossenos` ([similaridade.py:5](../projetos/StoCFL/stocfl/similaridade.py#L5)); com `--gpu_server 1`, `matriz_de_cossenos_em_bloco`. |
-| Trocar a métrica de similaridade (CFL) | `pairwise_angles` ([fl_devices.py:61](clustered-federated-learning/fl_devices.py#L61)). |
+| Trocar a métrica de similaridade (CFL) | `pairwise_angles` ([fl_devices.py:61](../projetos/clustered-federated-learning/fl_devices.py#L61)). |
 | Mudar o critério de divisão do CFL | Condição `if mean_norm<EPS_1 and ...` na célula 9 do notebook. |
 | Mudar a regra de fusão (ex.: average linkage, recalcular similaridade após cada fusão) | `fundir_clusters` + `unir` ([servidor.py:208](../projetos/StoCFL/stocfl/servidor.py#L208)). O efeito de *complete linkage*, de *average linkage* e de recalcular o centro depois de cada fusão foi simulado sobre os `Ψ` guardados, sem treino, na [hipótese da divisão](hipotese-stocfl-divisao-cfl.md), seção 6.3. |
 | Mudar herança de modelo na fusão (ex.: média ponderada) | `unir`, o trecho que herda o modelo do cluster maior. |
