@@ -227,6 +227,7 @@ O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) 
 | Fase 1: Monte Carlo do `τ` | ARI médio por `τ` (uma curva por `q` ou `α`, cheia para `Ψ inteiro` e tracejada para `Ψ amostra`), com o `τ` escolhido marcado, e a tabela dos escolhidos. | Como o `τ` foi escolhido e se o pico é fino. |
 | Fase 3: métricas por `q` | Oito painéis (ARI, homogeneidade, completude, pares juntos, pares separados, fragmentação, nº de clusters e acurácia), com média e desvio das 4 sementes. | 1 e 2. |
 | `Ψ` inteiro × amostra | Dispersão do ARI de um modo contra o outro e as 8 maiores perdas. | 3. |
+| Medida V: `Ψ` inteiro × amostra (última seção) | Medida V por `q` em cada montagem de grupos e por `α` no Dirichlet, com os dois modos do `Ψ` lado a lado, e as 8 maiores perdas do `Ψ` amostra. | 3. |
 | Dirichlet | Barras das métricas por base e `α`. | 4. |
 | Fase 2: `lr` e épocas | Nota de cada par sorteado, com o escolhido marcado. | Escolha do treino. |
 | Ao longo das rodadas | ARI e acurácia a cada rodada. | Quando o agrupamento se estabiliza. |

@@ -20,6 +20,7 @@ Todas as métricas de clusterização comparam a partição do StoCFL **com o ga
 | ARI | −0,5 a 1 (na prática, 0 a 1) | ↑ | 1 | Partição diferente do gabarito: clusters demais ou de menos. |
 | Homogeneidade | 0 a 1 | ↑ | 1 | Clusters misturam grupos: fusão indevida. |
 | Completude | 0 a 1 | ↑ | 1 | Um grupo se espalha por vários clusters: fragmentação. |
+| Medida V | 0 a 1 | ↑ | 1 | Clusters misturados (homogeneidade baixa) ou grupos espalhados (completude baixa). |
 | Pares juntos | 0 a 1 | ↑ | 1 | Clientes do mesmo grupo foram separados. |
 | Pares separados | 0 a 1 | ↑ | 1 | Clientes de grupos diferentes foram juntados. |
 | Fragmentação | 1 até o tamanho do grupo | ↓ | 1 | Os grupos estão espalhados por muitos clusters. |
@@ -55,6 +56,13 @@ Todas as métricas de clusterização comparam a partição do StoCFL **com o ga
 - **Cai quando:** um grupo se espalha por vários clusters, ou seja, na fragmentação. É o par da homogeneidade.
 - **Cuidado:** **com tudo num cluster só, vale 1** (nenhum grupo está espalhado). Por isso se lê junto com a homogeneidade, que vale 0 aí.
 
+### Medida V (*V-measure*) ↑
+
+- **Faixa e melhor:** 0 a 1, e 1 é o melhor. É a **média harmônica da homogeneidade e da completude** (`2·h·c / (h + c)`), então só vale 1 se as duas valem, e cai quando qualquer uma cai. O notebook a plota por `q` e por `Ψ` na seção final (D-126).
+- **Diferença para a média simples:** a harmônica é puxada para a menor das duas. Homogeneidade 1 com completude 0,3 dá 0,46, e não 0,65.
+- **Cuidado:** **não corrige o acaso**, ao contrário do ARI. **Cada cliente sozinho dá 0,46** com 4 grupos de 25 (0,79 com 20 grupos de 5), porque a homogeneidade é 1 e a completude, 0,30 (0,65). Só tudo num cluster dá 0 (a homogeneidade é 0). Com muitos clusters ela fica acima do ARI: no MNIST com `q` = 0,9, a medida V é 0,57 e o ARI, 0,34. Compare as curvas entre si, e não o valor com o do ARI.
+- **Conferência:** a medida V gravada no JSON bate com a recalculada da partição final e do gabarito nas 208 execuções da simulação (diferença abaixo de 6e-5, o arredondamento gravado).
+
 ### Pares juntos ↑ e pares separados ↑
 
 Os dois olham todos os pares de clientes e perguntam se a partição acertou o par.
@@ -75,22 +83,21 @@ Os dois olham todos os pares de clientes e perguntam se a partição acertou o p
 
 ### Resumo dos extremos
 
-Com `n` = 100 clientes e 4 grupos de 25 (os valores são os mesmos com 20 grupos, exceto a completude, a fragmentação e o nº de clusters):
+Com `n` = 100 clientes e 4 grupos de 25 (os valores são os mesmos com 20 grupos, exceto a completude, a medida V, a fragmentação e o nº de clusters):
 
-| Partição | ARI | Homogeneidade | Completude | Pares juntos | Pares separados | Fragmentação | Clusters |
-|---|---|---|---|---|---|---|---|
-| Igual ao gabarito | 1 | 1 | 1 | 1 | 1 | 1 | `k` |
-| Tudo num cluster | 0 | 0 | 1 | 1 | 0 | 1 | 1 |
-| Cada cliente sozinho | 0 | 1 | 0,30 (0,65 com 20 grupos) | 0 | 1 | 25 (5 com 20 grupos) | 100 |
+| Partição | ARI | Homogeneidade | Completude | Medida V | Pares juntos | Pares separados | Fragmentação | Clusters |
+|---|---|---|---|---|---|---|---|---|
+| Igual ao gabarito | 1 | 1 | 1 | 1 | 1 | 1 | 1 | `k` |
+| Tudo num cluster | 0 | 0 | 1 | 0 | 1 | 0 | 1 | 1 |
+| Cada cliente sozinho | 0 | 1 | 0,30 (0,65 com 20 grupos) | 0,46 (0,79 com 20 grupos) | 0 | 1 | 25 (5 com 20 grupos) | 100 |
 
-Nenhuma métrica sozinha basta: os dois extremos errados têm algum 1. Só o ARI mais o nº de clusters, ou a homogeneidade mais a completude, separam o acerto do erro.
+Nenhuma métrica sozinha basta: os dois extremos errados têm algum 1 (o ARI e a medida V são as exceções, mas o ARI dá 0 nos dois e a medida V dá 0,46 a cada cliente sozinho). Só o ARI mais o nº de clusters, ou a homogeneidade mais a completude, separam o acerto do erro.
 
 ### Outras métricas gravadas no JSON, não plotadas
 
 | Métrica | O que é | Melhor |
 |---|---|---|
 | NMI | Informação mútua normalizada entre a partição e o gabarito, de 0 a 1. | ↑ |
-| Medida V | Média harmônica da homogeneidade e da completude. | ↑ |
 | Precisão dos pares | Dos pares postos juntos, a fração que deveria estar. | ↑ |
 | F1 dos pares | Média harmônica da precisão dos pares e dos pares juntos. | ↑ |
 | Maior cluster | Nº de clientes do maior cluster. | sem seta |

@@ -2262,3 +2262,26 @@ Para cada decisão, a entrada segue este modelo:
   - Listar as variáveis e funções do notebook (`MCDF`, `FIN`, `ESC`...): não escolhida pelo usuário; o foco é a leitura das métricas.
   - A seta numa segunda linha do título dos painéis (`<br><sub>`): descartada por Claude; sem como renderizar aqui, o risco de sobrepor os títulos era maior que o ganho, então a seta ficou na mesma linha.
   - Mudar o artigo da D-123 (seção 4.4): não feita; a tabela dele continua certa, e o dicionário a completa.
+
+
+## D-126: Medida V (V-measure) de `Ψ` inteiro × amostra na última seção do notebook da D-121
+
+- **Data:** 2026-11-30
+- **Decidido por:** o usuário. Depois de perguntar como compor uma "qualidade de clusterização" com as métricas do notebook, e de receber a análise de que somar e subtrair não serve (escalas diferentes, métricas repetidas e extremos premiados), pediu "aplica v-measure e plota um gráfico comparando psi inteiro e psi amostra para cada dataset" e "deixa na ultima celula" do `memoria-d121.ipynb`. **Claude:** a leitura de "para cada dataset" como as 4 montagens de grupos mais o Dirichlet de cada base, e os detalhes marcados "Claude".
+- **Situação:** vigente.
+- **Contexto:** o notebook mostrava ARI, homogeneidade, completude e as outras métricas, mas nenhuma nota única que punisse os dois extremos errados. A medida V (média harmônica da homogeneidade e da completude) já estava gravada no JSON (`v_measure`) e listada no dicionário como "não plotada" (D-125).
+- **Decisão:**
+  1. **Seção nova no fim do notebook (Claude):** um markdown e uma célula de código depois da seção "De onde vêm os números", que era a última. Como a última célula era um markdown, "na última célula" foi lido como "no fim do notebook".
+  2. **Gráfico (Claude):** Plotly, como o resto do notebook, na rodada 50. Linha de cima: uma curva por montagem de grupos (MNIST, CIFAR-10, CIFAR-100 com 4 grupos e com 20), com a medida V por `q`. Linha de baixo: barras por `α` no Dirichlet de cada base. Em todos, `Ψ inteiro` e `Ψ amostra` lado a lado (cores como na seção do Dirichlet: slots 1 e 2 da paleta categórica; cheia e tracejada nas curvas), média e desvio entre as 4 seeds. O Dirichlet vem com a ressalva do gabarito fraco (D-046). Uma tabela traz as 8 maiores perdas do `Ψ amostra`.
+  3. **Sem recalcular a medida V para plotar (Claude):** o notebook lê `v_measure` do JSON e **confere** que ela é a recalculada da partição final e do gabarito nas 208 execuções (diferença abaixo de 6e-5, o arredondamento gravado). Nada novo vai para o JSON, que continua só em `logs/`.
+  4. **Documentação (Claude):** o dicionário ganhou a seção da medida V, a linha na tabela-resumo e a coluna nos extremos (cada cliente sozinho dá 0,46, ou 0,79 com 20 grupos, e tudo num cluster dá 0), e a medida V saiu da lista "não plotadas". A tabela "Como ler" do notebook ganhou a linha dela, e o `v_measure_score` entrou nos imports. O README do notebook, a tabela de seções do artigo (seção 7) e o guia citam a seção nova.
+  5. **Conferência (Claude):** o notebook inteiro foi reexecutado numa cópia (as 17 células de código, sem erro) e as 52 médias do gráfico bateram com um cálculo independente (diferença máxima de 2,4e-5). Não há `kaleido` no `.venv`, então o gráfico do Plotly não foi renderizado aqui: o que foi visto a olho foi uma versão equivalente em matplotlib, que mostrou os mesmos números e o mesmo padrão.
+  6. **Sem as saídas no commit (Claude):** como na D-125, o commit leva o notebook sem as saídas executadas. A cópia de trabalho do usuário (que já tinha as saídas, sem mudança de fonte) ficou com as saídas e com as células novas executadas.
+- **Resultado:** a medida V repete a leitura do ARI. O `Ψ amostra` empata com o inteiro no MNIST (0,57 nos dois com `q` = 0,9) e perde no CIFAR com `q` alto: CIFAR-100 com 4 grupos e `q` = 0,8, 0,52 contra 0,83; CIFAR-10 com `q` = 0,9, 0,42 contra 0,61; CIFAR-100 com 20 grupos e `q` = 0,9, 0,79 contra 0,90. No Dirichlet, MNIST e CIFAR-10 ficam próximos (0,71 a 0,85); no CIFAR-100 com `α` = 0,5 a diferença é grande (0,27 contra 0,05) mas com desvio entre seeds de 0,38, e é o caso do `τ` que junta quase tudo em 2 clusters.
+- **Alternativas consideradas:**
+  - Uma nota composta (soma e subtração das métricas): descartada na análise anterior, com o motivo de que as escalas diferem, as métricas se repetem e a soma premia os extremos errados.
+  - ARI sozinho ou a média harmônica dos pares juntos e separados: oferecidas junto com a medida V; o usuário escolheu a medida V.
+  - Trocar o ARI pela medida V na escolha do `τ`: não pedida e não feita; mudaria o Monte Carlo e os `τ` escolhidos, e exigiria outra decisão.
+  - Só os grupos de classes, sem o Dirichlet: descartada por Claude; o Dirichlet entra com a ressalva do gabarito fraco, e a leitura "para cada dataset" cobre as três bases.
+  - Gráfico num arquivo à parte (HTML ou imagem): não escolhido; o pedido foi para o notebook.
+  - Uma tabela à parte com a medida V de todas as configurações: não feita; a tabela "Resumo" já tem as outras métricas, e a nova mostra só as 8 maiores perdas.
