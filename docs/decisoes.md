@@ -2215,3 +2215,23 @@ Para cada decisão, a entrada segue este modelo:
   - Escrever para quem não conhece aprendizado federado, ou só como documentação técnica: não escolhidos pelo usuário.
   - Citar as funções e as flags do código: descartada por Claude, pelo público escolhido; o guia técnico já as descreve.
   - Uma frase sobre os experimentos publicados do StoCFL usarem clientes do mesmo tamanho: retirada por Claude, porque não pude confirmá-la no artigo; o texto diz só o que vale para os cenários deste repositório.
+
+## D-125: Dicionário das métricas da D-121 e sentido de "melhor" no notebook
+
+- **Data:** 2026-11-30
+- **Decidido por:** o usuário pediu "melhore a leitura das métricas" do `memoria-d121.ipynb`, explicitando "quanto maior melhor, quanto mais próximo de 1 melhor etc.", e "um dicionário para isso". Perguntado, escolheu o arquivo **`docs/dicionario-metricas-d121.md`** e o alcance "dicionário e notebook". **Claude:** a leitura de "dicionário e notebook" como o dicionário em arquivo mais a indicação do sentido nos gráficos e tabelas do notebook, sem lista das variáveis do código (a opção que o usuário não marcou), e os detalhes marcados "Claude" (triviais e reversíveis, só documentação e rótulos).
+- **Situação:** vigente.
+- **Contexto:** o notebook da D-122 mostra oito métricas de clusterização, a acurácia, a nota e o ARI do Monte Carlo, mas só a tabela "Como ler" dizia o que cada uma mede, e não o sentido de "melhor": a fragmentação é a única em que menos é melhor, o nº de clusters tem um valor certo (`k`) e acima ou abaixo dele é erro, e a homogeneidade e a completude têm um extremo errado que também vale 1.
+- **Decisão:**
+  1. **`docs/dicionario-metricas-d121.md`:** convenção de setas (↑ maior é melhor, ↓ menor é melhor, `= k` há valor certo, sem seta descreve os dados), tabela-resumo (faixa, melhor, ideal, o que um valor ruim indica), uma seção por métrica, os casos extremos (partição igual ao gabarito, tudo num cluster e cada cliente sozinho), as métricas do JSON que o notebook não plota (NMI, medida V, precisão e F1 dos pares, maior cluster, isolados), as métricas de aprendizado, as das escolhas (ARI por `τ`, empatados, nota), as comparações (desvio entre as seeds, Δ ARI dos modos do `Ψ`) e uma tabela de leituras combinadas.
+  2. **Notebook:** a tabela "Como ler" ganhou a coluna "Melhor" e o link para o dicionário. Os painéis (por `q`, Dirichlet, resumo) e os eixos e títulos das figuras (ARI por `τ`, dispersão, nota, curvas por rodada) trazem a seta, e o texto das seções diz o sentido. Nenhum cálculo mudou: só rótulos e texto. As colunas da tabela de resumo (`RES`) mudaram de nome, e nada as lê depois.
+  3. **Conferência (Claude):** as definições foram refeitas dos dados: as sete métricas de clusterização (ARI, homogeneidade, completude, pares juntos, pares separados, fragmentação e nº de clusters) recalculadas da partição final e do gabarito das 208 execuções batem com o JSON (1.456 valores, nenhum com diferença acima de 0,001), e `isolados` e `maior` batem nas 208. Os valores dos extremos foram calculados com o scikit-learn (n = 100). O notebook executa até o fim sem erro.
+  4. **Sem as saídas no commit (Claude):** como na D-104 e na D-085, o commit leva o notebook sem as saídas executadas, que continuam só na cópia de trabalho. O notebook da cópia de trabalho foi reexecutado para as figuras mostrarem os rótulos novos.
+  5. **Sem as figuras renderizadas (Claude):** não há `kaleido` no `.venv` (D-122), então o texto dos títulos foi conferido no JSON das figuras, e não a olho. Os títulos com seta foram encurtados para caber em telas estreitas.
+- **Alternativas consideradas:**
+  - Dicionário em células do notebook, como na D-104: não escolhido pelo usuário, que preferiu o arquivo em `docs/`.
+  - O dicionário nos dois lugares: não escolhido; dá mais para manter em sincronia, e a tabela "Como ler" já resume o essencial.
+  - Só o dicionário, sem mexer nos gráficos: não escolhido pelo usuário.
+  - Listar as variáveis e funções do notebook (`MCDF`, `FIN`, `ESC`...): não escolhida pelo usuário; o foco é a leitura das métricas.
+  - A seta numa segunda linha do título dos painéis (`<br><sub>`): descartada por Claude; sem como renderizar aqui, o risco de sobrepor os títulos era maior que o ganho, então a seta ficou na mesma linha.
+  - Mudar o artigo da D-123 (seção 4.4): não feita; a tabela dele continua certa, e o dicionário a completa.
