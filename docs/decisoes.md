@@ -2202,3 +2202,16 @@ Para cada decisão, a entrada segue este modelo:
   - Um notebook por fase: descartada; as três fases contam uma história só, e a conferência entre elas (partição igual) precisa dos dois conjuntos de dados.
   - Matplotlib: descartada; os outros notebooks do estudo usam Plotly, com dica ao passar o mouse.
   - Instalar o `kaleido` para ver as figuras: não feita; acrescentaria uma dependência ao `.venv` (política 4) para uma conferência visual.
+
+## D-123: Artigo sobre a simulação da D-121
+
+- **Data:** 2026-11-30
+- **Decidido por:** o usuário pediu "um arquivo em formato de artigo explicando a metodologia, as variáveis e as simulações desse notebook" e, perguntado, escolheu **Markdown em `docs/`** e como público **quem conhece aprendizado federado, mas não o código**. **Claude:** a estrutura, o que entra e a forma das tabelas (triviais e reversíveis, só documentação).
+- **Situação:** vigente.
+- **Contexto:** o notebook da D-122 mostra os resultados, mas não explica o desenho do experimento para quem não leu as decisões D-118 a D-121.
+- **Decisão:** `docs/artigo-memoria-d121.md`, em português, com resumo, introdução (e as quatro perguntas do estudo), o StoCFL em poucas linhas, o cenário (clientes, memória, os dois modos do `Ψ`, os dados e o gabarito do Dirichlet), as variáveis (fatores, parâmetros fixos, parâmetros escolhidos por Monte Carlo e métricas), a metodologia (as três fases e a execução), os resultados, uma seção que relaciona o notebook com as perguntas (com os nomes das suas variáveis), as limitações e as referências. Por ser para quem não conhece o código, não cita funções, só as variáveis do experimento. As três tabelas de resultados foram geradas do JSON por um script, sem transcrição à mão, e as afirmações do texto foram conferidas contra elas. As limitações dizem o que o estudo não tem: um controle sem limite de memória, `τ` escolhido com gabarito e com as mesmas sementes que depois são relatadas (ARI otimista), gabarito fraco no Dirichlet e par `lr`/épocas na borda do intervalo sorteado. A explicação do `Ψ amostra` pior no CIFAR está marcada como hipótese.
+- **Alternativas consideradas:**
+  - LaTeX com PDF e Word: não escolhidos pelo usuário; o Markdown fica versionado ao lado do guia e dos relatórios e abre no VS Code e no GitHub.
+  - Escrever para quem não conhece aprendizado federado, ou só como documentação técnica: não escolhidos pelo usuário.
+  - Citar as funções e as flags do código: descartada por Claude, pelo público escolhido; o guia técnico já as descreve.
+  - Uma frase sobre os experimentos publicados do StoCFL usarem clientes do mesmo tamanho: retirada por Claude, porque não pude confirmá-la no artigo; o texto diz só o que vale para os cenários deste repositório.
