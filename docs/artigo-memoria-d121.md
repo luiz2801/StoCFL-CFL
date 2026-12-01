@@ -143,6 +143,8 @@ As 21.128 execuções rodaram em duas máquinas (uma RTX A4000 e uma RTX 2070 SU
 
 ## 6. Resultados
 
+> **Aviso (1º de dezembro de 2026).** A acurácia do **CIFAR-100** abaixo é afetada por divergência do treino: em 43 das 96 simulações do CIFAR-100, a perda virou `NaN` antes da rodada 50, e o modelo piorou. As métricas de clusterização não dependem do treino e continuam válidas. O CIFAR está sendo re-simulado com outro `lr` (D-127).
+
 ### 6.1 Grupos de classes
 
 A Tabela 1 mostra, para cada montagem e `q`, o `τ` escolhido, o ARI, o nº de clusters, a homogeneidade, a completude e a acurácia ponderada, na rodada 50 (média das 4 sementes; cada par de números é `Ψ inteiro` / `Ψ amostra`).
@@ -253,7 +255,7 @@ O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) 
 3. **O gabarito do Dirichlet é fraco** (silhueta de 0,04 a 0,25). As métricas contra ele dependem de uma partição que é, ela mesma, uma escolha.
 4. **O par `lr`/épocas foi escolhido numa só semente e num só cenário** (Dirichlet `α = 0,5`) e aplicado a todas as montagens, inclusive os grupos de classes, onde pode não ser o melhor. E os pares escolhidos estão na borda do intervalo sorteado (seção 6.4).
 5. **A acurácia é mal comparável entre `q`**, porque `q` também muda o número de classes de cada cliente.
-6. **A acurácia do CIFAR-100 é baixa** (acurácia ponderada de 0,09 a 0,39), com modelos pequenos e 50 rodadas; as conclusões sobre o CIFAR-100 apoiam-se mais na clusterização que no aprendizado. O modelo global foi gravado, mas não foi analisado aqui, então não há comparação com o FedAvg ou com o modelo global.
+6. **A acurácia do CIFAR-100 é baixa** (acurácia ponderada de 0,09 a 0,39), com modelos pequenos e 50 rodadas; as conclusões sobre o CIFAR-100 apoiam-se mais na clusterização que no aprendizado. O modelo global foi gravado, mas não foi analisado aqui, então não há comparação com o FedAvg ou com o modelo global. Além disso, o treino **divergiu** (perda `NaN`) em 43 das 96 simulações do CIFAR-100 (a partir da rodada 18), o que invalida a leitura da acurácia dessa base (D-127).
 7. **Um tamanho de cliente, uma memória.** Só se estudou 520 KiB com metade para as imagens, `n = 100` e tamanhos de 50 a 400 nos grupos. Outros tamanhos e outros orçamentos podem dar outro resultado.
 8. **A explicação do `Ψ amostra` pior no CIFAR é uma hipótese**, não um resultado testado.
 

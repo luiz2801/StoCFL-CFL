@@ -2156,7 +2156,7 @@ Para cada decisão, a entrada segue este modelo:
 
 - **Data:** 2026-11-27
 - **Decidido por:** o usuário pediu "simule esse novo cenário [o da D-118 e da D-120], apenas StoCFL, com 4 seeds, `q` de 0,5 até 0,9, MNIST, CIFAR-10 e CIFAR-100 e Dirichlet non-IID de `α` = 0,5 e 1", nesta máquina e no esdras, com um Monte Carlo antes "para encontrar o `τ` ideal" e só esse `τ` na simulação. Nas perguntas, escolheu todos os itens de 1 a 9; os detalhes marcados "Claude" são parâmetros dos métodos escolhidos.
-- **Situação:** simulação concluída. As 21.128 execuções terminaram sem falha (esdras em 2026-11-28 08:18, local às 12:29). O JSON só saiu em 2026-11-30 08:42, porque o esdras ficou inacessível (`No route to host`) e o vigia exige copiar as pastas dele; quando voltou, o vigia gravou o `projetos/algoritmos/logs/resultados-memoria-d121.json.gz` (45 MB, 644 MB sem compactar), o relatório e a conferência (0 erros) e saiu do `crontab`. Plotado no notebook da [D-122](#d-122-notebook-dos-resultados-da-d-121). Os logs ainda não foram apagados (política 7).
+- **Situação:** simulação concluída, mas **a acurácia do CIFAR-100 é afetada por divergência do treino** (perda não finita em 43 de 96 simulações; achado de 2026-12-01, [D-127](#d-127-lrépocas-novos-no-cifar-e-re-simulação-do-cifar-nas-4-condições)). A clusterização não é afetada. As 21.128 execuções terminaram sem falha (esdras em 2026-11-28 08:18, local às 12:29). O JSON só saiu em 2026-11-30 08:42, porque o esdras ficou inacessível (`No route to host`) e o vigia exige copiar as pastas dele; quando voltou, o vigia gravou o `projetos/algoritmos/logs/resultados-memoria-d121.json.gz` (45 MB, 644 MB sem compactar), o relatório e a conferência (0 erros) e saiu do `crontab`. Plotado no notebook da [D-122](#d-122-notebook-dos-resultados-da-d-121). Os logs ainda não foram apagados (política 7).
 - **Contexto:** o limite de memória só age em quem tem mais imagens que o orçamento (339 no MNIST e 86 no CIFAR, com 520 KiB e metade para as imagens). Com `n = 240`, as fatias do MNIST por grupos têm no máximo ~189 imagens, e o limite nunca agiria nele. A partição do StoCFL sozinho não depende do treino (D-092), então o `τ` pode ser escolhido sem treino; o treino só muda a acurácia dos modelos.
 - **Decisão:**
   1. **Clientes (usuário):** `n = 100`, todos em toda rodada. Nos grupos de classes, `--tam_min 50 --tam_max 400` (as fatias têm ≥ ~450 imagens com `q` ≥ 0,5). No Dirichlet, os tamanhos do próprio particionador, sem `--tam_min`/`--tam_max` (a menor fatia tem 50 imagens). Memória de 520 KiB, metade para as imagens, FedAvg ponderado (o padrão da D-120).
@@ -2220,7 +2220,7 @@ Para cada decisão, a entrada segue este modelo:
 
 - **Data:** 2026-11-30
 - **Decidido por:** o usuário pediu "rode nas 3 máquinas um StoCFL convencional para comparar com os resultados obtidos" e, depois de uma resposta cortada e de uma pergunta de esclarecimento, disse: "rode com desbalanceamento, balanceado, com limite de memória e sem limite de memória. Quero rodar no cenário proposto do artigo para ter como benchmark e no cenário limitado para ver como ele desempenha". Nas perguntas seguintes, escolheu: as 3 condições novas, clientes balanceados com 225 imagens, e "τ novo nos dados novos; lr/épocas da D-121". **Claude:** a leitura do pedido como um desenho 2×2 e os detalhes marcados "Claude".
-- **Situação:** em execução desde 2026-11-30 13:22, nas 3 máquinas, com o vigia no `cron` (política 8); fim estimado em ~11 h (por volta de 00h30 de 2026-12-01). No fim, o vigia grava o `projetos/algoritmos/logs/resultados-controle-d121.json.gz` (política 7), o relatório e a conferência, e sai do `crontab`.
+- **Situação:** simulação concluída. O vigia gravou o `projetos/algoritmos/logs/resultados-controle-d121.json.gz` em 2026-12-01 06:42, com o relatório e a conferência (0 erros, 0 falhas), e saiu do `crontab`. **A clusterização vale; a acurácia do CIFAR sem limite de memória não:** o treino diverge (perda não finita) e o par `lr`/épocas está sendo trocado na [D-127](#d-127-lrépocas-novos-no-cifar-e-re-simulação-do-cifar-nas-4-condições). Os logs ainda não foram apagados (política 7).
 - **Contexto:** a D-121 não tem controle: todas as execuções têm o limite de memória e o desbalanceamento, então não se sabe o que cada um custa (limitação 1 do artigo da D-123). O esdras estava fora do ar quando o pedido foi feito, e voltou depois.
 - **Decisão:** um desenho 2×2, com a D-121 como a célula "desbalanceado com limite", e três condições novas, todas só StoCFL, com `n = 100`, 50 rodadas, lote 32, `μ = 0,05` e as 4 sementes:
   1. **A, desbalanceado sem limite (`dsl`):** os mesmos clientes da D-121 (50 a 400 imagens nos grupos, o Dirichlet do particionador), treinando com todos os dados, sem `--memoria_kib`, com o FedAvg ainda ponderado pelo nº de imagens (`--fedavg_ponderado 1`). Grupos (20 configurações) e Dirichlet (6). Só muda a memória.
@@ -2285,3 +2285,34 @@ Para cada decisão, a entrada segue este modelo:
   - Só os grupos de classes, sem o Dirichlet: descartada por Claude; o Dirichlet entra com a ressalva do gabarito fraco, e a leitura "para cada dataset" cobre as três bases.
   - Gráfico num arquivo à parte (HTML ou imagem): não escolhido; o pedido foi para o notebook.
   - Uma tabela à parte com a medida V de todas as configurações: não feita; a tabela "Resumo" já tem as outras métricas, e a nova mostra só as 8 maiores perdas.
+
+
+## D-127: `lr`/épocas novos no CIFAR e re-simulação do CIFAR nas 4 condições
+
+- **Data:** 2026-12-01
+- **Decidido por:** o usuário pediu "incorpore a última simulação no último notebook" para comparar o StoCFL de referência com o de memória limitada. Antes de mexer no notebook, Claude achou a divergência do treino e perguntou; o usuário escolheu **re-simular antes**, **um par `lr`/épocas por dataset, escolhido sem limite de memória e usado nas 4 condições**, avaliado em **Dirichlet + grupos**, e **só CIFAR-10 e CIFAR-100**. Depois pediu que o teste do fluxo fosse independente da sessão. **Claude:** os detalhes marcados "Claude".
+- **Situação:** em preparação; o notebook só muda quando a re-simulação terminar.
+- **Contexto (o achado):** com o par da D-121 (`lr` ≈ 0,14, 5 épocas), a perda de teste vira `NaN` e, nas execuções olhadas, o modelo cai para o nível do acaso:
+
+  | Condição | CIFAR-10 | CIFAR-100 | MNIST |
+  |---|---|---|---|
+  | balanceado sem limite (`bsl`) | 20 de 20 | 39 de 40 | nenhuma |
+  | desbalanceado sem limite (`dsl`) | 24 de 28 | 48 de 48 | nenhuma |
+  | balanceado com limite (`bcl`) | 0 de 40 | 0 de 80 | nenhuma |
+  | desbalanceado com limite (D-121) | 0 de 56 | 43 de 96 | nenhuma |
+
+  A conferência da D-121 e a da D-124 não olhavam isso. Na D-121, nos grupos do CIFAR-100, a acurácia média das 41 execuções que divergiram cai de 0,22 (rodada 30) para 0,16 (rodada 50). A causa provável, não testada, é o número de passos: o par foi escolhido com o limite de memória, e sem ele cada rodada tem mais passos de treino. A partição não depende do treino (D-092), então ARI e as outras métricas de clusterização continuam válidas.
+- **Decisão:**
+  1. **Monte Carlo de `lr`/épocas (usuário):** os 40 pares da D-121, no `dsl` (desbalanceado sem limite), seed 0, `Ψ` inteiro, 50 rodadas, em Dirichlet `α` = 0,5 e grupos `q` = 0,5. Um par com perda não finita em qualquer rodada de qualquer cenário é descartado; entre os válidos, o de maior nota (média, nos cenários, da média de acurácia, precisão e F1 ponderados nas rodadas 10 a 50). **Claude:** no CIFAR-100, os grupos entram com `k` = 4 e `k` = 20 (5 cenários, 200 execuções); no empate, o par de menor índice; se nenhum par for válido, as simulações do dataset esperam uma decisão do usuário.
+  2. **Re-simulação:** as 408 simulações do CIFAR das 4 condições (D-121: 152; `dsl`: 76; `bcl`: 120; `bsl`: 60), com os mesmos argumentos, `τ` e dados, mudando só `lr` e épocas. Os `τ` não são refeitos. O MNIST aproveita os resultados atuais (usuário).
+  3. **Máquinas (política 9):** cada simulação refeita roda na máquina da original, então a partição tem de ser igual rodada a rodada, o que a conferência verifica. **Claude:** cada cenário do Monte Carlo roda inteiro numa máquina fixa (CIFAR-10 Dirichlet e CIFAR-100 Dirichlet na local; CIFAR-10 grupos no esdras; CIFAR-100 grupos no gercomiot), para todos os pares serem avaliados nas mesmas máquinas.
+  4. **Execução (política 8):** `projetos/algoritmos/logs/orquestracao-dir/memoria-lr/`, adaptado da D-124, com o vigia no `cron` (a cada 10 min e no `@reboot`). No fim, o vigia grava `logs/resultados-cifar-lr-d127.json.gz` (política 7), o relatório e a conferência, e sai do `crontab`. O JSON guarda os pares, o ranking, as 608 execuções no formato da D-124 e a rodada em que cada uma divergiu.
+- **Estimativa:** ~14 h (grosseira, pelas durações da D-121 e da D-124: ~4 h de Monte Carlo e ~10 h de simulação, com o esdras como gargalo). É mais que as ~10 h ditas na pergunta: o segundo cenário do Monte Carlo e a máquina fixa das originais não estavam bem contados.
+- **Alternativas consideradas:**
+  - Incorporar já a clusterização e a acurácia só onde é válida, re-simulando depois (recomendada por Claude), ou incorporar tudo com um aviso, sem simular: não escolhidas pelo usuário.
+  - Um par por condição (~14 h estimadas na pergunta): não escolhido; a diferença entre as condições misturaria o efeito da memória com o do treino.
+  - Um `lr` menor fixo, sem Monte Carlo: não escolhido.
+  - Monte Carlo só no Dirichlet, como na D-121: não escolhido; um par poderia divergir depois nos grupos.
+  - Refazer também o MNIST: não escolhido; ele não divergiu.
+  - Cortar o gradiente (*clipping*): não proposto como opção, porque mudaria o algoritmo.
+  - Redistribuir as simulações entre as máquinas para equilibrar a carga: descartada por Claude, pela política 9 (repetir na máquina registrada).
