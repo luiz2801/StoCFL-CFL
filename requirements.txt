@@ -1,5 +1,6 @@
 # Ambiente único do repositório (.venv da raiz): roda o CFL, o StoCFL e os notebooks.
-# Os requirements.txt dos subprojetos continuam como estavam.
+# Fonte principal: pyproject.toml + uv.lock (`uv sync`, com as versões fixadas; D-132).
+# Mantenha esta lista em sincronia com o pyproject.toml.
 
 # StoCFL, CFL e StoCFL + CFL tardio (projetos/StoCFL)
 fedlab==1.2.1

@@ -25,7 +25,8 @@ Este guia explica os dois códigos de *Clustered Federated Learning* deste diret
 
 ```
 cfl_stocfl/
-├── requirements.txt                    # dependências do ambiente único
+├── pyproject.toml, uv.lock             # ambiente único com o uv (`uv sync`; D-132)
+├── requirements.txt                    # as mesmas dependências, para o pip
 ├── .venv/                              # Python 3.12 único, com torch, fedlab etc.
 ├── datasets/                           # datasets baixados e partições dos clientes (ignorado pelo git; D-116)
 ├── docs/
@@ -763,7 +764,7 @@ Os outros dois cenários, com `--eps1` e `--eps2` (4.2): `--cenario cfl` e `--ce
 
 Observações de ambiente:
 - `torch ≥ 2.6` usa `torch.load(weights_only=True)` por padrão. O `ParticionadorBase` passa `weights_only=False` para carregar os `ConjuntoDeDados`, o que exige `torch ≥ 1.13`. O `spacy` e o `cvxopt` já não são necessários (D-103).
-- Testado com Python 3.12, torch 2.15, scikit-learn 1.9 e `fedlab==1.2.1`. O `.venv` da raiz tem tudo isso (`pip install -r requirements.txt` na raiz; torch 2.15.0 com CUDA, e o pipeline usa a GPU se houver). Rode com `../../.venv/bin/python` a partir de `projetos/StoCFL/`.
+- Testado com Python 3.12, torch 2.15, scikit-learn 1.9 e `fedlab==1.2.1`. O `.venv` da raiz tem tudo isso (`./setup.sh` ou `uv sync` na raiz, com as versões fixadas no `pyproject.toml`, D-132, ou `pip install -r requirements.txt`; torch 2.15.0 com CUDA, e o pipeline usa a GPU se houver). Rode com `../../.venv/bin/python` a partir de `projetos/StoCFL/`.
 - O pipeline usa GPU se `torch.cuda.is_available()`, e CPU caso contrário.
 - `--batch_size` e `--obbs` omitidos valem `None`, e os loaders usam o dataset inteiro como um único batch. Os outros argumentos sem default (`--n`, `--com_round`, `--num_per_round`, `--seed`) são obrigatórios na prática, e o `--cenario` é obrigatório.
 - Os dados ficam em `datasets/`, na raiz do repositório (D-116; antes, `projetos/algoritmos/datasets/`), e os logs em `projetos/algoritmos/logs/`, qualquer que seja o diretório de trabalho (`CLUSTERIZACAO_FL_DADOS` e `CLUSTERIZACAO_FL_LOGS` mudam o lugar).

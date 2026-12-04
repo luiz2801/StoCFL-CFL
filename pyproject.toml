@@ -1,0 +1,59 @@
+# Ambiente único do repositório (.venv da raiz): roda o CFL, o StoCFL e os notebooks (D-132).
+# Versões fixadas iguais às do .venv das simulações (README, "Ambiente"; política 9).
+#
+#   uv sync                 # torch do PyPI: Linux com CUDA (cai para CPU sem GPU), macOS (MPS/CPU), Windows (CPU)
+#   uv sync --extra cu132   # força o build CUDA 13.2, o das simulações
+#   uv sync --extra cpu     # força o build só CPU (download menor)
+#
+# O requirements.txt continua para quem usa pip; mantenha os dois em sincronia.
+
+[project]
+name = "stocfl-cfl"
+version = "0.1.0"
+description = "Estudo do CFL e do StoCFL: código, simulações e notebooks"
+requires-python = "==3.12.*"
+dependencies = [
+    # StoCFL, CFL e StoCFL + CFL tardio (projetos/StoCFL)
+    "fedlab==1.2.1",
+    "torch==2.15.0",
+    "torchvision==0.29.2",
+    "tqdm",
+    "scikit-learn==1.9.1",
+    # CFL (notebook) e notebooks de análise
+    "numpy==2.5.4",
+    "pandas==3.1.1",
+    "matplotlib==3.11.2",
+    "plotly==7.1.0",
+    "nbformat==5.11.1",
+    "pillow==13.0.0",
+    # Jupyter (kernel do .venv)
+    "ipykernel",
+]
+
+[project.optional-dependencies]
+cpu = ["torch==2.15.0", "torchvision==0.29.2"]
+cu132 = ["torch==2.15.0", "torchvision==0.29.2"]
+
+[tool.uv]
+package = false
+conflicts = [[{ extra = "cpu" }, { extra = "cu132" }]]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu132", extra = "cu132" },
+]
+torchvision = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu132", extra = "cu132" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true

@@ -2404,3 +2404,20 @@ Para cada decisão, a entrada segue este modelo:
   - Trocar o formato de trabalho da política 7 para `xz`: descartada por Claude; mudaria todos os notebooks e scripts por causa de 4 arquivos.
   - Uma pasta versionada própria (por exemplo `docs/resultados/`): descartada por Claude; a D-054 fechou essa pasta para JSONs novos, e em `logs/` o notebook acha os arquivos sem mudar o caminho.
   - **Risco:** os 94 MB ficam para sempre no histórico do git, e cada nova versão de um desses JSONs soma o tamanho dela.
+
+## D-132: `pyproject.toml` com o uv para criar o ambiente
+
+- **Data:** 2026-12-04
+- **Decidido por:** o usuário pediu "cria um pyproject pra eu só dar um uv sync e rodar" (num computador novo, sem o `.venv`) e, nas perguntas, escolheu **fixar as versões do `.venv`**, um torch **"generalista pra todo tipo de hardware"** e **manter o `requirements.txt`** ao lado do `pyproject.toml`. **Claude:** a forma do torch para todo hardware, o `.python-version` e `package = false` (triviais e reversíveis).
+- **Situação:** vigente.
+- **Decisão:**
+  - `pyproject.toml` na raiz, com `requires-python = "==3.12.*"`, `.python-version` (3.12) e `uv.lock` versionado. As versões são as do `.venv` das simulações registradas no README (torch 2.15.0, torchvision 0.29.2, `fedlab` 1.2.1, scikit-learn 1.9.1, numpy 2.5.4, pandas 3.1.1, matplotlib 3.11.2, plotly 7.1.0, nbformat 5.11.1, Pillow 13.0.0); `tqdm` e `ipykernel` ficam soltos, como no `requirements.txt`, e o `uv.lock` os fixa. `spacy` e `cvxopt` não entram (D-103).
+  - Torch para todo hardware (Claude): `uv sync` usa o torch do PyPI, que no Linux traz CUDA e cai para CPU sem GPU, no macOS usa MPS/CPU e no Windows é só CPU. Os extras `cu132` (build das simulações, índice `download.pytorch.org/whl/cu132`) e `cpu` (índice `.../whl/cpu`) forçam um build e são exclusivos entre si (`conflicts`).
+  - `package = false`: o uv só cria o ambiente e não instala o repositório como pacote; os scripts continuam rodando de `projetos/StoCFL/` como antes.
+  - O `requirements.txt` continua, sem versões fixas, com um aviso de que a fonte principal é o `pyproject.toml`.
+  - **`setup.sh` (usuário, depois):** o usuário perguntou "tem como criar um script verificando o hardware e baixando os pacotes compatíveis com o hardware?" e escolheu **shell** e, com driver NVIDIA antigo, **cair para CPU e avisar**. Regra: GPU NVIDIA (`nvidia-smi`) com driver que aceita CUDA ≥ 13.2 → `--extra cu132`; driver mais antigo → `--extra cpu` com aviso; macOS → `uv sync` puro; sem GPU NVIDIA → `--extra cpu`. Motivo: o `uv sync` puro no Linux baixa ~3 GB de bibliotecas CUDA mesmo sem GPU NVIDIA (foi o que aconteceu no notebook com GPUs Intel em que isto foi feito), e o `--torch-backend=auto` do uv só vale no `uv pip`, não no `uv sync`. Alternativas descartadas pelo usuário: script em Python (precisa de um Python antes do ambiente), shell + PowerShell, e, com driver antigo, usar o torch do PyPI ou parar com erro. Verificado na máquina sem NVIDIA: torch 2.15.0+cpu e os testes do StoCFL passam (48, 5 pulados por falta do MNIST).
+- **Alternativas consideradas:**
+  - Faixas mínimas ou sem versões: não escolhidas pelo usuário; o ambiente podia diferir do das simulações (política 9).
+  - Fixar o índice `cu132` como padrão: não escolhida; não serve para macOS nem para máquina sem NVIDIA. Fica como extra.
+  - Só CPU: não escolhida; sem GPU nas simulações.
+  - Substituir o `requirements.txt`: não escolhida pelo usuário; os dois ficam, e é preciso mantê-los em sincronia.

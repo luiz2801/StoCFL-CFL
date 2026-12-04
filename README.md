@@ -15,7 +15,9 @@ cfl_stocfl/
 │   ├── StoCFL/                         # StoCFL, CFL e StoCFL + CFL tardio num pacote só (stocfl/), com um pipeline (FedLab)
 │   └── algoritmos/                     # logs e notebooks dos estudos, sem código
 ├── apresentações/                      # slides em LaTeX (Beamer) do CFL e do StoCFL
-├── requirements.txt                    # dependências do ambiente único (.venv)
+├── pyproject.toml, uv.lock, .python-version  # ambiente único com o uv (`uv sync`; D-132)
+├── setup.sh                            # detecta o hardware e roda o uv sync com o torch certo
+├── requirements.txt                    # as mesmas dependências, para quem usa pip
 └── .venv/                              # ambiente virtual Python 3.12 único, com tudo para rodar os projetos
 ```
 
@@ -32,9 +34,13 @@ cfl_stocfl/
 - O `.venv/` da raiz é o **único ambiente** do repositório e serve para rodar o CFL e o StoCFL, além dos notebooks (o kernel Jupyter é o `.venv`). Para criá-lo ou recriá-lo:
 
   ```bash
-  python3 -m venv .venv
-  .venv/bin/pip install -r requirements.txt
+  ./setup.sh              # detecta o hardware e chama o uv sync com o extra certo (recomendado)
+  uv sync                 # torch do PyPI: Linux com CUDA (cai para CPU sem GPU), macOS (MPS/CPU), Windows (CPU)
+  uv sync --extra cu132   # força o build CUDA 13.2, o das simulações
+  uv sync --extra cpu     # força o build só CPU (download menor)
   ```
+
+  O [pyproject.toml](pyproject.toml) fixa o Python 3.12 e as versões das simulações (lista abaixo), e o `uv.lock` fixa o resto (D-132). O [setup.sh](setup.sh) usa o `cu132` com GPU NVIDIA cujo driver aceite CUDA ≥ 13.2; com driver mais antigo, instala o build CPU e avisa para atualizar o driver; no macOS, o `uv sync` puro; sem GPU NVIDIA, o build CPU (GPUs Intel e AMD não são usadas). `./setup.sh --dry-run` só mostra o comando. Sem o uv, o caminho antigo continua valendo: `python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt` (o `requirements.txt` não fixa as versões; mantenha os dois em sincronia).
 
 - O [requirements.txt](requirements.txt) da raiz reúne as dependências dos projetos (`fedlab==1.2.1`, `torch`, `torchvision`, `scikit-learn`, `pandas`, `matplotlib`, `plotly` e outros; o `cvxopt` e o `spacy`, que só o código removido na D-103 usava, saíram, embora ainda estejam instalados no `.venv`).
 - Instalado em 2026-11-05: Python 3.12.3, torch 2.15.0 (build `cu132`, com CUDA; o pipeline usa a GPU se houver), torchvision 0.29.2, `fedlab` 1.2.1, scikit-learn 1.9.1, numpy 2.5.4, pandas 3.1.1, matplotlib 3.11.2, plotly 7.1.0, nbformat 5.11.1, spacy 3.8.18, cvxopt 1.3.3 e Pillow 13.0.0. O guia (seção 4.11) registra que o StoCFL já tinha sido testado antes com torch 2.15 em CPU.
