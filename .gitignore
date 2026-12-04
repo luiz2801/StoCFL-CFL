@@ -3,6 +3,11 @@ __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 saida-apresentacoes/
-projetos/algoritmos/logs/
+projetos/algoritmos/logs/*
+# exceção (D-131): cópias .json.xz dos resultados do notebook memoria-d121 (StoCFL convencional e memória limitada)
+!projetos/algoritmos/logs/resultados-memoria-d121.json.xz
+!projetos/algoritmos/logs/resultados-controle-d121.json.xz
+!projetos/algoritmos/logs/resultados-cifar-lr-d127.json.xz
+!projetos/algoritmos/logs/resultados-cifar-lr-d128.json.xz
 datasets/*
 !datasets/README.md

@@ -10,7 +10,7 @@ Esta pasta guarda o que **não é código** dos experimentos de aprendizado fede
 
 ```
 projetos/algoritmos/
-├── logs/        # logs das execuções (runs-split-*), JSONs de resultados, orquestradores e cópias executadas dos notebooks: ignorado pelo git
+├── logs/        # logs das execuções (runs-split-*), JSONs de resultados, orquestradores e cópias executadas dos notebooks: ignorado pelo git, menos as cópias .json.xz dos 4 JSONs do memoria-d121 (D-131)
 └── notebooks/   # notebooks dos estudos, por tema (índice em notebooks/README.md)
     └── executados/  # cópias executadas versionadas, para abrir em outro computador (hoje só a do memoria-d121, D-130)
 ```

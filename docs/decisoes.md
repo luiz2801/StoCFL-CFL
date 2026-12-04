@@ -982,7 +982,7 @@ Para cada decisão, a entrada segue este modelo:
 
 - **Data:** 2026-11-11
 - **Decidido por:** o usuário: "não precisa mandar json nenhum para o repositório, salve-os e compacte" e, perguntado se isso valia para todas as simulações, escolheu "sim, para todos", mantendo os JSONs já versionados. Claude decidiu a redação.
-- **Situação:** vigente. Substitui o item "cópia versionada" da política 7 ([D-042](#d-042-política-7-resultados-das-simulações-num-json-e-logs-apagados)) e, para os JSONs novos, a [D-041](#d-041-jsons-de-resultados-versionados-compactados-e-primeiro-push-da-branch). Estende a [D-053](#d-053-json-da-grade-com-treino-compactado-em-logs-e-fora-do-repositório) a todas as simulações.
+- **Situação:** vigente, com uma exceção na D-131 (os 4 JSONs do notebook `memoria-d121.ipynb` têm cópia `.json.xz` versionada). Substitui o item "cópia versionada" da política 7 ([D-042](#d-042-política-7-resultados-das-simulações-num-json-e-logs-apagados)) e, para os JSONs novos, a [D-041](#d-041-jsons-de-resultados-versionados-compactados-e-primeiro-push-da-branch). Estende a [D-053](#d-053-json-da-grade-com-treino-compactado-em-logs-e-fora-do-repositório) a todas as simulações.
 - **Contexto:** a D-053 tirou do repositório o JSON da grade com treino. O `CLAUDE.md` ainda mandava versionar em `docs/resultados/` o JSON de toda simulação, e a divergência foi apontada ao usuário.
 - **Decisão (do usuário):** nenhum JSON de resultados vai para o repositório; cada um fica compactado em `logs/` do subprojeto. Os três `.json.gz` já em `docs/resultados/` ficam onde estão.
 - **Decisão (de Claude, redação):** no `CLAUDE.md`, a política 7 passa a dizer que o JSON é compactado com gzip (nível 9, sem data), fica em `logs/` com extensão `.json.gz` e é lido e gravado direto pelo notebook; o item "cópia versionada" virou "sem cópia no repositório", e a linha de `docs/resultados/` da estrutura diz que a pasta guarda só os resultados antigos. O `README.md` de `docs/resultados/` e o de `docs/` foram ajustados. Os notebooks antigos (`teste-dropout.ipynb`, `varredura-tau-dirichlet.ipynb`) continuam lendo o `.json` sem compactar e não foram alterados.
@@ -2383,3 +2383,24 @@ Para cada decisão, a entrada segue este modelo:
   - Forçar a cópia em `logs/notebooks-executados/` no git (`git add -f`): não escolhida; um arquivo versionado dentro de uma pasta ignorada é fácil de esquecer.
   - Versionar o próprio `notebooks/clusterizacao/memoria-d121.ipynb` com as saídas: não escolhida; revogaria a regra dos notebooks limpos e deixaria os diffs grandes.
   - Deixar os gráficos só no formato do Jupyter: não escolhida; eles não apareceriam no nbviewer.
+
+## D-131: JSONs do notebook da D-121 versionados em `.json.xz`, para plotar em outro computador
+
+- **Data:** 2026-12-04
+- **Decidido por:** o usuário pediu "manda os jsons para o github para que eu possa plotar os notebooks". Claude apontou que isso contraria a D-054 (decisão do próprio usuário: nenhum JSON no repositório) e perguntou como e quais. O usuário respondeu "**compacta**" e escolheu "os do StoCFL tradicional, que é o benchmark, e os com limitação de memória, que é minha hipótese". **Claude:** o formato (`xz`), o lugar e a leitura no notebook, para não fazer mais perguntas sobre detalhes reversíveis.
+- **Situação:** vigente. Abre uma exceção na D-054 e na política 7 ("sem cópia no repositório"), só para estes 4 arquivos.
+- **Contexto:** o notebook `memoria-d121.ipynb` lê 4 JSONs que ficavam só em `projetos/algoritmos/logs/`, que o git ignora: `resultados-memoria-d121` (D-121, `dcl`, a memória limitada), `resultados-controle-d121` (D-124, `bsl`, o StoCFL convencional, e os controles `dsl` e `bcl`), `resultados-cifar-lr-d127` e `resultados-cifar-lr-d128` (o CIFAR re-simulado). Em gzip -9 eles somam 156 MB (o da D-127 tem 73 MB, acima do aviso de 50 MB do GitHub). Os 6 notebooks que plotam de JSON somariam 15 arquivos e ~645 MB, um deles acima do limite de 100 MB por arquivo.
+- **Decisão:**
+  - **Quais (usuário):** só os 4 do `memoria-d121.ipynb`, porque o benchmark (`bsl`) e a memória limitada (`dcl`) estão neles. Os controles `dsl` e `bcl` vão junto, porque estão nos mesmos arquivos e o notebook precisa deles.
+  - **Compactar (usuário; formato de Claude):** recompactados com `xz -9e` (`zcat x.json.gz | xz -9e -T4 > x.json.xz`). Somam **94 MB** em vez de 156 MB: D-121 27,5 MB, D-124 18,1 MB, D-127 45,3 MB, D-128 3,4 MB, todos abaixo de 50 MB. O conteúdo descompactado é idêntico ao dos `.gz` (mesmo SHA-256 nos 4).
+  - **Lugar (Claude):** em `projetos/algoritmos/logs/`, ao lado dos `.gz`. O `.gitignore` passou de `projetos/algoritmos/logs/` para `projetos/algoritmos/logs/*`, com uma exceção (`!`) para cada um dos 4 arquivos. O resto de `logs/` continua ignorado.
+  - **Leitura (Claude):** o notebook ganhou `abrir_json(nome)`, que lê o `.json.gz` e, se ele não existir, o `.json.xz` de mesmo nome (`lzma`, da biblioteca padrão). Num clone do GitHub, sem os `.gz`, o notebook roda direto. Testado numa cópia só com os `.xz`: 0 erros, e os dados dos 13 gráficos, as tabelas e os textos são iguais aos da execução com os `.gz` (só mudam os IDs aleatórios que o plotly põe no HTML). A cópia executada versionada (D-130) foi regenerada.
+  - **Política 7 continua:** os `.json.gz` seguem como o formato de trabalho, fora do git. Se um desses 4 JSONs for regravado, o `.json.xz` tem de ser refeito e versionado de novo.
+- **Alternativas consideradas:**
+  - Release do GitHub com os `.json.gz` como anexos, fora do histórico (recomendada por Claude na pergunta): não escolhida pelo usuário.
+  - Versionar os `.json.gz` como estão (156 MB no histórico): descartada por Claude, porque o usuário pediu para compactar e o `xz` corta 40%.
+  - Git LFS: não escolhida (cota grátis de 1 GB/mês de download).
+  - Todos os 15 JSONs dos 6 notebooks: não escolhida pelo usuário; um deles (110 MB em gzip) passaria do limite do GitHub.
+  - Trocar o formato de trabalho da política 7 para `xz`: descartada por Claude; mudaria todos os notebooks e scripts por causa de 4 arquivos.
+  - Uma pasta versionada própria (por exemplo `docs/resultados/`): descartada por Claude; a D-054 fechou essa pasta para JSONs novos, e em `logs/` o notebook acha os arquivos sem mudar o caminho.
+  - **Risco:** os 94 MB ficam para sempre no histórico do git, e cada nova versão de um desses JSONs soma o tamanho dela.
