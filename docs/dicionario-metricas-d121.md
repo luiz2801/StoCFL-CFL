@@ -11,7 +11,7 @@ Consulta para ler o notebook [memoria-d121.ipynb](../projetos/algoritmos/noteboo
 | `= k` | **Há um valor certo**, e o melhor é chegar nele, nem acima nem abaixo. |
 | sem seta | Descreve os dados ou a execução. Não há melhor nem pior. |
 
-Todas as métricas de clusterização comparam a partição do StoCFL **com o gabarito**, na rodada 50 (ou na 20, no Monte Carlo do `τ`). Nos grupos de classes o gabarito é o grupo real do cliente. No Dirichlet não há grupo real: o gabarito é o agrupamento de Ward das proporções de classes, que é fraco (silhueta de 0,04 a 0,25), e por isso **nenhuma métrica de clusterização chega perto de 1 no Dirichlet, mesmo com o algoritmo funcionando**.
+Todas as métricas de clusterização comparam a partição do StoCFL **com o gabarito**, na rodada 50. Nos grupos de classes o gabarito é o grupo real do cliente. No Dirichlet não há grupo real: o gabarito é o agrupamento de Ward das proporções de classes, que é fraco (silhueta de 0,04 a 0,25), e por isso **nenhuma métrica de clusterização chega perto de 1 no Dirichlet, mesmo com o algoritmo funcionando**.
 
 ## Resumo
 
@@ -28,9 +28,6 @@ Todas as métricas de clusterização comparam a partição do StoCFL **com o ga
 | Acurácia ponderada | 0 a 1 | ↑ | 1 | O modelo do cluster erra as classes do cliente. |
 | Precisão ponderada | 0 a 1 | ↑ | 1 | Idem, com o custo dos falsos positivos. |
 | F1 ponderado | 0 a 1 | ↑ | 1 | Idem, equilibrando acerto e precisão. |
-| Nota | 0 a 1 | ↑ | 1 | O par `lr`/épocas aprende mal. |
-| ARI médio no Monte Carlo do `τ` | 0 a 1 | ↑ | 1 | O `τ` recupera mal o gabarito. |
-| `τ` empatados | 1 a 100 | ↑ (só como robustez da escolha) | não há | Pico fino: o `τ` escolhido é frágil. |
 | Desvio entre as seeds | ≥ 0 | ↓ | 0 | O resultado depende da seed. |
 | Δ ARI (`Ψ amostra` − `Ψ inteiro`) | −1 a 1 | ↑ | ≥ 0 | O `Ψ` da amostra é pior que o inteiro. |
 
@@ -110,12 +107,8 @@ Nenhuma métrica sozinha basta: os dois extremos errados têm algum 1 (o ARI e a
 - **Referência de acaso:** um modelo que chuta tem acurácia perto de `1 / nº de classes` (0,1 no MNIST e no CIFAR-10, 0,01 no CIFAR-100). Uma acurácia baixa no CIFAR-100 (0,11 com 4 grupos e `q` = 0,9) mostra que a tarefa é difícil (100 classes e 86 imagens por rodada), e não que o modelo falhou.
 - **A acurácia não mede a clusterização.** No MNIST com `q` = 0,9, o ARI é 0,34 e a acurácia ponderada é 0,95, porque o MNIST se aprende bem mesmo com os clusters fragmentados. Os dois conjuntos de métricas respondem a perguntas diferentes, e um bom valor de um não garante o outro.
 
-**Nota** (Monte Carlo de `lr` e épocas) ↑. A média da acurácia, da precisão e do F1 ponderados, nas rodadas 10, 20, 30, 40 e 50. Escolhe-se o par de maior nota. Quando a nota do segundo colocado quase empata com a do primeiro ("nota do 2º"), a nota distingue pouco os pares, e a escolha é frágil.
+## Descrição dos dados
 
-## Métricas das escolhas (Monte Carlo do `τ`)
-
-- **ARI médio por `τ` ↑.** A média nas 4 seeds do ARI na rodada 20, para cada `τ` sorteado. O `τ` escolhido é o de maior valor (a estrela e o losango).
-- **`τ` empatados ↑ (só como robustez).** Quantos `τ` sorteados deram o mesmo ARI máximo. Muitos empates formam um **platô**: qualquer `τ` dele serve, e a escolha é robusta. Poucos empates (pico fino, como nos `q` altos) pedem cuidado, porque um `τ` um pouco diferente piora o resultado. Esse número não é uma qualidade do `τ`, e sim da confiança na escolha.
 - **Limite de memória, tamanho do cliente e "acima do limite".** Descrevem os dados (a fração de clientes com mais imagens que o orçamento de memória). **Não têm melhor.** Servem para saber em quantos clientes o limite age.
 
 ## Comparações e dispersão

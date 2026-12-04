@@ -252,26 +252,26 @@ O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) 
 | Seção do notebook | O que mostra | Pergunta |
 |---|---|---|
 | Tamanhos dos clientes e o limite | Histogramas de `n_i` com o limite de memória marcado. | Onde o limite age. |
-| Fase 1: Monte Carlo do `τ` | ARI médio por `τ` (uma curva por `q` ou `α`, cheia para `Ψ inteiro` e tracejada para `Ψ amostra`), com o `τ` escolhido marcado, e a tabela dos escolhidos. | Como o `τ` foi escolhido e se o pico é fino. |
-| Fase 3: métricas por `q` | Oito painéis (ARI, homogeneidade, completude, pares juntos, pares separados, fragmentação, nº de clusters e acurácia), com média e desvio das 4 sementes. | 1 e 2. |
+| Os `τ` usados | Tabela do `τ` de cada configuração e modo do `Ψ`. | Consulta. |
+| A clusterização na rodada 50: métricas por `q` | Oito painéis (ARI, homogeneidade, completude, pares juntos, pares separados, fragmentação, nº de clusters e acurácia), com média e desvio das 4 sementes. | 1 e 2. |
 | `Ψ` inteiro × amostra | Dispersão do ARI de um modo contra o outro e as 8 maiores perdas. | 3. |
 | Medida V: `Ψ` inteiro × amostra | Medida V por `q` em cada montagem de grupos e por `α` no Dirichlet, com os dois modos do `Ψ` lado a lado, e as 8 maiores perdas do `Ψ` amostra. | 3. |
 | Dirichlet | Barras das métricas por base e `α`. | 4. |
-| Fase 2: `lr` e épocas | Nota de cada par sorteado, com o escolhido marcado. | Escolha do treino. |
 | Ao longo das rodadas | ARI e acurácia a cada rodada. | Quando o agrupamento se estabiliza. |
 | Resumo | Tabela com todas as configurações. | Consulta. |
 | Benchmark (última seção) | As quatro condições (`bsl`, `dcl`, `dsl`, `bcl`) por `q`, o Dirichlet (`dcl` × `dsl`), a acurácia por rodada e a tabela do custo de cada condição contra o `bsl` (seção 6.5). | Quanto o limite de memória e o desbalanceamento custam. |
 
-**Parâmetros do notebook.** `JSON` é o nome do arquivo em `logs/`; `ROUNDS_NOTA` são as rodadas em que a nota foi medida (10, 20, 30, 40 e 50).
+**Parâmetros do notebook.** `JSON` é o nome do arquivo em `logs/`; `ROUNDS_NOTA` são as rodadas em que a acurácia, a precisão e o F1 foram gravados (10, 20, 30, 40 e 50).
+
+**Sem as fases de Monte Carlo (D-133).** O notebook mostra só a clusterização da simulação (fase 3). As curvas do ARI por `τ`, a conferência da escolha do `τ` e o Monte Carlo de `lr` e épocas (as fases 1 e 2 da seção 5) saíram dele; os resultados dessas fases continuam no JSON.
 
 **Estruturas que ele monta.**
 
 | Nome | O que é |
 |---|---|
-| `D` | O conteúdo do JSON: parâmetros, `τ` e pares sorteados, escolhas, partições, gabaritos e execuções. |
-| `MCDF` | Uma linha por execução da fase 1 (20,800): configuração, `τ` testado, modo do `Ψ`, semente e as métricas finais. |
+| `D` | O conteúdo do JSON: parâmetros, `τ` e pares sorteados, escolhas, partições, gabaritos e execuções (o notebook só usa as da fase 3). |
 | `FIN` | Uma linha por execução da fase 3 (208): as métricas finais, a nota (`acc`, `prec`, `f1`), o `lr`, as épocas e o `τ`. |
-| `ESC`, `TR` | Os `τ` escolhidos (`ESC`) e os pares `lr`/épocas escolhidos, com o ranking dos 40 (`TR`). |
+| `TAB_TAU` | O `τ` de cada configuração e modo do `Ψ`, lido de `FIN` (o mesmo nas 4 sementes). |
 | `CV` | Uma linha por execução e rodada da fase 3: o ARI e a acurácia daquela rodada. |
 | `LIMITE` | Imagens que cabem na memória, por base (339, 86 e 86). |
 
