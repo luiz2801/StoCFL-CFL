@@ -1,6 +1,6 @@
 # A simulação D-127/D-128: novo `lr`/épocas do CIFAR
 
-Guia para o **próximo agente** que assumir este trabalho: o que está sendo simulado, por quê, em que pé está e como consultar. Leia antes de mexer em qualquer coisa. O estado abaixo é de **2026-12-04, ~12:50**; confira os comandos da seção 4 para ver o estado de agora.
+Guia para o **próximo agente** que assumir este trabalho: o que está sendo simulado, por quê, em que pé está e como consultar. Leia antes de mexer em qualquer coisa. **A simulação terminou em 2026-12-04 15:00** (seção 3); as seções 4 e 5 ficam como referência de como ela rodou.
 
 ## 1. O contexto em um parágrafo
 
@@ -23,7 +23,7 @@ Todas com `n` = 100 clientes, 50 rodadas de treino, `Ψ` inteiro (e amostra, só
 
 Novo Monte Carlo de `lr`/épocas (40 pares da D-121, no `dsl`, seed 0) e re-simulação das **408** simulações do CIFAR das 4 condições, com **um par por dataset** e mesmos `τ`, dados e máquinas. Resultado: CIFAR-100 limpo (`lr` 0,01995, 5 épocas, nenhuma divergência em 264). **CIFAR-10 (`lr` 0,09091, 5 épocas) ainda divergiu em 24 simulações:** 17 de 20 do `bsl` e 7 de 28 do `dsl`; `dcl` e `bcl`, nenhuma. O par fora escolhido com uma só seed.
 
-### D-128 (em execução)
+### D-128 (concluída em 2026-12-04)
 
 Refaz **só as 24 simulações do CIFAR-10 que divergiram** (ids em `memoria-lr2/divergentes.json`), com um par novo, em duas fases:
 
@@ -42,14 +42,13 @@ As outras 25 simulações do `dsl`/`bsl` do CIFAR-10 ficam com o `lr` da D-127. 
 
 O plano está em `plano.json` (job → máquina); `plano-original.json` guarda o anterior, e o campo `trocas` do `plano.json` lista os 32 jobs do Monte Carlo movidos da gercomiot para a local e a esdras (usuário aprovou). **Não mude o plano sem perguntar.** Ambiente (GPU, driver, versões): [maquinas.html](maquinas.html).
 
-## 3. Estado e o que acontece sozinho
+## 3. Estado: concluída
 
-Em 2026-12-04 ~12:50: Monte Carlo com **111 de 120** prontas (faltam 9, na esdras); simulações refeitas, 0 de 24. A sequência, toda automática:
+Em 2026-12-04, depois da volta das remotas (~12:40):
 
-1. A esdras termina as 9 execuções restantes.
-2. O vigia (a cada 10 min) escolhe o par e copia `treino-escolhido.json` para as remotas.
-3. As 24 simulações rodam (esdras 14, gercomiot 7, local 3).
-4. Com tudo pronto e as pastas das remotas copiadas, o vigia grava o JSON `projetos/algoritmos/logs/resultados-cifar-lr-d128.json.gz`, o `relatorio-lr2.txt` e o `conferir-lr2.txt` (com `conferir.rc`), cria `vigia.feito` e **sai do `crontab`**.
+- **Monte Carlo:** terminou às 13:05. Às 13:10 o vigia escolheu o **par 35** (`lr` 0,05274, 5 épocas, nota 0,637; 11 dos 12 pares válidos) e o gravou em `treino-escolhido.json`.
+- **Simulações refeitas:** as 24 rodaram das 13:11 às ~14:55, e **nenhuma divergiu**. A acurácia média na rodada 50 foi de 0,158 (D-127) para 0,617 no `bsl` e de 0,230 para 0,578 no `dsl`.
+- **Fim:** às 15:00 o vigia gravou `projetos/algoritmos/logs/resultados-cifar-lr-d128.json.gz`, `relatorio-lr2.txt` e `conferir-lr2.txt` (`conferir.rc` = 0: partição igual à original nas 144 execuções, 0 erros), criou `vigia.feito` e saiu do `crontab`.
 
 **O que já deu errado (para não repetir):**
 
@@ -91,12 +90,12 @@ Estados de um job no registro: `rodando`, `ok`, `repetir`, `falhou`, `oom` (esto
 - **Modo de teste:** copiar os scripts para uma pasta com sufixo `-teste` roda uma versão reduzida (3 rodadas); o `plano.json` do teste tem de ser gerado já reduzido.
 - **Memória da GPU:** cada job reserva `MEMORIA_JOB` (CIFAR-10: 1.000 MiB) dentro do orçamento da máquina; um job que estoura a memória numa remota vai para a local (substituta fixa, política 9).
 
-## 6. Quando terminar: o que falta fazer
+## 6. Depois do fim: o que foi feito e o que falta
 
-1. Ler `relatorio-lr2.txt` e `conferir-lr2.txt` (a conferência deve dar 0 erros e partição igual à original nas 24 simulações). Veja **quantas ainda divergiram** e se o par escolhido está na borda do intervalo.
+1. **Feito (2026-12-04).** Ler `relatorio-lr2.txt` e `conferir-lr2.txt` (a conferência deve dar 0 erros e partição igual à original nas 24 simulações). Veja **quantas ainda divergiram** e se o par escolhido está na borda do intervalo.
 2. **Notebook:** reexecutar `notebooks/clusterizacao/memoria-d121.ipynb`. A seção final do benchmark (D-129) lê `resultados-cifar-lr-d128.json.gz` sozinha e troca as 24 simulações; depois, refazer a leitura do CIFAR-10 nessa seção (hoje ela diz que a acurácia do `dsl`/`bsl` do CIFAR-10 espera a D-128). Versione o notebook sem saídas e guarde a cópia executada em `logs/notebooks-executados/`.
 3. Atualizar a documentação (guia, `decisoes.md`, [artigo-memoria-d121.md](artigo-memoria-d121.md), que ainda diz que falta o controle sem limite).
-4. **Apagar os logs (política 7), só com o usuário:** liste antes os caminhos e confira que cada um consta no JSON. Candidatos: `orquestracao-dir/memoria/pastas` (D-121, ~29 GB), `memoria-controle/pastas` (D-124, ~28 GB), `memoria-lr/pastas` (D-127, ~2,9 GB), `memoria-lr2/pastas` (D-128), as pastas `remotas`, as cópias nas máquinas remotas e os arquivos das pastas `-teste`. Não apague `datasets/` nem os JSONs.
+4. **Falta. Apagar os logs (política 7), só com o usuário:** liste antes os caminhos e confira que cada um consta no JSON. Candidatos: `orquestracao-dir/memoria/pastas` (D-121, ~29 GB), `memoria-controle/pastas` (D-124, ~28 GB), `memoria-lr/pastas` (D-127, ~2,9 GB), `memoria-lr2/pastas` (D-128), as pastas `remotas`, as cópias nas máquinas remotas e os arquivos das pastas `-teste`. Não apague `datasets/` nem os JSONs.
 5. Commits atômicos, em português; **nada de `git push`** sem pedido (há vários commits locais ainda sem push).
 
 ## 7. Onde está o resto
