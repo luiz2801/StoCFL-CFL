@@ -2345,3 +2345,17 @@ Para cada decisão, a entrada segue este modelo:
   - Incorporar já ao notebook, tratando o CIFAR-10 como limitação: não escolhida.
   - Monte Carlo completo, com os 40 pares e as 4 seeds (~17 h): descartada por Claude, pelo custo.
   - Só o `bsl` no Monte Carlo (como na pergunta): ajustada por Claude (item 4), porque as 4 divergências do `dsl` em Dirichlet ficariam sem teste.
+
+## D-129: Benchmark do StoCFL convencional no notebook da D-121
+
+- **Data:** 2026-12-04 (o trabalho foi feito em 2026-12-03)
+- **Decidido por:** o usuário pediu "integre os resultados já consolidados ao notebook para eu comparar", sobre o pedido original de usar o StoCFL convencional como benchmark contra o de memória limitada. **Claude:** os detalhes abaixo, que são de apresentação e reversíveis (não mudam nenhum algoritmo nem resultado).
+- **Situação:** feito para o que está consolidado; as linhas do CIFAR-10 (`dsl` e `bsl`) esperam a D-128.
+- **O que entrou:** uma seção final em `notebooks/clusterizacao/memoria-d121.ipynb` (11 células, sem saídas no git; cópia executada em `logs/notebooks-executados/`): as 4 condições (`bsl` benchmark, `dcl` D-121, `dsl`, `bcl`) por `q` (ARI e acurácia), o Dirichlet (`dcl` × `dsl`), a acurácia por rodada em `q` = 0,5 e 0,9, uma tabela do custo (condição − `bsl`), a leitura e as fontes. A introdução do notebook passou a dizer que a última seção lê mais JSONs.
+- **Fontes (Claude):** MNIST: `dcl` da D-121 e `dsl`, `bcl`, `bsl` da D-124 (mesmo `lr`). CIFAR-10 e CIFAR-100: as 4 condições da D-127 (mesmo `lr` nas 4); a acurácia do CIFAR da D-121 e da D-124 não é usada, porque divergia (D-127). O JSON da D-128 é opcional: se existir, troca as 24 simulações que divergiram na D-127; se não, elas ficam como estão.
+- **Divergentes (Claude):** as simulações que divergiram entram na média (a divergência é um resultado da condição), e o marcador × (ou a hachura, nas barras) mostra que ao menos uma seed divergiu naquele ponto. Alternativa descartada: tirar as divergentes da média, que deixaria o `bsl` do CIFAR-10 com 3 simulações em vez de 20 e pareceria melhor do que é.
+- **`Ψ`:** só o inteiro nos gráficos, o único modo do `dsl` e do `bsl`.
+- **Política 7:** a seção só lê JSONs (para se um obrigatório faltar), recalcula o ARI de cada simulação da partição e do gabarito e a acurácia por rodada das avaliações, e confere com o gravado (as conferências passaram nas 552 simulações; 368 têm `Ψ` inteiro).
+- **O que se vê (com o consolidado):** com `Ψ` inteiro o limite de memória não muda a clusterização (ARI do `dcl` = do `dsl`, do `bcl` = do `bsl`); a perda de ARI vem do tamanho desigual dos clientes e só aparece com `q` ≥ 0,7. Acurácia: no MNIST as 4 condições empatam; no CIFAR-100 com 4 grupos o `dcl` fica de 0,03 a 0,05 abaixo do `bsl` por causa do limite de memória (o `dsl` empata com o `bsl`); no CIFAR-100 Dirichlet o `dcl` fica 0,10 abaixo do `dsl`. CIFAR-10: acurácia do `dsl` e do `bsl` inutilizável até a D-128.
+- **Alternativas consideradas:** um notebook novo só do benchmark (descartada: o usuário pediu o último notebook); esperar a D-128 para incorporar (descartada pelo usuário, que pediu o que já está consolidado).
+- **Pendente:** quando a D-128 terminar, reexecutar o notebook com o JSON dela e refazer a leitura do CIFAR-10.
