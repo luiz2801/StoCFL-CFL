@@ -93,8 +93,8 @@ Estados de um job no registro: `rodando`, `ok`, `repetir`, `falhou`, `oom` (esto
 ## 6. Depois do fim: o que foi feito e o que falta
 
 1. **Feito (2026-12-04).** Ler `relatorio-lr2.txt` e `conferir-lr2.txt` (a conferência deve dar 0 erros e partição igual à original nas 24 simulações). Veja **quantas ainda divergiram** e se o par escolhido está na borda do intervalo.
-2. **Notebook:** reexecutar `notebooks/clusterizacao/memoria-d121.ipynb`. A seção final do benchmark (D-129) lê `resultados-cifar-lr-d128.json.gz` sozinha e troca as 24 simulações; depois, refazer a leitura do CIFAR-10 nessa seção (hoje ela diz que a acurácia do `dsl`/`bsl` do CIFAR-10 espera a D-128). Versione o notebook sem saídas e guarde a cópia executada em `logs/notebooks-executados/`.
-3. Atualizar a documentação (guia, `decisoes.md`, [artigo-memoria-d121.md](artigo-memoria-d121.md), que ainda diz que falta o controle sem limite).
+2. **Feito (2026-12-04, D-129).** **Notebook:** reexecutar `notebooks/clusterizacao/memoria-d121.ipynb`. A seção final do benchmark (D-129) lê `resultados-cifar-lr-d128.json.gz` sozinha e troca as 24 simulações; depois, refazer a leitura do CIFAR-10 nessa seção (hoje ela diz que a acurácia do `dsl`/`bsl` do CIFAR-10 espera a D-128). Versione o notebook sem saídas e guarde a cópia executada em `logs/notebooks-executados/`.
+3. **Feito (2026-12-04).** Atualizar a documentação (guia, `decisoes.md`, [artigo-memoria-d121.md](artigo-memoria-d121.md), que ganhou a seção 6.5 com a comparação).
 4. **Falta. Apagar os logs (política 7), só com o usuário:** liste antes os caminhos e confira que cada um consta no JSON. Candidatos: `orquestracao-dir/memoria/pastas` (D-121, ~29 GB), `memoria-controle/pastas` (D-124, ~28 GB), `memoria-lr/pastas` (D-127, ~2,9 GB), `memoria-lr2/pastas` (D-128), as pastas `remotas`, as cópias nas máquinas remotas e os arquivos das pastas `-teste`. Não apague `datasets/` nem os JSONs.
 5. Commits atômicos, em português; **nada de `git push`** sem pedido (há vários commits locais ainda sem push).
 

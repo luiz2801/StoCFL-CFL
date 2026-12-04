@@ -4,7 +4,7 @@ Rascunho de 30 de novembro de 2026, escrito a partir do notebook [memoria-d121.i
 
 ## Resumo
 
-Medimos o quanto o StoCFL (Zeng et al.), um método de aprendizado federado com clusterização estocástica de clientes, acerta os grupos de clientes quando os clientes têm **quantidades diferentes de dados** e **só cabem poucas imagens na memória** a cada rodada. Cada cliente guarda o seu dataset inteiro, mas treina, em cada rodada, só com uma amostra de até 339 imagens do MNIST ou 86 do CIFAR (520 KiB de memória, metade para as imagens). Simulamos 100 clientes em grupos de classes de dificuldade crescente (MNIST, CIFAR-10 e CIFAR-100) e em partições Dirichlet, com 4 sementes e dois modos de calcular a impressão digital dos clientes (no dataset inteiro ou só na amostra da rodada). O limiar de fusão `τ` e os parâmetros de treino foram escolhidos por dois Monte Carlo antes da simulação. No total foram 21.128 execuções. O StoCFL recupera os grupos exatamente até `q = 0,6` (e até 0,7 em parte das montagens), onde `q` mede o quanto os clientes de grupos diferentes se parecem, e fragmenta os grupos acima disso. Calcular a impressão digital só na amostra não muda nada no MNIST e piora o resultado no CIFAR quando `q` é alto. O estudo não tem um controle sem limite de memória, e o `τ` foi escolhido com o gabarito e com as mesmas sementes que depois são relatadas, então os ARI são otimistas (seção 8).
+Medimos o quanto o StoCFL (Zeng et al.), um método de aprendizado federado com clusterização estocástica de clientes, acerta os grupos de clientes quando os clientes têm **quantidades diferentes de dados** e **só cabem poucas imagens na memória** a cada rodada. Cada cliente guarda o seu dataset inteiro, mas treina, em cada rodada, só com uma amostra de até 339 imagens do MNIST ou 86 do CIFAR (520 KiB de memória, metade para as imagens). Simulamos 100 clientes em grupos de classes de dificuldade crescente (MNIST, CIFAR-10 e CIFAR-100) e em partições Dirichlet, com 4 sementes e dois modos de calcular a impressão digital dos clientes (no dataset inteiro ou só na amostra da rodada). O limiar de fusão `τ` e os parâmetros de treino foram escolhidos por dois Monte Carlo antes da simulação. No total foram 21.128 execuções. O StoCFL recupera os grupos exatamente até `q = 0,6` (e até 0,7 em parte das montagens), onde `q` mede o quanto os clientes de grupos diferentes se parecem, e fragmenta os grupos acima disso. Calcular a impressão digital só na amostra não muda nada no MNIST e piora o resultado no CIFAR quando `q` é alto. Uma comparação feita depois com o StoCFL convencional (clientes balanceados e sem limite de memória) e com dois controles (seção 6.5) mostra que o limite de memória não muda a clusterização, que a perda de ARI com `q` alto vem do tamanho desigual dos clientes, e que o limite custa de 0 (MNIST) a ~0,05 (CIFAR) de acurácia nos grupos. O `τ` foi escolhido com o gabarito e com as mesmas sementes que depois são relatadas, então os ARI são otimistas (seção 8).
 
 ## 1. Introdução
 
@@ -143,7 +143,7 @@ As 21.128 execuções rodaram em duas máquinas (uma RTX A4000 e uma RTX 2070 SU
 
 ## 6. Resultados
 
-> **Aviso (1º de dezembro de 2026).** A acurácia do **CIFAR-100** abaixo é afetada por divergência do treino: em 43 das 96 simulações do CIFAR-100, a perda virou `NaN` antes da rodada 50, e o modelo piorou. As métricas de clusterização não dependem do treino e continuam válidas. O CIFAR está sendo re-simulado com outro `lr` (D-127).
+> **Aviso (atualizado em 4 de dezembro de 2026).** A acurácia do **CIFAR** nas seções 6.1 a 6.3 é a da simulação original, com `lr` ≈ 0,14, e a do **CIFAR-100** é afetada por divergência do treino: em 43 das 96 simulações do CIFAR-100, a perda virou `NaN` antes da rodada 50, e o modelo piorou. As métricas de clusterização não dependem do treino e continuam válidas. O CIFAR foi re-simulado com outro `lr`, sem divergência (D-127 e D-128), e a acurácia dessa re-simulação é a da seção 6.5.
 
 ### 6.1 Grupos de classes
 
@@ -219,9 +219,35 @@ No MNIST e no CIFAR-10, o ARI contra o gabarito de Ward fica entre 0,29 e 0,49, 
 
 Nas três bases, o par escolhido tem 5 épocas e `lr` ≈ 0,14, e o segundo colocado é praticamente empatado com ele (diferença de 0,0001 a 0,002 na nota). A melhor nota cresce com o número de épocas nas três bases, e o teto sorteado foi de 5 épocas e de `lr` = 0,182: os melhores valores podem estar fora do intervalo.
 
+### 6.5 Comparação com o StoCFL convencional (D-124, D-127, D-128)
+
+Depois da simulação, rodaram três condições de controle, com os mesmos `n`, rodadas, sementes, `q` e `Ψ inteiro` (D-124): **bsl**, clientes balanceados (225 imagens cada) e sem limite de memória, o StoCFL convencional e o *benchmark*; **dsl**, os mesmos clientes desbalanceados da simulação, sem limite; e **bcl**, balanceados com o limite de 520 KiB. A simulação deste artigo é o **dcl** (desbalanceados, com limite). Assim, `dcl − bsl` é o custo total, `bcl − bsl` o do limite de memória sozinho e `dsl − bsl` o do desbalanceamento sozinho. O Dirichlet só existe com clientes desbalanceados, então lá a comparação é `dcl − dsl`.
+
+Sem limite de memória, o treino do CIFAR divergia com o par da fase 2 (`lr` ≈ 0,14). O CIFAR das quatro condições foi re-simulado com um par novo, escolhido sem limite e igual nas quatro (D-127: `lr` 0,09091 no CIFAR-10 e 0,01995 no CIFAR-100, 5 épocas). Como 24 simulações do CIFAR-10 (17 do `bsl` e 7 do `dsl`) ainda divergiram, só elas foram refeitas com `lr` 0,05274 (D-128). No fim, nenhuma das 552 simulações diverge. A partição das re-simulações é igual à original, rodada a rodada. O MNIST não divergiu e usa o par da fase 2 nas quatro condições.
+
+**Tabela 4.** Grupos de classes, rodada 50, `Ψ inteiro`, média das 4 sementes: ARI e acurácia ponderada do `bsl` e do `dcl`, e a diferença de acurácia de cada condição para o `bsl` (negativo é pior que o *benchmark*).
+
+| Montagem | `q` | ARI bsl / dcl | Acurácia bsl / dcl | dcl − bsl | bcl − bsl | dsl − bsl |
+|---|---|---|---|---|---|---|
+| MNIST, 4 grupos | 0,5 | 1,00 / 1,00 | 0,972 / 0,972 | 0,000 | 0,000 | 0,000 |
+| MNIST, 4 grupos | 0,9 | 0,64 / 0,34 | 0,954 / 0,952 | −0,002 | 0,000 | −0,001 |
+| CIFAR-10, 4 grupos | 0,5 | 1,00 / 1,00 | 0,707 / 0,690 | −0,017 | −0,011 | −0,016 |
+| CIFAR-10, 4 grupos | 0,9 | 0,67 / 0,46 | 0,487 / 0,432 | −0,055 | −0,035 | −0,010 |
+| CIFAR-100, 4 grupos | 0,5 | 1,00 / 1,00 | 0,228 / 0,185 | −0,043 | −0,038 | +0,014 |
+| CIFAR-100, 4 grupos | 0,9 | 0,09 / 0,08 | 0,102 / 0,066 | −0,035 | −0,034 | +0,004 |
+| CIFAR-100, 20 grupos | 0,5 | 1,00 / 1,00 | 0,413 / 0,397 | −0,016 | −0,005 | −0,002 |
+| CIFAR-100, 20 grupos | 0,9 | 0,83 / 0,69 | 0,167 / 0,150 | −0,017 | +0,004 | −0,002 |
+
+O que a comparação mostra:
+
+- **O limite de memória não muda a clusterização.** Com o `Ψ inteiro`, o ARI do `dcl` é igual ao do `dsl`, e o do `bcl` ao do `bsl` (no máximo 0,001 de diferença). A perda de ARI do *benchmark* para a simulação deste artigo vem do **tamanho desigual dos clientes**: ela é nula até `q` = 0,6 e cresce com `q` (MNIST `q` = 0,9: de 0,64 para 0,34).
+- **A acurácia quase não muda no MNIST** (até 0,002 nos grupos e 0,009 no Dirichlet).
+- **No CIFAR, o limite de memória custa acurácia.** Com 4 grupos, o `dcl` fica de 0,016 a 0,055 abaixo do `bsl` no CIFAR-10 (a diferença cresce com `q`) e de 0,03 a 0,05 abaixo no CIFAR-100. O `bcl` perde quase o mesmo, e o `dsl` fica perto do `bsl`: o custo vem sobretudo do limite, não do desbalanceamento. Com 20 grupos no CIFAR-100, a diferença fica abaixo de 0,02. No Dirichlet, o `dcl` fica de 0,07 a 0,10 abaixo do `dsl` no CIFAR-10 e ~0,10 no CIFAR-100.
+- **Ressalva do CIFAR-10:** o `bsl` e o `dsl` misturam dois `lr` (0,05274 nas 24 refeitas, 0,09091 nas outras). No mesmo `q`, os dois dão acurácias próximas, exceto no `bsl` com `q` = 0,9 (0,430 na semente com o `lr` antigo, contra 0,50 a 0,52 nas refeitas). Com uma semente só, não dá para separar o efeito do `lr` do da semente.
+
 ## 7. Como ler o notebook
 
-O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) responde às perguntas da introdução. Ele só lê o JSON, não roda nada e confere os dados ao carregá-los.
+O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) responde às perguntas da introdução. Ele só lê JSONs (o desta simulação e, na última seção, os das D-124, D-127 e D-128), não roda nada e confere os dados ao carregá-los.
 
 | Seção do notebook | O que mostra | Pergunta |
 |---|---|---|
@@ -229,11 +255,12 @@ O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) 
 | Fase 1: Monte Carlo do `τ` | ARI médio por `τ` (uma curva por `q` ou `α`, cheia para `Ψ inteiro` e tracejada para `Ψ amostra`), com o `τ` escolhido marcado, e a tabela dos escolhidos. | Como o `τ` foi escolhido e se o pico é fino. |
 | Fase 3: métricas por `q` | Oito painéis (ARI, homogeneidade, completude, pares juntos, pares separados, fragmentação, nº de clusters e acurácia), com média e desvio das 4 sementes. | 1 e 2. |
 | `Ψ` inteiro × amostra | Dispersão do ARI de um modo contra o outro e as 8 maiores perdas. | 3. |
-| Medida V: `Ψ` inteiro × amostra (última seção) | Medida V por `q` em cada montagem de grupos e por `α` no Dirichlet, com os dois modos do `Ψ` lado a lado, e as 8 maiores perdas do `Ψ` amostra. | 3. |
+| Medida V: `Ψ` inteiro × amostra | Medida V por `q` em cada montagem de grupos e por `α` no Dirichlet, com os dois modos do `Ψ` lado a lado, e as 8 maiores perdas do `Ψ` amostra. | 3. |
 | Dirichlet | Barras das métricas por base e `α`. | 4. |
 | Fase 2: `lr` e épocas | Nota de cada par sorteado, com o escolhido marcado. | Escolha do treino. |
 | Ao longo das rodadas | ARI e acurácia a cada rodada. | Quando o agrupamento se estabiliza. |
 | Resumo | Tabela com todas as configurações. | Consulta. |
+| Benchmark (última seção) | As quatro condições (`bsl`, `dcl`, `dsl`, `bcl`) por `q`, o Dirichlet (`dcl` × `dsl`), a acurácia por rodada e a tabela do custo de cada condição contra o `bsl` (seção 6.5). | Quanto o limite de memória e o desbalanceamento custam. |
 
 **Parâmetros do notebook.** `JSON` é o nome do arquivo em `logs/`; `ROUNDS_NOTA` são as rodadas em que a nota foi medida (10, 20, 30, 40 e 50).
 
@@ -250,12 +277,12 @@ O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) 
 
 ## 8. Limitações e ameaças à validade
 
-1. **Não há controle sem limite de memória.** Todas as execuções usam o limite de 520 KiB, então este estudo não mede o que o limite custa em relação a treinar com todos os dados. O único contraste sobre memória é entre os dois modos do `Ψ`.
+1. **O controle sem limite de memória veio depois, com outro `lr` no CIFAR.** A simulação deste artigo usa sempre o limite de 520 KiB. A comparação da seção 6.5 com as condições sem limite usa, no CIFAR, uma re-simulação com outro par `lr`/épocas (D-127, D-128), porque o par da fase 2 divergia sem limite. Então a acurácia do CIFAR das seções 6.1 a 6.3 e a da seção 6.5 não são do mesmo treino, e o par do CIFAR-10 sem limite não é o mesmo em todas as simulações.
 2. **Os ARI são otimistas.** O `τ` é escolhido com o gabarito (um oráculo, que não existe na prática) e com as mesmas 4 sementes cujos resultados depois são relatados, e a partição da fase 3 é a mesma da fase 1. O ARI relatado é, portanto, o melhor `τ` entre 100 para esses dados, e não o de um `τ` fixado antes. Em sistemas reais, o `τ` teria de ser calibrado sem gabarito.
 3. **O gabarito do Dirichlet é fraco** (silhueta de 0,04 a 0,25). As métricas contra ele dependem de uma partição que é, ela mesma, uma escolha.
 4. **O par `lr`/épocas foi escolhido numa só semente e num só cenário** (Dirichlet `α = 0,5`) e aplicado a todas as montagens, inclusive os grupos de classes, onde pode não ser o melhor. E os pares escolhidos estão na borda do intervalo sorteado (seção 6.4).
 5. **A acurácia é mal comparável entre `q`**, porque `q` também muda o número de classes de cada cliente.
-6. **A acurácia do CIFAR-100 é baixa** (acurácia ponderada de 0,09 a 0,39), com modelos pequenos e 50 rodadas; as conclusões sobre o CIFAR-100 apoiam-se mais na clusterização que no aprendizado. O modelo global foi gravado, mas não foi analisado aqui, então não há comparação com o FedAvg ou com o modelo global. Além disso, o treino **divergiu** (perda `NaN`) em 43 das 96 simulações do CIFAR-100 (a partir da rodada 18), o que invalida a leitura da acurácia dessa base (D-127).
+6. **A acurácia do CIFAR-100 é baixa** (acurácia ponderada de 0,09 a 0,39), com modelos pequenos e 50 rodadas; as conclusões sobre o CIFAR-100 apoiam-se mais na clusterização que no aprendizado. O modelo global foi gravado, mas não foi analisado aqui, então não há comparação com o FedAvg ou com o modelo global. Além disso, o treino **divergiu** (perda `NaN`) em 43 das 96 simulações do CIFAR-100 (a partir da rodada 18), o que invalida a leitura da acurácia dessa base nas seções 6.1 a 6.3. A re-simulação da seção 6.5 não diverge (D-127).
 7. **Um tamanho de cliente, uma memória.** Só se estudou 520 KiB com metade para as imagens, `n = 100` e tamanhos de 50 a 400 nos grupos. Outros tamanhos e outros orçamentos podem dar outro resultado.
 8. **A explicação do `Ψ amostra` pior no CIFAR é uma hipótese**, não um resultado testado.
 
@@ -271,4 +298,4 @@ O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) 
 - Ward, J. H. *Hierarchical grouping to optimize an objective function*. Journal of the American Statistical Association 58 (1963).
 - Rousseeuw, P. J. *Silhouettes: a graphical aid to the interpretation and validation of cluster analysis*. Journal of Computational and Applied Mathematics 20 (1987).
 
-Decisões do repositório que registram cada escolha: D-118 (desenho do cenário), D-120 (implementação e FedAvg ponderado), D-121 (a simulação) e D-122 (o notebook), em [decisoes.md](decisoes.md); o código e as flags estão na seção 4 do [guia técnico](guia.md).
+Decisões do repositório que registram cada escolha: D-118 (desenho do cenário), D-120 (implementação e FedAvg ponderado), D-121 (a simulação), D-122 (o notebook), D-124 (os controles), D-127 e D-128 (a re-simulação do CIFAR) e D-129 (a comparação no notebook), em [decisoes.md](decisoes.md); o código e as flags estão na seção 4 do [guia técnico](guia.md).
