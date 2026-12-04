@@ -12,6 +12,7 @@ Esta pasta guarda o que **não é código** dos experimentos de aprendizado fede
 projetos/algoritmos/
 ├── logs/        # logs das execuções (runs-split-*), JSONs de resultados, orquestradores e cópias executadas dos notebooks: ignorado pelo git
 └── notebooks/   # notebooks dos estudos, por tema (índice em notebooks/README.md)
+    └── executados/  # cópias executadas versionadas, para abrir em outro computador (hoje só a do memoria-d121, D-130)
 ```
 
 Os caminhos vêm de `stocfl/caminhos.py` e podem ser mudados pelas variáveis `CLUSTERIZACAO_FL_DADOS` e `CLUSTERIZACAO_FL_LOGS`.
@@ -29,7 +30,7 @@ Os três cenários, as flags e os testes estão no [README do projeto](../StoCFL
 
 ## Estudos (notebooks)
 
-Os notebooks ficam em [notebooks/](notebooks/README.md), por tema, com um índice do que cada um faz, de onde lê os resultados e as decisões de cada um (D-085). Eles rodam abertos da própria pasta, e as cópias executadas ficam em `logs/notebooks-executados/`. Os que lançam simulações chamam o pipeline por `subprocess` (cenário `stocfl`).
+Os notebooks ficam em [notebooks/](notebooks/README.md), por tema, com um índice do que cada um faz, de onde lê os resultados e as decisões de cada um (D-085). Eles rodam abertos da própria pasta, e as cópias executadas ficam em `logs/notebooks-executados/`; a do `memoria-d121.ipynb` também é versionada em `notebooks/executados/` (D-130). Os que lançam simulações chamam o pipeline por `subprocess` (cenário `stocfl`).
 
 O notebook [notebooks/clusterizacao/cenarios-gabarito.ipynb](notebooks/clusterizacao/cenarios-gabarito.ipynb) mostra os resultados da D-098 (o CFL, o StoCFL e o StoCFL + CFL tardio contra o gabarito, no MNIST, no CIFAR-10 e no CIFAR-100), lidos só de `logs/resultados-gabarito-mc-eps.json.gz` e `logs/resultados-gabarito-cenarios.json.gz`, em gráficos do Plotly (D-102). Abre com um dicionário (D-104) dos termos, das métricas e das variáveis do notebook. Os gráficos por `q` incluem a pureza final (D-106), que deve ser lida junto com o ARI e o nº de clusters, porque clusters demais também dão pureza 1, e a completude (D-109), que cai quando um grupo se espalha por vários clusters e mostra a fragmentação que o ARI quase não nota. A página [Métricas contra o gabarito](https://claude.ai/artifact/Nif6xaS9B7t7V19JXCHGAJ) (fonte em [docs/metricas-clusterizacao.html](../../docs/metricas-clusterizacao.html), D-110) mostra como essas métricas se relacionam com o `q` e o `τ`.
 
