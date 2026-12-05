@@ -2597,3 +2597,17 @@ Para cada decisão, a entrada segue este modelo:
   - Uma figura por métrica, em vez de uma figura com as nove métricas por cenário: não escolhida; geraria mais arquivos sem tornar a leitura mais simples.
   - Separar a dispersão e a medida V por modo do Ψ: descartada pelo usuário, que pediu uma figura por cenário com os dois modos dentro.
   - Refazer as figuras da tela do notebook com a mesma separação: descartada pelo usuário (só nas exportações).
+
+## D-142: Documento de ideias para contornar o limite de memória
+
+- **Data:** 2026-12-05
+- **Decidido por:** o usuário pediu para ler o código e o artigo do StoCFL, ver os resultados das simulações, pensar em como contornar o limite de memória e escrever isso "num artefato chamado ideias.md nesse projeto". **Claude:** o lugar do arquivo e o recorte do conteúdo (triviais e reversíveis; não mudam o código nem os algoritmos).
+- **Situação:** vigente. Nenhuma ideia do documento foi implementada nem testada, e as decisões em aberto da seção 9 dele ficam com o usuário.
+- **Decisão:**
+  1. **Lugar (Claude):** `docs/estudos/ideias.md`, com uma linha no `docs/README.md`. Pela D-140, `estudos/` guarda os relatórios, as hipóteses e as explicações dos estudos, e o documento é uma lista de hipóteses sobre o estudo da D-121. O nome `ideias.md` é o que o usuário pediu.
+  2. **Formato (Claude):** um arquivo Markdown versionado no repositório, e não uma página publicada, porque o usuário pediu um arquivo "nesse projeto".
+  3. **Recorte (Claude):** o documento separa o efeito do limite na clusterização (só com `Ψ amostra`) do efeito na acurácia (CIFAR) e classifica cada ideia pelas regras da D-118: dentro delas, mudando a contagem dos bytes ou mudando a premissa. O desbalanceamento, que explica a queda de ARI com `q` alto, fica numa nota à parte, porque não é efeito da memória.
+- **Alternativas consideradas:**
+  - `ideias.md` na raiz ou em `projetos/StoCFL/`: descartadas; a D-140 organiza a documentação por tipo, e esses lugares guardam código e o README.
+  - `docs/planos/`: descartada; ali ficam os planos de implementações já decididas, e o documento ainda não decide nada.
+  - Publicar como página no claude.ai: não feito; o usuário pediu o arquivo no projeto. Pode ser publicado depois, se o usuário quiser.
