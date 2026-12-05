@@ -1,175 +1,151 @@
 # Ideias para contornar o limite de memória no StoCFL
 
-Rascunho de 5 de dezembro de 2026. Parte da leitura do artigo do StoCFL ([StoCFL.pdf](../artigos/StoCFL.pdf)), do código em `projetos/StoCFL/stocfl/` (sobretudo `treino.py`, `memoria.py`, `servidor.py` e `similaridade.py`) e dos resultados da simulação da D-121 e dos controles das D-124, D-127 e D-128, resumidos em [artigo-memoria-d121.md](artigo-memoria-d121.md). Nenhuma ideia daqui foi implementada nem testada: cada uma é uma hipótese, com o teste que a confirmaria ou derrubaria.
+Rascunho de 5 de dezembro de 2026, revisto no mesmo dia (D-143). Parte da leitura do artigo do StoCFL ([StoCFL.pdf](../artigos/StoCFL.pdf), Algoritmo 1 e Eqs. 2 e 3), do código em `projetos/StoCFL/stocfl/` (`treino.py`, `memoria.py`, `servidor.py`, `similaridade.py`) e dos resultados da D-121 e dos controles das D-124, D-127 e D-128, resumidos em [artigo-memoria-d121.md](artigo-memoria-d121.md).
 
-## 1. O que os resultados dizem sobre a memória
+**Escopo.** Só entram **mudanças no algoritmo do StoCFL**: no `Ψ`, na regra de fusão, no centro do cluster, no treino bi-nível e na agregação. Ficam de fora as soluções genéricas, que serviriam a qualquer método federado: mais épocas ou rodadas, outro `lr`, aumento de dados, outra rede, comprimir as imagens (D-143). Nenhuma ideia daqui foi implementada nem testada.
 
-O limite de memória (520 KiB × 0,5, ou seja, 339 imagens do MNIST e 86 do CIFAR por rodada) produz dois efeitos diferentes. É preciso separá-los, porque as soluções são outras.
+## 1. Diagnóstico
 
-| Efeito | Onde aparece | Tamanho | Fonte |
+### 1.1 O que os resultados dizem
+
+| Efeito do limite | Onde | Tamanho | Fonte |
 |---|---|---|---|
-| **Clusterização** | Só com `Ψ amostra`, no CIFAR e com `q` alto | ARI cai em média 0,10 a 0,15; no pior caso de 0,81 para 0,28 (CIFAR-100, `k` = 4, `q` = 0,8) | artigo D-121, 6.2 |
-| **Clusterização** | Com `Ψ inteiro` | **Nenhum**: o ARI do `dcl` é igual ao do `dsl` e o do `bcl` ao do `bsl` (diferença ≤ 0,001) | artigo D-121, 6.5 |
-| **Acurácia** | MNIST | ~0 (até 0,002 nos grupos e 0,009 no Dirichlet) | artigo D-121, 6.5 |
-| **Acurácia** | CIFAR, grupos | `bcl − bsl` de +0,004 a −0,038 e `dcl − bsl` de −0,016 a −0,055, maior com `q` alto | Tabela 4 |
-| **Acurácia** | CIFAR, Dirichlet | `dcl − dsl` de −0,07 a −0,10 | artigo D-121, 6.5 |
+| Clusterização | `Ψ amostra`, CIFAR, `q` alto | ARI cai em média 0,10 a 0,15; pior caso 0,81 → 0,28 (CIFAR-100, `k` = 4, `q` = 0,8) | artigo D-121, 6.2 |
+| Clusterização | `Ψ inteiro` | nenhum (ARI `dcl` = `dsl` e `bcl` = `bsl`, ≤ 0,001) | artigo D-121, 6.5 |
+| Acurácia | MNIST | ~0 | artigo D-121, 6.5 |
+| Acurácia | CIFAR, grupos | `dcl − bsl` de −0,016 a −0,055 | Tabela 4 |
+| Acurácia | CIFAR, Dirichlet | `dcl − dsl` de −0,07 a −0,10 | artigo D-121, 6.5 |
 
-Duas conclusões já saem daqui:
+Um terceiro resultado sustenta várias ideias abaixo: **quando o StoCFL erra, ele fragmenta, não mistura.** Com `Ψ inteiro`, a homogeneidade fica em 1,00 até `q` = 0,8 em todas as montagens de grupos (Tabela 1), ou seja, os clusters são puros, e os membros de um mesmo cluster têm a mesma distribuição de dados.
 
-1. **A clusterização não precisa ser resolvida**, desde que se use o `Ψ inteiro`. Ele é permitido pelas regras da D-118 (item 6a) e dá o mesmo vetor que o cálculo sem limite. O `Ψ amostra` só importa se o estudo quiser um cenário mais restrito, em que o cliente nem sequer possa percorrer o dataset uma vez (seção 4.6).
-2. **O problema de verdade é a acurácia no CIFAR.** A queda de ARI com `q` alto vem do tamanho desigual dos clientes, não da memória (seção 6.5 do artigo da D-121), e fica fora deste documento, com uma nota na seção 7.
+### 1.2 Onde o limite age no algoritmo
 
-## 2. Onde o limite age no código
+- **No treino (Alg. 1, linhas 16, 21 e 22).** Cada cliente atualiza o modelo do cluster e o global só com a amostra da rodada (`m_i = min(n_i, limite)`, 86 no CIFAR), em `épocas × ⌈m_i/32⌉` passos: 15 por rodada no CIFAR, contra 40 no `bsl` e ~80 a 100 no `dsl` do Dirichlet. O custo em acurácia acompanha essa razão (~6× no Dirichlet, ~2,7× nos grupos, ~1,1× no MNIST). Depois, o FedAvg (linhas 17 a 19) faz a média de atualizações curtas e ruidosas, todas feitas em paralelo a partir do mesmo ponto: um cluster de 25 clientes vê 25 × 86 = 2.150 imagens na rodada, mas o modelo do cluster anda só 15 passos.
+- **No `Ψ` (linhas 5 a 7).** O `Ψ` é calculado uma vez, na primeira rodada do cliente (invariante 3 de `servidor.py`). Com `Ψ amostra`, ele vem de 86 imagens da rodada 0 e nunca é refeito, e a fusão (linhas 11 a 13) é irreversível. Assim, o ruído de uma única amostra vira um erro permanente.
 
-### 2.1 Treino: o limite corta passos de SGD, não só dados
+### 1.3 Três propriedades que o StoCFL pode explorar
 
-Em `TreinadorClientes.treinar`, cada cliente carrega uma amostra de `m_i = min(n_i, limite)` imagens (`amostrar_da_rodada`) e roda `epochs` épocas sobre ela em lotes de 32 (`_treinar_sozinho` e `_treinar_com_termo_proximal`). Então o número de passos de SGD por rodada é:
+1. **O limite é por cliente; o cluster não tem limite.** Como os clusters são puros (1.1), os membros são intercambiáveis, e juntos têm `Σ m_i` imagens por rodada. O algoritmo pode tratar o cluster como um cliente virtual com essa memória somada.
+2. **A memória de parâmetros é livre; a de imagens, não** (D-118, itens 1 e 2a). Um resumo dos dados no espaço dos parâmetros, como um gradiente na âncora, não ocupa o orçamento. O `Ψ` já é isso: um gradiente que resume o dataset.
+3. **Para o algoritmo, o cliente com memória limitada é um cliente cujos dados mudam a cada rodada:** ele só "tem" a amostra da vez. O artigo aponta isso como trabalho futuro (seção 6: um mecanismo dinâmico de entrada e saída dos clusters, para lidar com dados locais que mudam).
 
-`passos_i = épocas × ⌈m_i / 32⌉`
+Todas as ideias abaixo respeitam as regras da D-118 (uma amostra por rodada, a mesma amostra nos dois treinos, sem percorrer o dataset para treinar), salvo onde está dito.
 
-No CIFAR, com 5 épocas:
+## 2. Mudanças no treino bi-nível (Bi-CFL)
 
-| Condição | Imagens por rodada | Passos por época | Passos por rodada |
-|---|---|---|---|
-| `bsl` (225 imagens, sem limite) | 225 | 8 | 40 |
-| `bcl` (225 imagens, com limite) | 86 | 3 | 15 |
-| `dsl`, grupos (50 a 400 imagens) | 50 a 400 | 2 a 13 (≈ 7,5 em média) | ≈ 37 |
-| `dcl`, grupos | até 86 | 2 a 3 | ≤ 15 |
-| `dsl`, Dirichlet (mediana ~500 a 600) | ~500 a 600 | ~16 a 20 | ~80 a 100 |
-| `dcl`, Dirichlet | 86 | 3 | 15 |
+### T1. Treino em cadeia dentro do cluster, com o global em paralelo
 
-**Hipótese H1: a maior parte do custo do limite em acurácia vem de haver menos passos de otimização por rodada, e não de o cliente ver menos imagens distintas.** Três indícios apoiam a hipótese:
+**Mudança.** Nas linhas 14 a 19 do Alg. 1, o modelo do cluster deixa de ser a média de atualizações paralelas. Os membros sorteados de cada cluster treinam **em sequência**: o primeiro parte de `θ_k`, treina na sua amostra e passa o modelo ao segundo, e assim por diante. O último devolve o novo `θ_k`. O modelo global continua em paralelo, com FedAvg (linha 17), porque ele mistura clusters diferentes, e treinar em sequência sobre dados non-IID é justamente o que a clusterização evita.
 
-- **O custo acompanha a razão de passos.** É de ~6× no Dirichlet do CIFAR (custo de 0,07 a 0,10), de ~2,7× nos grupos do CIFAR (até 0,055) e de ~1,1× no MNIST, onde o limite age só em 13% dos clientes dos grupos (custo ~0).
-- **A acurácia sobe com as épocas, mesmo com o limite.** No Monte Carlo da fase 2, feito com limite, a melhor nota do CIFAR-10 sobe de 0,250 (1 época) para 0,310, 0,349 e 0,384 (5 épocas), e o teto sorteado foi de 5 épocas (Tabela 3). O melhor valor pode estar acima desse teto.
-- **Sem o limite, o mesmo `lr` divergiu.** Nas D-127 e D-128, o par `lr` ≈ 0,14 só divergiu sem o limite, ou seja, com mais passos por rodada. A causa provável registrada é o número de passos.
+**Por que é específico do StoCFL.** Treinar em sequência só é seguro quando os dados dos participantes são parecidos, e é o próprio StoCFL que garante isso (1.3, item 1). A assimetria (cadeia no cluster, média no global) aproveita a estrutura bi-nível: cada nível recebe a agregação que combina com a heterogeneidade dele. O cluster passa a avançar `Σ passos_i` por rodada (25 × 15 = 375 num cluster de 25), e não 15, sem que nenhum cliente carregue mais que a própria amostra.
 
-As imagens distintas, por outro lado, quase não faltam. Em 50 rodadas, um cliente de 225 imagens sorteia 50 × 86 = 4.300 imagens, e cada imagem fica fora de uma rodada com probabilidade 1 − 86/225 ≈ 0,62. A chance de uma imagem nunca ser vista é 0,62⁵⁰ ≈ 4 × 10⁻¹¹.
+**Regras da D-118.** Respeitadas: cada cliente usa só a sua amostra da rodada. A comunicação é ilimitada (item 2a), mas a cadeia tem uma latência que a simulação não mede: a rodada leva `|c_k|` treinos em sequência. Na prática, pode-se limitar a cadeia a `L` membros (várias cadeias paralelas por cluster, com média no fim).
 
-Um detalhe do cenário `k` = 20 do CIFAR-100 não se explica só pela H1: ali, o `bcl − bsl` fica perto de 0 (−0,005 e +0,004). Talvez a tarefa de 5 classes por cluster convirja com menos passos, mas isso não foi testado.
+**Riscos.** (a) Um cluster misturado (homogeneidade < 1, como com `q` = 0,9) faz a cadeia oscilar entre distribuições. (b) Com muito mais passos por rodada, o `lr` atual pode divergir (D-127, D-128). (c) O último membro da cadeia pesa mais, e a ordem deve ser sorteada a cada rodada.
 
-### 2.2 `Ψ amostra`: uma única amostra, da rodada 0
+**Variante.** FedSGD dentro do cluster: a cada passo, cada membro calcula o gradiente num lote e o servidor faz a média. É o treino centralizado na união das amostras, com lote de `|c_k| × 32`. Dá menos passos que a cadeia, mas não tem a latência sequencial.
 
-O `Ψ` é calculado uma única vez por cliente (invariante 3 de `servidor.py`), na primeira rodada em que ele é sorteado. Na D-121 todos participam de toda rodada, então o `Ψ amostra` é o gradiente na âncora de **uma amostra de 86 imagens tirada na rodada 0**, e nunca é refeito. A fusão é irreversível e, no Dirichlet, a partição se estabiliza até a rodada 4. O ruído dessa amostra vira, portanto, um erro permanente de clusterização.
+**Teste.** Como a partição do StoCFL não depende do treino (artigo D-121, 5.1), basta rodar o `dcl` com a cadeia nas mesmas sementes, `τ` e máquinas da D-121. A partição sai igual, e a diferença de acurácia é só do treino. A comparação é contra o `dcl` atual e o `bsl`. Isso também testa a hipótese de que o custo vem do número de passos.
 
-## 3. As regras do cenário (D-118)
+**Código.** `servidor._treinar_rodada` e `treino.treinar` (que hoje treinam todos os clientes a partir do mesmo modelo), e os diagramas de atividades e de sequência do StoCFL.
 
-Uma ideia só vale se respeitar as regras do cenário, ou se disser claramente qual delas muda. As regras que a D-118 fixou:
+### T2. `λ` ligado ao orçamento de memória
 
-- **Permitido:** computação, número de épocas, armazenamento, comunicação e tamanho do modelo ilimitados (item 2a); calcular o `Ψ inteiro` percorrendo o dataset em lotes que cabem no orçamento, porque é um gradiente, sem passo de treino (item 6a); usar a mesma amostra nos dois treinos, o do cluster e o global (item 7).
-- **Descartado pelo usuário:** percorrer o dataset inteiro em partes de 260 KiB, porque com computação infinita isso anularia o limite; sortear uma amostra por época; usar amostras diferentes para o treino do cluster e o global (alternativas da D-118).
-- **Contagem:** imagens em uint8, sem o rótulo (item 3).
+**Mudança.** Na Eq. 3, o `λ` passa a ser um `λ_k` por cluster, ou um `λ_i` por cliente, que cresce com a fração do dataset que fica fora da memória. Por exemplo: `λ_i = λ · n_i / m_i`, ou `λ_k = λ · Σ n_i / Σ m_i` sobre os membros.
 
-Com isso, as ideias se dividem em três grupos:
+**Por que é específico do StoCFL.** No Bi-CFL, o modelo global é o canal que traz conhecimento dos outros clusters (Eq. 3 e Fig. 2 do artigo). Quando o cliente vê só uma fração pequena dos seus dados, a atualização local é mais ruidosa, e faz sentido confiar mais no global, que agrega as amostras de todos os 100 clientes. O artigo já diz que o `λ` pode ser ajustado dinamicamente (seção 5.3) e que o melhor `λ` depende do cenário (Tabela 4). Aqui o ajuste segue uma quantidade que o cliente conhece: o seu `n_i / m_i`.
 
-- **A, dentro das regras:** nada muda na D-118.
-- **B, mudam a forma de guardar as imagens na memória:** precisam de uma decisão do usuário sobre a contagem dos bytes.
-- **C, mudam a premissa do cenário.**
+**Regras da D-118.** Respeitadas.
 
-## 4. Ideias dentro das regras (grupo A)
+**Riscos.** Com `λ` alto, o cluster vira o global (no limite, o StoCFL vira o FedProx; seção 4 do artigo). A forma de `f(n_i/m_i)` é uma escolha a validar.
 
-### 4.1 A1: mais épocas, ou um número fixo de passos por rodada
+**Código.** `treino._treinar_com_termo_proximal` (o `mu` vira um valor por cliente) e a seção 4.9 do guia.
 
-**O quê.** Como a computação é ilimitada, o cliente pode fazer mais épocas sobre a mesma amostra. Uma variante é fixar os passos por rodada (por exemplo 40, os do `bsl`) e calcular as épocas de cada cliente como `⌈passos / ⌈m_i/32⌉⌉`. Isso devolve ao `dcl` a quantidade de otimização do `bsl`.
+### T3. Memória de gradientes no cliente
 
-**Por que pode funcionar.** É o teste direto da H1 (seção 2.1). O Monte Carlo da fase 2 parou no teto de 5 épocas, ainda subindo.
+**Mudança.** No `ClientProcedure` (linhas 20 a 23), o cliente guarda entre as rodadas um vetor de controle `c_i`, do tamanho do modelo, com a média móvel dos gradientes que já calculou nas amostras anteriores. No treino local, corrige o gradiente da amostra da vez: `g = ∇ℓ_S(θ) − c_i^S + c_i`, em que `c_i^S` é o gradiente da amostra no início da rodada. A correção puxa a atualização para o objetivo do dataset inteiro, e não só para o da amostra. É a ideia do SCAFFOLD e do SAGA, mas aqui contra o ruído de amostragem dentro do cliente, e não contra a heterogeneidade entre clientes.
 
-**Riscos.** O cliente sobreajusta as 86 imagens; o termo proximal (`μ` = 0,05) segura o modelo do cluster, mas não o global, que treina com entropia cruzada pura. O `lr` que serve para 15 passos pode divergir com 40, como aconteceu nas D-127 e D-128. Por isso, o `lr` teria de ser reescolhido junto com as épocas.
+**Por que é específico deste cenário.** Usa a assimetria do item 2 de 1.3: o cliente troca memória de imagens, que é cara, por memória de parâmetros, que é livre. Como no Bi-CFL há dois modelos, são dois vetores de controle: um para `θ_k` e outro para `ω`.
 
-**Custo.** As épocas não exigem código: basta `--epochs`. Os passos fixos exigem uma flag nova em `treino.py`.
+**Regras da D-118.** Respeitadas pela letra (o vetor é do tamanho do modelo, item 1), mas é preciso confirmar que guardar um estado de modelo entre as rodadas está dentro do espírito do item 2a.
 
-**Teste mínimo.** Comparar `bcl` com 13 épocas (3 × 13 = 39 passos) contra o `bsl` com 5 épocas, no CIFAR-10, nos grupos com `q` = 0,5 e 0,9, nas 4 sementes e com o `lr` da D-127. Se o `bcl` alcançar o `bsl`, a H1 se confirma e o custo do limite é quase todo de otimização.
+**Riscos.** O vetor de controle fica velho quando o modelo anda muito entre as rodadas. Com todos os clientes em toda rodada (D-121), o atraso é de uma rodada só.
 
-### 4.2 A2: amostragem sem reposição entre rodadas (cobertura cíclica)
+### T4. Amostragem coordenada pelo cluster
 
-**O quê.** Hoje, `sortear_amostra` sorteia cada rodada de forma independente: uma imagem pode voltar em rodadas seguidas enquanto outra espera. A troca é embaralhar o dataset do cliente uma vez por ciclo e entregar blocos consecutivos de `m_i` imagens, um bloco por rodada. Cada imagem aparece então exatamente uma vez a cada `⌈n_i / m_i⌉` rodadas. Continua sendo uma amostra por rodada.
+**Mudança.** Antes do treino (entre as linhas 13 e 14), o servidor define, para cada membro de um cluster, uma cota de classes para a amostra da rodada. O objetivo é que a **união** das amostras do cluster reproduza a distribuição de classes do cluster, ou cubra a cada rodada uma parte diferente dela, em vez de cada cliente sortear sozinho.
 
-**Por que pode funcionar.** É o equivalente, entre rodadas, do embaralhamento por época (*random reshuffling*), que tem variância menor que o sorteio com reposição. Também reduz a variância da composição de classes de rodada para rodada.
+**Por que é específico do StoCFL.** Só faz sentido com clusters: é o cluster, e não o cliente, que tem de ver a distribuição inteira em cada rodada. Junta-se bem com a T1 (a cadeia percorre as cotas em sequência).
 
-**Custo.** Pequeno: só `memoria.sortear_amostra` muda. A semente continua `(seed, ciclo, cliente)`, então o determinismo e a retomada se mantêm.
+**Privacidade e informação.** O servidor precisa do histograma de rótulos de cada cliente. Uma possibilidade, a conferir, é que o `Ψ` já o revele: na âncora, o gradiente do viés da última camada é `Σ (softmax − one-hot)`, que é quase o histograma de rótulos. Se isso se confirmar, é também um achado sobre o que o `Ψ` vaza.
 
-**Efeito esperado.** Pequeno sozinho, porque a cobertura já é quase total em 50 rodadas (seção 2.1). O valor maior vem da combinação com a ideia A6 (seção 4.6).
+**Regras da D-118.** Respeitadas: continua uma amostra por rodada, só muda quem escolhe a composição.
 
-### 4.3 A3: amostra estratificada por classe
+## 3. Mudanças na clusterização (SFCC)
 
-**O quê.** O cliente sorteia a amostra mantendo a proporção de classes do seu dataset: de cada classe `c`, tira `round(m_i × n_{i,c} / n_i)` imagens. Para isso precisa dos rótulos de todo o dataset, mas eles não entram no orçamento (D-118, item 3) e ocupam no máximo ~1,6 KB.
+Estas ideias atacam o `Ψ amostra`. Com o `Ψ inteiro`, o limite não muda a clusterização (1.1), mas o `Ψ amostra` é o cenário mais restrito, em que o cliente nem percorre o dataset uma vez. As ideias C3 e C4 também ajudam no desbalanceamento, que é a causa da queda de ARI com `q` alto.
 
-**Por que pode funcionar.** Com 86 imagens e 2 a 25 classes por cliente, o sorteio uniforme desvia bastante a proporção de classes da amostra em relação à do cliente. Esse desvio adiciona ruído ao treino e, sobretudo, ao `Ψ amostra`, porque na âncora (modelo aleatório) o gradiente da última camada depende muito da distribuição de rótulos.
+### C1. `Ψ` reobservado a cada rodada, com saída do cluster
 
-**Variante sem mudar o sorteio.** Ponderar a perda de cada imagem por `(n_{i,c}/n_i) / (m_{i,c}/m_i)`. É um estimador não enviesado do gradiente do dataset inteiro, só por classe.
+**Mudança.** (a) Nas linhas 5 a 7, todo cliente sorteado envia o gradiente na âncora da amostra da rodada, e não só os ainda não observados. O servidor guarda a soma dos gradientes não normalizados `G_i = Σ_r g_i^r` e o total de imagens. O `Ψ_i` é `Normalize(G_i)`. Se as amostras forem blocos que se revezam sem repetição, depois de `⌈n_i/m_i⌉` rodadas a soma passou por cada imagem uma vez, e **`Ψ_i` fica igual ao `Ψ inteiro`**, sem que o cliente jamais carregue mais de uma amostra. (b) Depois da fusão (após a linha 13), entra um passo de **saída**: se o cosseno entre `Ψ_i` e o centro do seu cluster sem ele cair abaixo de `τ`, o cliente sai e volta a ser um cluster sozinho, que poderá se fundir de novo.
 
-**Custo.** Pequeno: `memoria.sortear_amostra` passa a receber os rótulos.
+**Por que é específico do StoCFL.** Usa a âncora fixa (é ela que permite somar gradientes de rodadas diferentes) e implementa o mecanismo de entrada e saída que o artigo deixa para trabalho futuro (1.3, item 3). A fusão deixa de ser irreversível, então um erro cometido com um `Ψ` ainda imaturo pode ser corrigido.
 
-### 4.4 A4: aumento de dados no dispositivo
+**Regras da D-118.** Respeitadas, e de forma mais estrita que o `Ψ inteiro`: só a amostra da rodada é usada.
 
-**O quê.** Espelhamento horizontal e recorte aleatório com preenchimento, aplicados a cada lote no momento do treino. Nenhuma imagem a mais fica guardada, e a computação é livre.
+**Riscos.** Saídas e reentradas podem oscilar. Uma histerese (sair só abaixo de `τ − δ`) evita isso. O modelo do cluster que o cliente deixa não muda; o cliente que sai leva uma cópia dele, como na herança da divisão do CFL (D-058).
 
-**Por que pode funcionar.** Com 5 épocas (ou mais, pela A1) sobre 86 imagens, o modelo vê as mesmas imagens muitas vezes, e o aumento de dados torna cada passagem diferente. É a forma padrão de compensar datasets pequenos no CIFAR.
+**Código.** Quebra a invariante 3 (`Ψ` calculado uma vez). Muda `servidor.executar` (fase 1), `treino.observar` (devolver o gradiente não normalizado e a contagem) e as seções 4.5 e 4.12 do guia e os diagramas.
 
-**Cuidado.** Muda o treino de todas as condições, então tem de valer também para o `bsl`, ou a comparação mistura dois efeitos. Não se aplica ao MNIST com espelhamento (os dígitos mudam de sentido). O `Ψ` tem de continuar sem aumento de dados, porque o artigo o define como função de `D`.
+### C2. Centro do cluster como o `Ψ` da união
 
-### 4.5 A5: compensar do lado do servidor
+**Mudança.** Na linha 9 do Alg. 1 (Eq. 2), o centro deixa de ser a média dos `Ψ_i` normalizados e passa a ser `Normalize(Σ_{i ∈ c_k} G_i)`: o gradiente na âncora da união dos dados vistos pelos membros. É o `Ψ(D^(k))` que a Eq. 2 aproxima pela média.
 
-O servidor não tem limite. Duas alavancas que não tocam o cliente:
+**Por que ajuda.** Com o `Ψ amostra`, o ruído do centro cai com o total de imagens do cluster (membros × rodadas, se combinado com a C1), e cada cliente pesa pelo que viu, e não um voto por cliente. As fusões entre clusters grandes ficam quase sem ruído, e o erro se concentra nas fusões de clientes sozinhos, que a C3 e a C4 tratam.
 
-- **Momentum no servidor (FedAvgM) ou um otimizador adaptativo no servidor (FedAdam).** Suaviza o ruído das atualizações feitas com poucas imagens e acumula progresso entre as rodadas. Muda o algoritmo do artigo (o `G(·)` da Eq. 3 é o FedAvg), mas o próprio artigo diz que o `G(·)` é intercambiável (seção 4).
-- **Ajustar `μ` (o `λ` do artigo).** Com atualizações locais mais ruidosas, um `μ` maior puxa os modelos dos clusters para o global, que agrega os dados de todos os clientes. A Tabela 4 do artigo mostra que o melhor `λ` depende do cenário, e a D-121 fixou `μ` = 0,05 sem variar.
+**Código.** `similaridade.centro_do_cluster` e o que o servidor guarda por cliente (`G_i` e a contagem, além do `Ψ_i`).
 
-Os dois precisam de decisão do usuário, porque afastam o StoCFL do texto do artigo (D-014).
+### C3. Fusão com margem de confiança
 
-### 4.6 A6: o `Ψ` com memória limitada
+**Mudança.** Na linha 12, a condição `M_ij > τ` vira `M_ij − z · σ_ij > τ`, em que `σ_ij` é a incerteza do cosseno entre os dois centros. O cliente pode estimar a confiabilidade do seu `Ψ` sem custo de memória: divide a amostra em duas metades e envia também o cosseno entre os dois `Ψ` parciais (confiabilidade de metades, com a correção de Spearman-Brown). Uma variante é corrigir a atenuação: dividir o cosseno medido por `√(r_i r_j)`, a raiz do produto das confiabilidades, antes de comparar com `τ`.
 
-Se o estudo mantiver o `Ψ amostra` como cenário, há três caminhos, do mais forte para o mais fraco:
+**Por que ajuda.** Hoje o mesmo `τ` vale para um cliente de 50 imagens e para um cluster de 2.000. Um `Ψ` ruidoso tem cosseno menor com todos, e por isso o StoCFL fragmenta, que é o erro observado (1.1). A margem e a correção tornam o limiar comparável entre `Ψ` de qualidades diferentes. Isso vale tanto para o `Ψ amostra` quanto para os clientes pequenos do desbalanceamento.
 
-1. **`Ψ` acumulado ao longo das rodadas, com cobertura cíclica (A2 + acumulação).** O `Ψ` é `Normalize(Σ ∇ℓ(ω₀; x))` com a perda somada (`reduction="sum"` em `calcular_psi`), e a âncora `ω₀` não muda. Então o cliente pode somar, rodada a rodada, o gradiente da amostra de cada rodada. Com a cobertura cíclica, depois de `⌈n_i / m_i⌉` rodadas a soma passou por cada imagem exatamente uma vez e **é igual ao `Ψ inteiro`**, sem nunca carregar mais de uma amostra por rodada. O vetor acumulado tem o tamanho do modelo, que não entra no orçamento (D-118, item 1). O atraso é de até 5 rodadas nos grupos do CIFAR (400/86) e maior no Dirichlet. Como a fusão é irreversível, o servidor teria de esperar o ciclo de cada cliente antes de deixá-lo se fundir (o cliente ficaria "não observado" até lá), ou aceitar um `Ψ` parcial e atualizá-lo. Isso quebra a invariante 3 (`Ψ` calculado uma vez) e exige atualizar o guia, os diagramas e a seção 4.5.
-2. **Amostra estratificada ou reponderada por classe (A3).** Mais barato, mas só corrige a parte do ruído que vem da proporção de rótulos.
-3. **Corrigir a atenuação do cosseno.** O ruído de um `Ψ` reduz o cosseno medido em relação ao verdadeiro por um fator `√(r_i r_j)`, em que `r` é a confiabilidade de cada vetor. O cliente pode estimar a sua dividindo a amostra em duas metades e enviando o cosseno entre os dois `Ψ` parciais (correção de Spearman-Brown). O servidor divide então o cosseno entre centros por `√(r_i r_j)` antes de comparar com `τ`. Assim o `τ` passa a valer o mesmo para clientes grandes e pequenos, o que ajudaria também no desbalanceamento (seção 7).
+**Código.** `servidor.fundir_clusters` e `treino.observar`.
 
-## 5. Ideias que mudam a forma de guardar as imagens (grupo B)
+### C4. Clientes com `Ψ` ruidoso entram por inferência, não por fusão
 
-Estas ideias aumentam o número de imagens que cabem nos 266.240 bytes. Elas mudam a regra de contagem da D-118 (item 3: uint8, sem rótulo), então precisam de uma decisão do usuário.
+**Mudança.** Só os clientes com `Ψ` confiável (C3) participam das fusões das linhas 10 a 13. Os outros são atribuídos ao cluster mais próximo pela regra de inferência de clientes novos do próprio artigo (seção 4): o maior cosseno com os centros, `≥ τ` para entrar, senão um cluster novo. Eles não podem servir de ponte entre dois clusters. Com a C1, a confiabilidade cresce rodada a rodada, e o cliente é promovido a participante das fusões quando passa do limiar.
 
-### 5.1 B1: compressão sem perda na memória
+**Por que é específico do StoCFL.** Reaproveita um mecanismo do próprio artigo para outra finalidade. Também evita o encadeamento: na fusão transitiva (*single-linkage*), um cliente ruidoso no meio do caminho junta dois clusters que não deviam se juntar.
 
-O cliente guarda a amostra comprimida (PNG ou zlib) e descomprime um lote de cada vez para treinar. Os dados não mudam, só cabem mais imagens. O MNIST tem a maior parte dos pixels em zero e deve comprimir várias vezes; o CIFAR, que são fotos, comprime bem menos. **Os ganhos precisam ser medidos antes**: os datasets não estão nesta máquina, e nenhum número foi calculado. Como cada imagem comprimida tem um tamanho, o limite deixa de ser um número fixo de imagens: a amostra é preenchida até o orçamento acabar, e `memoria.limite_de_imagens` vira uma função da amostra.
+**Código.** `servidor.fundir_clusters` e a inferência, que está no [backlog](../backlog.md) e ainda não existe. A inferência quebra a invariante 5 da seção 4.5 do guia, como o backlog já registra.
 
-O lote descomprimido (32 imagens em float32) já existe hoje e não é contado, então a contagem não fica menos honesta do que é.
+## 4. Resumo
 
-### 5.2 B2: compressão com perda
+| Ideia | Ataca | Muda no Alg. 1 | Dentro da D-118? | Precisa de decisão sobre |
+|---|---|---|---|---|
+| T1 cadeia no cluster | acurácia | linhas 16 e 19 | sim | latência da cadeia; limite `L` |
+| T2 `λ` pelo orçamento | acurácia | Eq. 3 | sim | forma de `f(n_i/m_i)` |
+| T3 memória de gradientes | acurácia | linhas 21 e 22 | pela letra (item 1) | estado do cliente entre as rodadas |
+| T4 amostragem pelo cluster | acurácia | entre 13 e 14 | sim | histograma de rótulos no servidor |
+| C1 `Ψ` reobservado + saída | `Ψ amostra` | linhas 5 a 7, após 13 | sim, e mais estrito | fusão reversível |
+| C2 centro pela soma | `Ψ amostra` | linha 9 (Eq. 2) | sim | — |
+| C3 fusão com margem | `Ψ amostra`, desbalanceamento | linha 12 | sim | `z` ou correção da atenuação |
+| C4 inferência para ruidosos | `Ψ amostra`, desbalanceamento | linhas 10 a 13 | sim | implementar a inferência (backlog) |
 
-JPEG com qualidade fixa, 4 bits por canal em vez de 8 (o dobro de imagens) ou resolução menor. Cabem mais imagens, mas a entrada do modelo muda, e o teste tem de passar pela mesma degradação, ou o modelo treina numa distribuição e é testado em outra.
+**Ordem sugerida.**
 
-### 5.3 B3: escolher quais imagens carregar (coreset)
+1. **T1**, porque é o maior efeito esperado em acurácia e o teste é limpo (mesma partição da D-121).
+2. **C1 + C2**, testadas sem treino (`--train 0`), como a fase 1 da D-121, que é barata: o ARI contra o gabarito diz se o `Ψ amostra` reobservado alcança o `Ψ inteiro`.
+3. **C3** e **C4**, que dependem da estimativa de confiabilidade.
+4. **T2**, **T3** e **T4**.
 
-O cliente escolhe as `m_i` imagens mais úteis, por exemplo as de maior perda no modelo atual. Para isso precisa de uma passada de inferência pelo dataset inteiro, em lotes, como o `Ψ inteiro` faz. A D-118 só abriu exceção para o `Ψ`, e uma passada de seleção a cada rodada fica perto da alternativa que o usuário descartou ("percorrer o dataset inteiro em partes"). Por isso está no grupo B, como zona cinzenta, e não no A.
+Cada simulação segue as políticas 7, 8 e 9 do `CLAUDE.md`. Cada mudança de algoritmo atualiza o guia (seções 4.5, 4.9 e 4.16) e os diagramas do StoCFL (política 2).
 
-## 6. Mudar a premissa do cenário (grupo C)
+## 5. Decisões em aberto
 
-- **C1: percorrer o dataset em partes.** É o `dsl`: o teto do que se pode recuperar. A D-118 descartou essa opção, porque com computação infinita ela anula o limite. Serve de referência para medir quanto cada ideia do grupo A recupera.
-- **C2: trocar o gargalo de memória por um orçamento de leitura ou de energia.** Uma observação sobre o modelo atual: o SGD só precisa de um lote (32 imagens) na memória de cada vez, então um limite só de memória, com computação e armazenamento infinitos, não impediria fisicamente o cliente de percorrer o dataset. O que torna a ideia cara num dispositivo real é a leitura do armazenamento e a energia. Um orçamento de **imagens lidas por rodada** (ou de passos por rodada) descreve melhor o dispositivo e daria sentido próprio às ideias A1 e A4. A mudança é de modelagem, não de código: o `limite` passaria a contar as leituras.
-- **C3: contar também o modelo e as ativações.** A D-118 (item 1) deixou o modelo fora do orçamento, porque nenhum cabe em 520 KiB (`MLPMnist` 6,2 MiB, `CNNCifar100` 2,5 MiB, `CNNCifar10` 204 KiB). Se o objetivo é um microcontrolador real, o modelo tem de encolher (quantização em int8, modelos menores) e as ativações do lote também passam a contar. Seria um estudo diferente.
-
-## 7. Fora do escopo, mas relacionado: o desbalanceamento
-
-A perda de ARI com `q` alto vem do tamanho desigual dos clientes (`dsl − bsl`), e não da memória. A causa provável é que o `Ψ` de um cliente de 50 imagens é mais ruidoso que o de um de 400. Duas ideias acima também atacam isso: a correção da atenuação (seção 4.6, item 3) e uma variante dela, que é ponderar os membros no centro do cluster (`centro_do_cluster`, hoje uma média simples dos `Ψ` normalizados) pela confiabilidade ou por `n_i`. As duas mudam a Eq. 2 do artigo.
-
-## 8. Ordem sugerida
-
-| # | Ideia | Grupo | O que muda | Ganho esperado | Por que nesta ordem |
-|---|---|---|---|---|---|
-| 1 | Teste da H1: `bcl` com passos iguais aos do `bsl` (A1) | A | só flags | diz de onde vem o custo | Barato e decide o resto: se a H1 se confirmar, o problema é de otimização, e A1 + `lr` resolvem quase tudo. |
-| 2 | Monte Carlo de épocas e `lr` com teto maior (A1) | A | só flags | alto no CIFAR, se a H1 valer | O teto de 5 épocas da fase 2 nunca foi testado. |
-| 3 | Cobertura cíclica + estratificação (A2, A3) | A | `memoria.py` | pequeno no treino, maior no `Ψ amostra` | Pouco código, e prepara a ideia A6. |
-| 4 | Aumento de dados (A4) | A | `treino.py` | médio no CIFAR | Muda todas as condições; melhor depois de entender a H1. |
-| 5 | `Ψ` acumulado (A6) | A | `treino.py`, `servidor.py`, docs | recupera o `Ψ inteiro` | Só se o `Ψ amostra` for parte da pergunta do estudo. |
-| 6 | Medir a compressão (B1) | B | nada, só uma medição | depende da medição | Decidir a regra de contagem só depois de ter os números. |
-| 7 | Servidor: FedAvgM e `μ` (A5) | A | `servidor.py` | incerto | Afasta o StoCFL do artigo. |
-
-Cada simulação dessas segue as políticas 7, 8 e 9 do `CLAUDE.md` (JSON no fim, execução fora da sessão, máquina fixa por job). Para comparar com a D-121, deve usar as mesmas sementes, `τ` e máquinas.
-
-## 9. Decisões em aberto
-
-1. O `Ψ amostra` continua sendo uma pergunta do estudo, ou o `Ψ inteiro` encerra a questão da clusterização?
-2. A regra de contagem (uint8, sem rótulo) pode mudar para aceitar imagens comprimidas (grupo B)?
-3. O gargalo deve continuar sendo só a memória, ou passar a ser também a leitura ou a energia (C2)?
-4. Mudanças que afastam o StoCFL do artigo (A5, a ponderação do centro da seção 7) são aceitáveis neste estudo?
+1. A cadeia da T1 é aceitável no cenário, sabendo que a simulação não mede a latência? Ou ela deve vir com um limite `L` de membros por cadeia?
+2. O `Ψ amostra` é uma pergunta do estudo (C1 a C4 valem a pena), ou o `Ψ inteiro` encerra a questão da clusterização?
+3. Fusões reversíveis (C1) e a inferência para os clientes ruidosos (C4) são aceitáveis, sabendo que mudam duas invariantes do servidor?
+4. O servidor pode conhecer o histograma de rótulos dos clientes (T4)?

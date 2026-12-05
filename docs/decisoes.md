@@ -2602,7 +2602,7 @@ Para cada decisão, a entrada segue este modelo:
 
 - **Data:** 2026-12-05
 - **Decidido por:** o usuário pediu para ler o código e o artigo do StoCFL, ver os resultados das simulações, pensar em como contornar o limite de memória e escrever isso "num artefato chamado ideias.md nesse projeto". **Claude:** o lugar do arquivo e o recorte do conteúdo (triviais e reversíveis; não mudam o código nem os algoritmos).
-- **Situação:** vigente. Nenhuma ideia do documento foi implementada nem testada, e as decisões em aberto da seção 9 dele ficam com o usuário.
+- **Situação:** vigente nos itens 1 e 2. O item 3 (recorte do conteúdo) foi substituído pela [D-143](#d-143-ideias-de-memória-restritas-a-mudanças-no-algoritmo-do-stocfl).
 - **Decisão:**
   1. **Lugar (Claude):** `docs/estudos/ideias.md`, com uma linha no `docs/README.md`. Pela D-140, `estudos/` guarda os relatórios, as hipóteses e as explicações dos estudos, e o documento é uma lista de hipóteses sobre o estudo da D-121. O nome `ideias.md` é o que o usuário pediu.
   2. **Formato (Claude):** um arquivo Markdown versionado no repositório, e não uma página publicada, porque o usuário pediu um arquivo "nesse projeto".
@@ -2611,3 +2611,16 @@ Para cada decisão, a entrada segue este modelo:
   - `ideias.md` na raiz ou em `projetos/StoCFL/`: descartadas; a D-140 organiza a documentação por tipo, e esses lugares guardam código e o README.
   - `docs/planos/`: descartada; ali ficam os planos de implementações já decididas, e o documento ainda não decide nada.
   - Publicar como página no claude.ai: não feito; o usuário pediu o arquivo no projeto. Pode ser publicado depois, se o usuário quiser.
+
+## D-143: Ideias de memória restritas a mudanças no algoritmo do StoCFL
+
+- **Data:** 2026-12-05
+- **Decidido por:** o usuário, sobre a primeira versão do `docs/estudos/ideias.md` (D-142): "tem que ser alguma modificação no algoritmo. não apenas adicionar épocas ou rounds, mudar a rede etc. Isso são soluções genéricas". **Claude:** a reorganização do documento e a escolha das ideias (triviais e reversíveis; é um documento de ideias, nada foi implementado).
+- **Situação:** vigente. Substitui o item 3 da [D-142](#d-142-documento-de-ideias-para-contornar-o-limite-de-memória). As decisões em aberto da seção 5 do documento ficam com o usuário.
+- **Decisão:**
+  1. **Escopo (usuário):** o documento só traz mudanças no algoritmo do StoCFL (o `Ψ`, a regra de fusão, o centro do cluster, o treino bi-nível e a agregação), cada uma com as linhas do Alg. 1 ou a equação que muda.
+  2. **Fora do documento (usuário):** mais épocas ou rodadas, passos fixos por rodada, outro `lr`, aumento de dados, outra rede, compressão das imagens, coreset por perda e momentum ou otimizador adaptativo no servidor, por serem soluções genéricas. A hipótese de que o limite custa acurácia por cortar passos de SGD continua como diagnóstico, porque explica onde as mudanças agem.
+  3. **Conteúdo (Claude):** três propriedades que o StoCFL pode explorar (o limite é por cliente e os clusters são puros, a memória de parâmetros é livre pela D-118, e o cliente limitado é um cliente cujos dados mudam a cada rodada, o que o artigo deixa como trabalho futuro), quatro mudanças no treino (T1 a T4) e quatro na clusterização (C1 a C4).
+- **Alternativas consideradas:**
+  - Manter as ideias genéricas numa seção à parte: descartada; o usuário disse que não são o que ele procura, e a lista continua neste registro e no histórico do git.
+  - Um documento novo, mantendo o antigo: descartado; o usuário pediu um só, chamado `ideias.md`.
