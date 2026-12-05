@@ -257,7 +257,7 @@ O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) 
 | `Ψ` inteiro × amostra | Dispersão do ARI de um modo contra o outro e as 8 maiores perdas. | 3. |
 | Medida V: `Ψ` inteiro × amostra | Medida V por `q` em cada montagem de grupos e por `α` no Dirichlet, com os dois modos do `Ψ` lado a lado, e as 8 maiores perdas do `Ψ` amostra. | 3. |
 | Dirichlet | Barras das métricas por base e `α`. | 4. |
-| Ao longo das rodadas | ARI e acurácia a cada rodada. | Quando o agrupamento se estabiliza. |
+| Ao longo das rodadas | ARI e acurácia a cada rodada e, no Dirichlet, as sete métricas das barras rodada a rodada (uma figura por base, com os dois `α` e os dois modos do `Ψ`), recalculadas das partições. | Quando o agrupamento se estabiliza (no Dirichlet, até a rodada 4). |
 | Resumo | Tabela com todas as configurações. | Consulta. |
 | Benchmark (última seção) | As quatro condições (`bsl`, `dcl`, `dsl`, `bcl`) por `q`, o Dirichlet (`dcl` × `dsl`), a acurácia por rodada e a tabela do custo de cada condição contra o `bsl` (seção 6.5). | Quanto o limite de memória e o desbalanceamento custam. |
 
@@ -273,6 +273,7 @@ O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) 
 | `FIN` | Uma linha por execução da fase 3 (208): as métricas finais, a nota (`acc`, `prec`, `f1`), o `lr`, as épocas e o `τ`. |
 | `TAB_TAU` | O `τ` de cada configuração e modo do `Ψ`, lido de `FIN` (o mesmo nas 4 sementes). |
 | `CV` | Uma linha por execução e rodada da fase 3: o ARI e a acurácia daquela rodada. |
+| `CVD` | Uma linha por execução do Dirichlet e rodada (48 × 50), nos dois modos do `Ψ`: as métricas de clusterização recalculadas da partição da rodada e do gabarito, e a acurácia ponderada (D-134). |
 | `LIMITE` | Imagens que cabem na memória, por base (339, 86 e 86). |
 
 ## 8. Limitações e ameaças à validade

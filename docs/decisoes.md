@@ -2440,3 +2440,21 @@ Para cada decisão, a entrada segue este modelo:
   - Manter as saídas da execução do usuário no notebook de trabalho: não escolhida; revogaria a regra dos notebooks versionados sem saídas (D-085, D-130).
   - Acrescentar o `nbconvert` ao `pyproject.toml`: não feita; mudaria as dependências (política 4) só para executar uma vez.
   - Apagar do JSON as execuções dos Monte Carlo: não feita; o usuário não pediu, e o JSON é a única cópia dos resultados (política 7).
+
+## D-134: Métricas do Dirichlet rodada a rodada no notebook da D-121
+
+- **Data:** 2026-12-05
+- **Decidido por:** o usuário pediu, no `memoria-d121.ipynb`, "uma célula semelhante à célula 13 para Dirichlet também, quero ver a evolução das métricas ao longo dos rounds". A 13ª célula é a dos 8 painéis das métricas por `q` nos grupos (nenhuma célula tinha `execution_count` 13). Nas perguntas, escolheu **só o Dirichlet** e **uma figura por dataset**. **Claude:** o lugar das células, o cálculo das métricas por rodada, as faixas de desvio, a contagem da rodada em que a partição para de mudar e o texto de leitura (triviais e reversíveis; o notebook só lê o JSON).
+- **Situação:** vigente.
+- **Contexto:** o JSON da D-121 grava as métricas de clusterização só na rodada 50 (`metricas_finais`), além do ARI por rodada (`ari_por_rodada`). Mas grava a partição de cada uma das 50 rodadas e o gabarito, e a acurácia por rodada já era recalculada das avaliações (`acuracia_ponderada`). Não há no repositório o código que calculou as métricas gravadas.
+- **Decisão:**
+  - **Células:** uma subseção "Dirichlet: as métricas rodada a rodada" no fim de "Ao longo das rodadas", depois das curvas que já existiam, porque usa a `acuracia_ponderada` definida ali (Claude). São três figuras (MNIST, CIFAR-10 e CIFAR-100), cada uma com os 7 painéis das barras do Dirichlet: ARI, homogeneidade, completude, pares juntos, pares separados, nº de clusters (sem valor certo) e acurácia ponderada. Como nas barras, a fragmentação fica de fora. Em cada painel, a cor é o `α`, a linha cheia é o `Ψ inteiro` e a tracejada o `Ψ amostra`, com a média das 4 seeds e uma faixa do desvio.
+  - **Cálculo (Claude):** `metricas_rodada(g, p)` recalcula o ARI, a homogeneidade, a completude (sklearn), os pares juntos e separados (de `pair_confusion_matrix`) e o nº de clusters de cada partição contra o gabarito. A célula confere o ARI de cada rodada com o `ari_por_rodada` gravado, as seis métricas da rodada 50 com as `metricas_finais` (diferença < 6e-5, o arredondamento do JSON) e a acurácia nas rodadas 10 a 50 com a gravada, nas 48 execuções. Antes de entrar no notebook, a mesma função foi conferida contra a rodada 50 das 208 execuções (grupos e Dirichlet). Leva ~5 s.
+  - **Leitura (Claude):** a célula conta a última rodada em que a partição muda. No Dirichlet, ela para de mudar até a rodada 4 nas 48 execuções (26 na 1ª, 18 na 2ª, 3 na 3ª e 1 na 4ª), então as curvas de clusterização ficam planas e só a acurácia sobe. Um texto "Como ler" diz isso e aponta o CIFAR-100 com `α = 0,5` e `Ψ amostra` (2 clusters desde a 1ª rodada), que começa com a acurácia mais baixa (0,01 contra 0,06) e chega perto do `Ψ inteiro` na rodada 50 (0,163 contra 0,166).
+  - A cópia executada versionada (D-130) e a de `logs/notebooks-executados/` foram regeneradas sem erros: 13 gráficos, e a versionada passou de 1,0 MB para 2,0 MB, por causa das 3 figuras novas, cada uma com 50 pontos × 84 traços.
+- **Alternativas consideradas:**
+  - Também os grupos de classes rodada a rodada: não escolhida pelo usuário.
+  - Uma figura só, com 12 linhas por painel: não escolhida pelo usuário; carregada demais.
+  - Uma figura só com o `Ψ inteiro`, como as curvas que já existiam: não escolhida pelo usuário.
+  - Pôr a célula na seção Dirichlet, ao lado das barras: descartada por Claude; ela vem antes da definição da `acuracia_ponderada`, e a evolução por rodada combina com a seção "Ao longo das rodadas".
+  - Sem a faixa de desvio: descartada; as outras figuras do notebook mostram o desvio entre as seeds.
