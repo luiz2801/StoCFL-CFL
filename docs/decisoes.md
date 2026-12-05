@@ -2458,3 +2458,20 @@ Para cada decisão, a entrada segue este modelo:
   - Uma figura só com o `Ψ inteiro`, como as curvas que já existiam: não escolhida pelo usuário.
   - Pôr a célula na seção Dirichlet, ao lado das barras: descartada por Claude; ela vem antes da definição da `acuracia_ponderada`, e a evolução por rodada combina com a seção "Ao longo das rodadas".
   - Sem a faixa de desvio: descartada; as outras figuras do notebook mostram o desvio entre as seeds.
+
+## D-135: Curvas por rodada do notebook da D-121 separadas em grupos e Dirichlet
+
+- **Data:** 2026-12-05
+- **Decidido por:** o usuário pediu, sobre a célula 22 do `memoria-d121.ipynb` (a das curvas de ARI e acurácia por rodada), "separa a primeira parte para plotar todos os gráficos de lg e a segunda parte para todos os gráficos de dirichlet". Nas perguntas, escolheu **duas células** (uma para os grupos e outra para o Dirichlet) e, em cada uma, **uma figura métrica × cenário** (linhas: ARI e acurácia; colunas: os cenários). **Claude:** os títulos, a legenda, o texto da seção e o uso de `uv run --no-sync --with nbconvert` para executar, como na D-133 (triviais e reversíveis; o notebook só lê o JSON, e o `.venv` não muda).
+- **Situação:** vigente.
+- **Contexto:** a célula fazia duas figuras de 2×4 painéis, uma do ARI e outra da acurácia, cada uma misturando os 4 cenários dos grupos (primeira linha) e os 3 do Dirichlet (segunda linha, com uma posição vazia). Para ver um cenário, era preciso olhar duas figuras.
+- **Decisão:**
+  - **Células:** `por_rodada(tipo, titulo)` recebe o tipo (`"lg"` ou `"dir"`) e faz uma figura com 2 linhas (ARI em cima e acurácia ponderada embaixo, os títulos do eixo y com a seta ↑) e uma coluna por cenário: 2×4 nos grupos (MNIST k=4, CIFAR-10 k=4, CIFAR-100 k=4 e CIFAR-100 k=20) e 2×3 no Dirichlet (MNIST, CIFAR-10 e CIFAR-100). A célula da função desenha os grupos, e uma célula nova, logo depois, desenha o Dirichlet. As cores, o `Ψ inteiro`, a média das 4 seeds e a escala de 0 a 1 não mudaram. A legenda aparece uma vez por figura, e o `legendgroup` liga a mesma curva (`q` ou `α`) nos painéis. O texto de "Ao longo das rodadas" descreve as duas figuras.
+  - **Verificação:** o notebook rodou sem erros, e as 52 curvas das duas figuras novas (40 dos grupos e 12 do Dirichlet) têm os mesmos dados, ponto a ponto, das 52 das duas figuras antigas. Nas outras células, as saídas só diferem pelos identificadores aleatórios do Plotly e pelo contador de execução.
+  - **Cópias executadas (D-130):** a versionada e a de `logs/notebooks-executados/` foram regeneradas (13 gráficos, como antes, porque as duas figuras viraram outras duas; a versionada continua com 2,0 MB). O notebook de trabalho é versionado sem saídas (D-133): as saídas da execução do usuário que estavam na pasta de trabalho não entraram no commit.
+  - **Divergência registrada:** o comando de regeneração do README dos notebooks chama o `jupyter nbconvert`, que não está no `pyproject.toml` (D-132). O README e o guia passaram a indicar `uv run --no-sync --with nbconvert`, como a D-133 já fazia.
+- **Alternativas consideradas:**
+  - Uma célula só, com as figuras dos grupos antes das do Dirichlet: não escolhida pelo usuário.
+  - Uma figura por métrica em cada parte (1×4 e 1×3): não escolhida pelo usuário; separa o ARI e a acurácia do mesmo cenário.
+  - Uma figura por métrica, com os grupos em 2×2: não escolhida pelo usuário.
+  - Acrescentar o `nbconvert` ao `pyproject.toml`: não feita; mudaria as dependências (política 4), como já descartado na D-133.
