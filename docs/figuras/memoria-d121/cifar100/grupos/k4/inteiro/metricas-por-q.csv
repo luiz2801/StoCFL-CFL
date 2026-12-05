@@ -1,0 +1,46 @@
+painel,eixo_y,serie,tracejado,x,valor,desvio
+ARI ↑,,,não,0.5,1.0,0.0
+ARI ↑,,,não,0.6,1.0,0.0
+ARI ↑,,,não,0.7,0.943325,0.023018163118140724
+ARI ↑,,,não,0.8,0.806125,0.0473844823403893
+ARI ↑,,,não,0.9,0.083675,0.06664714922635474
+homogeneidade ↑,,,não,0.5,1.0,0.0
+homogeneidade ↑,,,não,0.6,1.0,0.0
+homogeneidade ↑,,,não,0.7,1.0,0.0
+homogeneidade ↑,,,não,0.8,1.0,0.0
+homogeneidade ↑,,,não,0.9,0.582375,0.1416680715616614
+completude ↑,,,não,0.5,1.0,0.0
+completude ↑,,,não,0.6,1.0,0.0
+completude ↑,,,não,0.7,0.8879250000000001,0.0411942856069464
+completude ↑,,,não,0.8,0.706075,0.05392694904529028
+completude ↑,,,não,0.9,0.2809,0.030703854264027948
+pares juntos que deveriam estar ↑,,,não,0.5,1.0,0.0
+pares juntos que deveriam estar ↑,,,não,0.6,1.0,0.0
+pares juntos que deveriam estar ↑,,,não,0.7,0.9168499999999999,0.0330591893427531
+pares juntos que deveriam estar ↑,,,não,0.8,0.73395,0.06070148268370381
+pares juntos que deveriam estar ↑,,,não,0.9,0.20249999999999999,0.08407944655701138
+pares separados que deveriam estar ↑,,,não,0.5,1.0,0.0
+pares separados que deveriam estar ↑,,,não,0.6,1.0,0.0
+pares separados que deveriam estar ↑,,,não,0.7,1.0,0.0
+pares separados que deveriam estar ↑,,,não,0.8,1.0,0.0
+pares separados que deveriam estar ↑,,,não,0.9,0.865675,0.10685056153338644
+fragmentação (clusters por grupo) ↓,,,não,0.5,1.0,0.0
+fragmentação (clusters por grupo) ↓,,,não,0.6,1.0,0.0
+fragmentação (clusters por grupo) ↓,,,não,0.7,2.0625,0.42695628191498325
+fragmentação (clusters por grupo) ↓,,,não,0.8,4.5,0.8416254115301732
+fragmentação (clusters por grupo) ↓,,,não,0.9,12.875,2.165063509461097
+nº de clusters (ideal = k),,,não,0.5,4.0,0.0
+nº de clusters (ideal = k),,,não,0.6,4.0,0.0
+nº de clusters (ideal = k),,,não,0.7,8.25,1.707825127659933
+nº de clusters (ideal = k),,,não,0.8,18.0,3.366501646120693
+nº de clusters (ideal = k),,,não,0.9,43.5,5.802298395176403
+acurácia ponderada (rodada 50) ↑,,,não,0.5,0.1848,0.015478372007417324
+acurácia ponderada (rodada 50) ↑,,,não,0.6,0.17569999999999997,0.014299883449408468
+acurácia ponderada (rodada 50) ↑,,,não,0.7,0.1596,0.004790267911783934
+acurácia ponderada (rodada 50) ↑,,,não,0.8,0.126925,0.015232503624377272
+acurácia ponderada (rodada 50) ↑,,,não,0.9,0.0662,0.004714516588863241
+acurácia do modelo global (rodada 50) ↑,,,não,0.5,0.066375,0.011790497586333382
+acurácia do modelo global (rodada 50) ↑,,,não,0.6,0.06587499999999999,0.01011183300231301
+acurácia do modelo global (rodada 50) ↑,,,não,0.7,0.0653,0.010528374360112133
+acurácia do modelo global (rodada 50) ↑,,,não,0.8,0.063225,0.013362977462626604
+acurácia do modelo global (rodada 50) ↑,,,não,0.9,0.06332499999999999,0.011883426834601769

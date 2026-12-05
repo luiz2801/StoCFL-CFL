@@ -1,0 +1,46 @@
+painel,eixo_y,serie,tracejado,x,valor,desvio
+ARI ↑,,,sim,0.5,0.996675,0.006650000000000036
+ARI ↑,,,sim,0.6,1.0,0.0
+ARI ↑,,,sim,0.7,0.7939499999999999,0.18679726086499948
+ARI ↑,,,sim,0.8,0.28375,0.030705319843093437
+ARI ↑,,,sim,0.9,0.0106,0.006019966777316964
+homogeneidade ↑,,,sim,0.5,1.0,0.0
+homogeneidade ↑,,,sim,0.6,1.0,0.0
+homogeneidade ↑,,,sim,0.7,0.899525,0.16330138548095666
+homogeneidade ↑,,,sim,0.8,0.81665,0.10581044371894494
+homogeneidade ↑,,,sim,0.9,0.4037,0.08196149502459472
+completude ↑,,,sim,0.5,0.99265,0.014699999999999944
+completude ↑,,,sim,0.6,1.0,0.0
+completude ↑,,,sim,0.7,0.7780250000000001,0.07057777624720117
+completude ↑,,,sim,0.8,0.381575,0.016886557770408202
+completude ↑,,,sim,0.9,0.21132499999999999,0.019374274179953174
+pares juntos que deveriam estar ↑,,,sim,0.5,0.995,0.01000000000000002
+pares juntos que deveriam estar ↑,,,sim,0.6,1.0,0.0
+pares juntos que deveriam estar ↑,,,sim,0.7,0.8366499999999999,0.04365077318902842
+pares juntos que deveriam estar ↑,,,sim,0.8,0.2748,0.04348662629667501
+pares juntos que deveriam estar ↑,,,sim,0.9,0.169375,0.08169709807167776
+pares separados que deveriam estar ↑,,,sim,0.5,1.0,0.0
+pares separados que deveriam estar ↑,,,sim,0.6,1.0,0.0
+pares separados que deveriam estar ↑,,,sim,0.7,0.945675,0.1004895807202584
+pares separados que deveriam estar ↑,,,sim,0.8,0.952475,0.0413099160815738
+pares separados que deveriam estar ↑,,,sim,0.9,0.84025,0.0775864893736876
+fragmentação (clusters por grupo) ↓,,,sim,0.5,1.0625,0.12499999999999997
+fragmentação (clusters por grupo) ↓,,,sim,0.6,1.0,0.0
+fragmentação (clusters por grupo) ↓,,,sim,0.7,3.0,0.5400617248673216
+fragmentação (clusters por grupo) ↓,,,sim,0.8,11.6875,0.9655525188547053
+fragmentação (clusters por grupo) ↓,,,sim,0.9,12.375,1.613743060919757
+nº de clusters (ideal = k),,,sim,0.5,4.25,0.4999999999999999
+nº de clusters (ideal = k),,,sim,0.6,4.0,0.0
+nº de clusters (ideal = k),,,sim,0.7,11.0,1.4142135623730951
+nº de clusters (ideal = k),,,sim,0.8,42.0,4.396968652757638
+nº de clusters (ideal = k),,,sim,0.9,35.25,6.075908711186061
+acurácia ponderada (rodada 50) ↑,,,sim,0.5,0.18442499999999998,0.01525262272528893
+acurácia ponderada (rodada 50) ↑,,,sim,0.6,0.17569999999999997,0.014299883449408468
+acurácia ponderada (rodada 50) ↑,,,sim,0.7,0.14385,0.016649824823903307
+acurácia ponderada (rodada 50) ↑,,,sim,0.8,0.09035,0.010159232254457027
+acurácia ponderada (rodada 50) ↑,,,sim,0.9,0.059775,0.006545418244848833
+acurácia do modelo global (rodada 50) ↑,,,sim,0.5,0.066375,0.011790497586333382
+acurácia do modelo global (rodada 50) ↑,,,sim,0.6,0.06587499999999999,0.01011183300231301
+acurácia do modelo global (rodada 50) ↑,,,sim,0.7,0.0653,0.010528374360112133
+acurácia do modelo global (rodada 50) ↑,,,sim,0.8,0.063225,0.013362977462626604
+acurácia do modelo global (rodada 50) ↑,,,sim,0.9,0.06332499999999999,0.011883426834601769

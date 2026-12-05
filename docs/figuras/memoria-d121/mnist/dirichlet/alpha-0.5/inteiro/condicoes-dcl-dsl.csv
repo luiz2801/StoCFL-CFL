@@ -1,0 +1,7 @@
+painel,eixo_y,serie,tracejado,x,valor,desvio
+ARI ↑,,,não,dcl: memória limitada (D-121),0.46895,0.16634096508877982
+ARI ↑,,,não,dsl: só desbalanceado,0.46895,0.16634096508877982
+acurácia ponderada ↑,,,não,dcl: memória limitada (D-121),0.96075,0.0012662279942148703
+acurácia ponderada ↑,,,não,dsl: só desbalanceado,0.9684,0.0018129166187849826
+acurácia do modelo global ↑,,,não,dcl: memória limitada (D-121),0.9486524325,0.0013307945439567591
+acurácia do modelo global ↑,,,não,dsl: só desbalanceado,0.9576733024999999,0.001528939778852728

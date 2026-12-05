@@ -1,0 +1,19 @@
+painel,eixo_y,serie,tracejado,x,valor,desvio
+ARI ↑,,,não,Ψ inteiro,0.3267,0.03584475786871306
+ARI ↑,,,não,Ψ amostra,0.28600000000000003,0.07006839515787414
+homogeneidade ↑,,,não,Ψ inteiro,0.913725,0.023628002454714678
+homogeneidade ↑,,,não,Ψ amostra,0.894625,0.029973251964598935
+completude ↑,,,não,Ψ inteiro,0.8032,0.038119898565797186
+completude ↑,,,não,Ψ amostra,0.790125,0.03530367072510547
+pares juntos ↑,,,não,Ψ inteiro,0.321025,0.016826838681107018
+pares juntos ↑,,,não,Ψ amostra,0.274825,0.06316493621200504
+pares separados ↑,,,não,Ψ inteiro,0.9854,0.005057667446560707
+pares separados ↑,,,não,Ψ amostra,0.9854,0.0053522580904387315
+nº de clusters (sem valor certo),,,não,Ψ inteiro,64.75,3.774917217635375
+nº de clusters (sem valor certo),,,não,Ψ amostra,63.25,8.180260794538684
+acurácia ponderada ↑,,,não,Ψ inteiro,0.5065999999999999,0.023082894099310844
+acurácia ponderada ↑,,,não,Ψ amostra,0.5055499999999999,0.01957898533291925
+acurácia do modelo global ↑,,,não,Ψ inteiro,0.43884999999999996,0.01220204900826086
+acurácia do modelo global ↑,,,não,Ψ amostra,0.43884999999999996,0.01220204900826086
+medida V ↑,,,não,Ψ inteiro,0.85435,0.021309231176495632
+medida V ↑,,,não,Ψ amostra,0.838875,0.0287513912706846

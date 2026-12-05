@@ -77,7 +77,7 @@ Fontes HTML das páginas publicadas no claude.ai. Para atualizar a página, edit
 | Pasta | Descrição |
 |---|---|
 | [resultados/](resultados/README.md) | Resultados antigos das execuções do StoCFL em JSON compactado (desde a D-054 os novos ficam só em `logs/`, fora do git): a grade do teste de dropout, o teste de `m` e da busca de `τ` e o Monte Carlo sobre `τ` com rótulos Dirichlet, guardados depois que os logs foram apagados (D-040, D-041). |
-| [figuras/memoria-d121/](figuras/memoria-d121/README.md) | Os 14 gráficos do notebook `memoria-d121.ipynb` exportados em SVG, com o valor em cima de cada ponto, e um CSV com os números de cada um, em `dataset/particoes` (as figuras que comparam datasets ficam em `varios/`) (D-139). |
+| [figuras/memoria-d121/](figuras/memoria-d121/README.md) | As 64 figuras do notebook `memoria-d121.ipynb` em SVG, com o valor em cima de cada ponto, e um CSV com os números de cada uma, separadas por dataset, partição, cenário (`k` ou `α`) e modo do `Ψ` (D-139 e D-141). |
 
 ## Fora de docs/
 

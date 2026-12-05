@@ -1,0 +1,61 @@
+painel,eixo_y,serie,tracejado,x,valor,desvio
+ARI ↑,,bsl: convencional (benchmark),não,0.5,1.0,0.0
+ARI ↑,,bsl: convencional (benchmark),não,0.6,1.0,0.0
+ARI ↑,,bsl: convencional (benchmark),não,0.7,1.0,0.0
+ARI ↑,,bsl: convencional (benchmark),não,0.8,1.0,0.0
+ARI ↑,,bsl: convencional (benchmark),não,0.9,0.668075,0.4457593773550928
+ARI ↑,,dcl: memória limitada (D-121),não,0.5,1.0,0.0
+ARI ↑,,dcl: memória limitada (D-121),não,0.6,1.0,0.0
+ARI ↑,,dcl: memória limitada (D-121),não,0.7,0.996675,0.00664999999999998
+ARI ↑,,dcl: memória limitada (D-121),não,0.8,0.9899749999999999,0.012820913903982547
+ARI ↑,,dcl: memória limitada (D-121),não,0.9,0.457675,0.1893385746046836
+ARI ↑,,dsl: só desbalanceado,não,0.5,1.0,0.0
+ARI ↑,,dsl: só desbalanceado,não,0.6,1.0,0.0
+ARI ↑,,dsl: só desbalanceado,não,0.7,0.996675,0.00664999999999998
+ARI ↑,,dsl: só desbalanceado,não,0.8,0.9899749999999999,0.012820913903982547
+ARI ↑,,dsl: só desbalanceado,não,0.9,0.457675,0.1893385746046836
+ARI ↑,,bcl: só limite de memória,não,0.5,1.0,0.0
+ARI ↑,,bcl: só limite de memória,não,0.6,1.0,0.0
+ARI ↑,,bcl: só limite de memória,não,0.7,1.0,0.0
+ARI ↑,,bcl: só limite de memória,não,0.8,1.0,0.0
+ARI ↑,,bcl: só limite de memória,não,0.9,0.668075,0.4457593773550928
+acurácia ponderada ↑,,bsl: convencional (benchmark),não,0.5,0.706575,0.010744727389127498
+acurácia ponderada ↑,,bsl: convencional (benchmark),não,0.6,0.6702,0.009412403164619196
+acurácia ponderada ↑,,bsl: convencional (benchmark),não,0.7,0.6137250000000001,0.00848228546246043
+acurácia ponderada ↑,,bsl: convencional (benchmark),não,0.8,0.57515,0.013150031685639847
+acurácia ponderada ↑,,bsl: convencional (benchmark),não,0.9,0.486975,0.038864669045291
+acurácia ponderada ↑,,dcl: memória limitada (D-121),não,0.5,0.689975,0.010079475846160545
+acurácia ponderada ↑,,dcl: memória limitada (D-121),não,0.6,0.64325,0.012043947304213336
+acurácia ponderada ↑,,dcl: memória limitada (D-121),não,0.7,0.59775,0.01860044802327803
+acurácia ponderada ↑,,dcl: memória limitada (D-121),não,0.8,0.538825,0.006995891651533852
+acurácia ponderada ↑,,dcl: memória limitada (D-121),não,0.9,0.4322,0.021129126815843557
+acurácia ponderada ↑,,dsl: só desbalanceado,não,0.5,0.690525,0.01166029587960788
+acurácia ponderada ↑,,dsl: só desbalanceado,não,0.6,0.658175,0.00871182147046949
+acurácia ponderada ↑,,dsl: só desbalanceado,não,0.7,0.61235,0.01496785444433058
+acurácia ponderada ↑,,dsl: só desbalanceado,não,0.8,0.5568500000000001,0.010969807047832101
+acurácia ponderada ↑,,dsl: só desbalanceado,não,0.9,0.477475,0.025581422295616524
+acurácia ponderada ↑,,bcl: só limite de memória,não,0.5,0.695825,0.006475273481998046
+acurácia ponderada ↑,,bcl: só limite de memória,não,0.6,0.648825,0.01203560689509817
+acurácia ponderada ↑,,bcl: só limite de memória,não,0.7,0.5985,0.01212050604004088
+acurácia ponderada ↑,,bcl: só limite de memória,não,0.8,0.5468500000000001,0.012154697308722482
+acurácia ponderada ↑,,bcl: só limite de memória,não,0.9,0.45230000000000004,0.03164142853917942
+acurácia do modelo global ↑,,bsl: convencional (benchmark),não,0.5,0.463675,0.012936350593063988
+acurácia do modelo global ↑,,bsl: convencional (benchmark),não,0.6,0.46015,0.008744712688247685
+acurácia do modelo global ↑,,bsl: convencional (benchmark),não,0.7,0.45687500000000003,0.01634877671264736
+acurácia do modelo global ↑,,bsl: convencional (benchmark),não,0.8,0.456875,0.013907881458607085
+acurácia do modelo global ↑,,bsl: convencional (benchmark),não,0.9,0.457025,0.010840779492269
+acurácia do modelo global ↑,,dcl: memória limitada (D-121),não,0.5,0.416925,0.010659072817714162
+acurácia do modelo global ↑,,dcl: memória limitada (D-121),não,0.6,0.419825,0.010254551834835772
+acurácia do modelo global ↑,,dcl: memória limitada (D-121),não,0.7,0.416025,0.01483719987059551
+acurácia do modelo global ↑,,dcl: memória limitada (D-121),não,0.8,0.415225,0.01063966634815205
+acurácia do modelo global ↑,,dcl: memória limitada (D-121),não,0.9,0.4139,0.013424107667426792
+acurácia do modelo global ↑,,dsl: só desbalanceado,não,0.5,0.454125,0.010753100328122413
+acurácia do modelo global ↑,,dsl: só desbalanceado,não,0.6,0.379875,0.16039130015891345
+acurácia do modelo global ↑,,dsl: só desbalanceado,não,0.7,0.4565,0.014222751726254196
+acurácia do modelo global ↑,,dsl: só desbalanceado,não,0.8,0.452325,0.011151195750531251
+acurácia do modelo global ↑,,dsl: só desbalanceado,não,0.9,0.4587,0.020826105412838636
+acurácia do modelo global ↑,,bcl: só limite de memória,não,0.5,0.4268,0.009708758932015964
+acurácia do modelo global ↑,,bcl: só limite de memória,não,0.6,0.42175,0.010639078907499488
+acurácia do modelo global ↑,,bcl: só limite de memória,não,0.7,0.418675,0.014467751495423646
+acurácia do modelo global ↑,,bcl: só limite de memória,não,0.8,0.418375,0.012916236551978546
+acurácia do modelo global ↑,,bcl: só limite de memória,não,0.9,0.42010000000000003,0.015213809516357198

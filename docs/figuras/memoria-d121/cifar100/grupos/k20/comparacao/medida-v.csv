@@ -1,0 +1,11 @@
+painel,eixo_y,serie,tracejado,x,valor,desvio
+,,Ψ inteiro,não,0.5,1.0,0.0
+,,Ψ inteiro,não,0.6,1.0,0.0
+,,Ψ inteiro,não,0.7,1.0,0.0
+,,Ψ inteiro,não,0.8,0.99895,0.0020999999999999908
+,,Ψ inteiro,não,0.9,0.9045,0.013803139739445743
+,,Ψ amostra,sim,0.5,1.0,0.0
+,,Ψ amostra,sim,0.6,1.0,0.0
+,,Ψ amostra,sim,0.7,1.0,0.0
+,,Ψ amostra,sim,0.8,0.98035,0.010694079358847761
+,,Ψ amostra,sim,0.9,0.78635,0.009003888049059732

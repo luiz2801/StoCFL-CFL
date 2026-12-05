@@ -1,0 +1,6 @@
+painel,eixo_y,serie,tracejado,x,valor,desvio
+,,"MNIST k=4, q = 0.5",não,1.0,1.0,
+,,"MNIST k=4, q = 0.6",não,1.0,1.0,
+,,"MNIST k=4, q = 0.7",não,1.0,1.0,
+,,"MNIST k=4, q = 0.8",não,0.95025,0.95025,
+,,"MNIST k=4, q = 0.9",não,0.33747499999999997,0.329075,
