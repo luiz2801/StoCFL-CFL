@@ -24,6 +24,8 @@ dependencies = [
     "pandas==3.1.1",
     "matplotlib==3.11.2",
     "plotly==7.1.0",
+    # exporta as figuras do Plotly em SVG (D-139); o Chrome que ele usa vem do plotly_get_chrome
+    "kaleido==1.5.2",
     "nbformat==5.11.1",
     "pillow==13.0.0",
     # Jupyter (kernel do .venv)
