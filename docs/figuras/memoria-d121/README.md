@@ -40,7 +40,7 @@ As figuras de um dataset só ficam na pasta do dataset. As que comparam datasets
 ## Ressalvas
 
 - **Curvas rodada a rodada:** cada linha tem 50 rótulos, um por rodada, e eles se sobrepõem. Nessas figuras (`metricas-rodada-a-rodada` e as duas `acuracia-*`), leia os valores no CSV.
-- **Dirichlet:** o gabarito é o agrupamento de Ward, que é fraco, e o nº de clusters não tem valor certo (D-046 e [dicionário das métricas](../../dicionario-metricas-d121.md)).
+- **Dirichlet:** o gabarito é o agrupamento de Ward, que é fraco, e o nº de clusters não tem valor certo (D-046 e [dicionário das métricas](../../estudos/dicionario-metricas-d121.md)).
 
 ## Como regerar
 

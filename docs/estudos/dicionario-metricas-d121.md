@@ -1,6 +1,6 @@
 # Dicionário das métricas da D-121
 
-Consulta para ler o notebook [memoria-d121.ipynb](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) (D-122): o que cada métrica mede, em que faixa varia, **qual sentido é o melhor** e o que cuidar na leitura. As definições seguem a seção 4.4 do [artigo da D-121](artigo-memoria-d121.md) e foram conferidas contra o JSON `logs/resultados-memoria-d121.json.gz`: recalculando as sete métricas de clusterização das 208 execuções da simulação a partir da partição final e do gabarito, o resultado bate com o gravado (1.456 valores, nenhuma diferença acima de 0,001).
+Consulta para ler o notebook [memoria-d121.ipynb](../../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) (D-122): o que cada métrica mede, em que faixa varia, **qual sentido é o melhor** e o que cuidar na leitura. As definições seguem a seção 4.4 do [artigo da D-121](artigo-memoria-d121.md) e foram conferidas contra o JSON `logs/resultados-memoria-d121.json.gz`: recalculando as sete métricas de clusterização das 208 execuções da simulação a partir da partição final e do gabarito, o resultado bate com o gravado (1.456 valores, nenhuma diferença acima de 0,001).
 
 ## Convenção
 

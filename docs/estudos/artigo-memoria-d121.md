@@ -1,6 +1,6 @@
 # StoCFL com clientes desbalanceados e memória limitada: metodologia, variáveis e simulações
 
-Rascunho de 30 de novembro de 2026, escrito a partir do notebook [memoria-d121.ipynb](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) e das decisões D-118 a D-122 de [decisoes.md](decisoes.md). Os números vêm do JSON `projetos/algoritmos/logs/resultados-memoria-d121.json.gz`.
+Rascunho de 30 de novembro de 2026, escrito a partir do notebook [memoria-d121.ipynb](../../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) e das decisões D-118 a D-122 de [decisoes.md](../decisoes.md). Os números vêm do JSON `projetos/algoritmos/logs/resultados-memoria-d121.json.gz`.
 
 ## Resumo
 
@@ -143,7 +143,7 @@ As 21.128 execuções rodaram em duas máquinas (uma RTX A4000 e uma RTX 2070 SU
 
 ## 6. Resultados
 
-> **Aviso (atualizado em 4 de dezembro de 2026).** A acurácia do **CIFAR** nas seções 6.1 a 6.3 é a da simulação original, com `lr` ≈ 0,14, e a do **CIFAR-100** é afetada por divergência do treino: em 43 das 96 simulações do CIFAR-100, a perda virou `NaN` antes da rodada 50, e o modelo piorou. As métricas de clusterização não dependem do treino e continuam válidas. O CIFAR foi re-simulado com outro `lr`, sem divergência (D-127 e D-128), e a acurácia dessa re-simulação é a da seção 6.5. O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) usa no CIFAR-100, em todas as seções, a acurácia, a precisão, o F1 e o modelo global dessa re-simulação, e não os das seções 6.1 a 6.3 (D-138).
+> **Aviso (atualizado em 4 de dezembro de 2026).** A acurácia do **CIFAR** nas seções 6.1 a 6.3 é a da simulação original, com `lr` ≈ 0,14, e a do **CIFAR-100** é afetada por divergência do treino: em 43 das 96 simulações do CIFAR-100, a perda virou `NaN` antes da rodada 50, e o modelo piorou. As métricas de clusterização não dependem do treino e continuam válidas. O CIFAR foi re-simulado com outro `lr`, sem divergência (D-127 e D-128), e a acurácia dessa re-simulação é a da seção 6.5. O [notebook](../../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) usa no CIFAR-100, em todas as seções, a acurácia, a precisão, o F1 e o modelo global dessa re-simulação, e não os das seções 6.1 a 6.3 (D-138).
 
 ### 6.1 Grupos de classes
 
@@ -247,7 +247,7 @@ O que a comparação mostra:
 
 ## 7. Como ler o notebook
 
-O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) responde às perguntas da introdução. Ele só lê JSONs (o desta simulação e, na última seção, os das D-124, D-127 e D-128), não roda nada e confere os dados ao carregá-los.
+O [notebook](../../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) responde às perguntas da introdução. Ele só lê JSONs (o desta simulação e, na última seção, os das D-124, D-127 e D-128), não roda nada e confere os dados ao carregá-los.
 
 | Seção do notebook | O que mostra | Pergunta |
 |---|---|---|
@@ -290,7 +290,7 @@ O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) 
 
 ## Referências
 
-- Zeng, D.; Hu, X.; Liu, S.; Yu, Y.; Wang, Q.; Xu, Z. *StoCFL: A stochastically clustered federated learning framework for Non-IID data with dynamic client participation*. Neural Networks 187 (2025) 107278. arXiv:2303.00897. Cópia em [StoCFL.pdf](StoCFL.pdf).
+- Zeng, D.; Hu, X.; Liu, S.; Yu, Y.; Wang, Q.; Xu, Z. *StoCFL: A stochastically clustered federated learning framework for Non-IID data with dynamic client participation*. Neural Networks 187 (2025) 107278. arXiv:2303.00897. Cópia em [StoCFL.pdf](../artigos/StoCFL.pdf).
 - Sattler, F.; Müller, K.-R.; Samek, W. *Clustered Federated Learning: Model-Agnostic Distributed Multi-Task Optimization under Privacy Constraints*. arXiv:1910.01991.
 - McMahan, H. B. et al. *Communication-Efficient Learning of Deep Networks from Decentralized Data*. AISTATS 2017 (FedAvg).
 - Li, T. et al. *Federated Optimization in Heterogeneous Networks*. MLSys 2020 (FedProx, o termo proximal).
@@ -300,4 +300,4 @@ O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) 
 - Ward, J. H. *Hierarchical grouping to optimize an objective function*. Journal of the American Statistical Association 58 (1963).
 - Rousseeuw, P. J. *Silhouettes: a graphical aid to the interpretation and validation of cluster analysis*. Journal of Computational and Applied Mathematics 20 (1987).
 
-Decisões do repositório que registram cada escolha: D-118 (desenho do cenário), D-120 (implementação e FedAvg ponderado), D-121 (a simulação), D-122 (o notebook), D-124 (os controles), D-127 e D-128 (a re-simulação do CIFAR) e D-129 (a comparação no notebook), em [decisoes.md](decisoes.md); o código e as flags estão na seção 4 do [guia técnico](guia.md).
+Decisões do repositório que registram cada escolha: D-118 (desenho do cenário), D-120 (implementação e FedAvg ponderado), D-121 (a simulação), D-122 (o notebook), D-124 (os controles), D-127 e D-128 (a re-simulação do CIFAR) e D-129 (a comparação no notebook), em [decisoes.md](../decisoes.md); o código e as flags estão na seção 4 do [guia técnico](../guia.md).

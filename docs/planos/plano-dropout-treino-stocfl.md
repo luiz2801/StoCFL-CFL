@@ -1,10 +1,10 @@
 # Plano: dropout com retorno no StoCFL em ambiente de aprendizado federado (`--train 1`), com dados non-IID
 
-> **Nomes antigos (D-103).** Os arquivos, funções e flags citados aqui são os de antes da reorganização (`StoCFL-FCC+CFL.py`, `StoCFL-FCC+CFL-split.py`, `trainer.py`, `functional.py`, `availability.py`...). O código vive hoje em `projetos/StoCFL/`, com o pipeline `pipelines/executar_pipeline.py --cenario stocfl | cfl | stocfl_cfl_tardio`, e o [mapa dos nomes](../projetos/StoCFL/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz cada um. O texto abaixo é o registro da época e não foi reescrito.
+> **Nomes antigos (D-103).** Os arquivos, funções e flags citados aqui são os de antes da reorganização (`StoCFL-FCC+CFL.py`, `StoCFL-FCC+CFL-split.py`, `trainer.py`, `functional.py`, `availability.py`...). O código vive hoje em `projetos/StoCFL/`, com o pipeline `pipelines/executar_pipeline.py --cenario stocfl | cfl | stocfl_cfl_tardio`, e o [mapa dos nomes](../../projetos/StoCFL/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz cada um. O texto abaixo é o registro da época e não foi reescrito.
 
-- **Situação:** plano com as decisões tomadas ([D-043](decisoes.md) e [D-044](decisoes.md), que substitui parte da D-043). **Passo 2 feito em 2026-11-10** ([D-045](decisoes.md)): o particionador Dirichlet (`dirichlet_partition` e `RotatedMNIST.pre_process_dirichlet`), a flag `--dirichlet_alpha` e o recall por classe no `accuracy.pkl`, com os testes, a regressão V7 e as 20 partições da V8 (guia, 4.11). As pendências P1, P2 e P4 da seção 10 foram respondidas (D-045). **Passo 3 feito em 2026-11-10** ([D-046](decisoes.md)): por decisão do usuário, a varredura da seção 6 virou um **Monte Carlo sobre `τ`** no notebook `projetos/algoritmos/notebooks/varredura-tau-dirichlet.ipynb`, com o critério de maior ARI médio contra um gabarito (agrupamento das distribuições de rótulos), e deu **`τ = 0.84683`** (guia, 4.11). A escolha resistiu a outros três gabaritos ([D-050](decisoes.md)), e a grade ganhou um segundo `τ`, 0.8. **Passos 4 e 5 feitos em 2026-11-10** ([D-047](decisoes.md) e [D-048](decisoes.md)): o notebook `projetos/algoritmos/notebooks/dropout/treino.ipynb`, com a política 7, e o smoke test (`n = 48`, 6 rodadas, seeds 0 e 1), com V1 a V4 e V6 verificados. **Passos 6 a 8 feitos de 2026-11-10 a 12** ([D-052](decisoes.md), [D-055](decisoes.md)): a grade de 240 execuções (dois `τ`), a verificação e a exclusão dos logs (política 7), e o relato no [guia](guia.md), 4.11. O notebook ganhou o segundo `τ` e a separação das acurácias entre singletons e clusters de 2 ou mais ([D-050](decisoes.md), [D-051](decisoes.md)), com um segundo smoke test. Antes disso houve só uma calibração de tempo (seção 3) e uma análise do non-IID (seção 4), com scripts descartáveis fora do repositório.
+- **Situação:** plano com as decisões tomadas ([D-043](../decisoes.md) e [D-044](../decisoes.md), que substitui parte da D-043). **Passo 2 feito em 2026-11-10** ([D-045](../decisoes.md)): o particionador Dirichlet (`dirichlet_partition` e `RotatedMNIST.pre_process_dirichlet`), a flag `--dirichlet_alpha` e o recall por classe no `accuracy.pkl`, com os testes, a regressão V7 e as 20 partições da V8 (guia, 4.11). As pendências P1, P2 e P4 da seção 10 foram respondidas (D-045). **Passo 3 feito em 2026-11-10** ([D-046](../decisoes.md)): por decisão do usuário, a varredura da seção 6 virou um **Monte Carlo sobre `τ`** no notebook `projetos/algoritmos/notebooks/varredura-tau-dirichlet.ipynb`, com o critério de maior ARI médio contra um gabarito (agrupamento das distribuições de rótulos), e deu **`τ = 0.84683`** (guia, 4.11). A escolha resistiu a outros três gabaritos ([D-050](../decisoes.md)), e a grade ganhou um segundo `τ`, 0.8. **Passos 4 e 5 feitos em 2026-11-10** ([D-047](../decisoes.md) e [D-048](../decisoes.md)): o notebook `projetos/algoritmos/notebooks/dropout/treino.ipynb`, com a política 7, e o smoke test (`n = 48`, 6 rodadas, seeds 0 e 1), com V1 a V4 e V6 verificados. **Passos 6 a 8 feitos de 2026-11-10 a 12** ([D-052](../decisoes.md), [D-055](../decisoes.md)): a grade de 240 execuções (dois `τ`), a verificação e a exclusão dos logs (política 7), e o relato no [guia](../guia.md), 4.11. O notebook ganhou o segundo `τ` e a separação das acurácias entre singletons e clusters de 2 ou mais ([D-050](../decisoes.md), [D-051](../decisoes.md)), com um segundo smoke test. Antes disso houve só uma calibração de tempo (seção 3) e uma análise do non-IID (seção 4), com scripts descartáveis fora do repositório.
 - **Branch:** `dropout-stocfl`.
-- **Antecedentes:** o [plano do dropout](plano-dropout-stocfl.md) e o teste só de clusterização (`--train 0`, 120 execuções, [D-035](decisoes.md) e [D-037](decisoes.md)), em que o ARI final foi 1,0 com e sem dropout e o dropout só atrasou a rodada estável (guia, seção 4.11).
+- **Antecedentes:** o [plano do dropout](plano-dropout-stocfl.md) e o teste só de clusterização (`--train 0`, 120 execuções, [D-035](../decisoes.md) e [D-037](../decisoes.md)), em que o ARI final foi 1,0 com e sem dropout e o dropout só atrasou a rodada estável (guia, seção 4.11).
 
 ## 1. Objetivo
 
@@ -15,7 +15,7 @@ O teste anterior mostrou que a **clusterização** sobrevive ao dropout, mas com
 
 ## 2. Decisões
 
-Respostas do usuário em 2026-11-10, registradas em [D-043](decisoes.md) e [D-044](decisoes.md).
+Respostas do usuário em 2026-11-10, registradas em [D-043](../decisoes.md) e [D-044](../decisoes.md).
 
 | Item | Decisão |
 |---|---|
@@ -118,7 +118,7 @@ Saída: uma tabela de nº de clusters, maior cluster e singletons por `τ`, e a 
 | `ganho` | `acc_cluster − acc_global` |
 | `rodada_limiar` | Primeira rodada com `acc_cluster ≥ LIMIAR_ACC` (padrão 0,90; ajustar depois de ver as curvas) |
 
-**Atenção:** no teste global balanceado, um modelo de cluster especializado em poucas classes mede **pior** do que o global, por construção (D-PRIDE, guia §7.5). O `ganho` pode sair negativo sem que isso seja defeito. A avaliação mais justa, com o recall por classe ponderado pela distribuição de rótulos do cluster, exigia mudar o script (P1 da seção 10) e foi feita na [D-045](decisoes.md): é a acurácia "ponderada" do notebook.
+**Atenção:** no teste global balanceado, um modelo de cluster especializado em poucas classes mede **pior** do que o global, por construção (D-PRIDE, guia §7.5). O `ganho` pode sair negativo sem que isso seja defeito. A avaliação mais justa, com o recall por classe ponderado pela distribuição de rótulos do cluster, exigia mudar o script (P1 da seção 10) e foi feita na [D-045](../decisoes.md): é a acurácia "ponderada" do notebook.
 
 Comparação dropout − sem dropout por seed, com Wilcoxon (sem correção para comparações múltiplas), para `acc_cluster_final`, `acc_global_final`, `ganho`, `rodada_limiar`, rodada estável e nº de clusters.
 
@@ -135,7 +135,7 @@ Cada etapa é um commit atômico (política 6), com a documentação e o registr
 5. **Smoke test** com uma cópia reduzida (`n = 48`, 6 rodadas, seeds 0 e 1, os 3 cenários de dropout, os 2 `m` e os 2 `α`). Verifica as células, a segunda execução reaproveitando tudo, a igualdade da partição e do sorteio entre `--train 0` e `--train 1` e a cobertura do log igual às chaves do `psi.pkl` (I5 do [plano do dropout](plano-dropout-stocfl.md)). Mede também o tempo real por execução.
 6. **Grade completa** (240 execuções com os dois `τ`, D-050; eram 120 com um `τ`), em segundo plano e só **depois da sua autorização**. Com `APAGAR_PSI = True`, o `psi.pkl` de cada execução concluída é apagado. O notebook reaproveita execuções concluídas, então uma interrupção se retoma reexecutando.
 7. **Verificação e limpeza (política 7).** O notebook em modo `DADOS_JSON` tem de gerar os mesmos gráficos e tabelas que o modo com logs, e o JSON tem de bater com os logs. Listar os caminhos dos logs da grade, conferir que cada um consta no JSON e só então apagá-los. O JSON fica **compactado em `logs/resultados-dropout-treino.json.gz`, fora do repositório** (D-053, substitui a cópia em `docs/resultados/`).
-8. **Relato** (feito em 2026-11-12). Os números no [guia](guia.md), seção 4.11, e a atualização das notas "o efeito sobre o ARI e o nº de clusters não foi medido" (guia 4.9 e 4.12 #13) para o que a grade mostrar com treino.
+8. **Relato** (feito em 2026-11-12). Os números no [guia](../guia.md), seção 4.11, e a atualização das notas "o efeito sobre o ARI e o nº de clusters não foi medido" (guia 4.9 e 4.12 #13) para o que a grade mostrar com treino.
 
 ## 9. Verificação
 
@@ -175,10 +175,10 @@ Cada etapa é um commit atômico (política 6), com a documentação e o registr
 
 | Arquivo | O que muda |
 |---|---|
-| [guia.md](guia.md) | 4.7 (o particionador Dirichlet), 4.9 (flag nova e `τ`), 4.10 (nomes de pastas), 4.11 (notebook novo, varredura e resultados), 4.12 #10 (pesos do FedAvg com clientes desiguais) e #13 (o efeito do dropout com treino passa a estar medido), 4.16 (mapa artigo ↔ código) |
-| [diagrama-atividades-stocfl.md](../projetos/StoCFL/diagrama-atividades-stocfl.md) | O nó `pre_process` (partição por rotação ou Dirichlet) e a lista de argumentos. Conferir a sintaxe Mermaid depois de editar |
-| [diagrama-sequencia-stocfl.md](../projetos/StoCFL/diagrama-sequencia-stocfl.md) | A mensagem `pre_process(shards)` do bloco `process == 1`. Conferir a sintaxe |
-| [README do StoCFL](../projetos/StoCFL/README.md) | A flag nova e a seção de testes com o notebook novo |
+| [guia.md](../guia.md) | 4.7 (o particionador Dirichlet), 4.9 (flag nova e `τ`), 4.10 (nomes de pastas), 4.11 (notebook novo, varredura e resultados), 4.12 #10 (pesos do FedAvg com clientes desiguais) e #13 (o efeito do dropout com treino passa a estar medido), 4.16 (mapa artigo ↔ código) |
+| [diagrama-atividades-stocfl.md](../../projetos/StoCFL/diagrama-atividades-stocfl.md) | O nó `pre_process` (partição por rotação ou Dirichlet) e a lista de argumentos. Conferir a sintaxe Mermaid depois de editar |
+| [diagrama-sequencia-stocfl.md](../../projetos/StoCFL/diagrama-sequencia-stocfl.md) | A mensagem `pre_process(shards)` do bloco `process == 1`. Conferir a sintaxe |
+| [README do StoCFL](../../projetos/StoCFL/README.md) | A flag nova e a seção de testes com o notebook novo |
 | [plano-dropout-stocfl.md](plano-dropout-stocfl.md) | A situação aponta para este plano |
-| [README de docs/](README.md) e [resultados/README.md](resultados/README.md) | Índice e o JSON novo |
-| [decisoes.md](decisoes.md) | Uma entrada para cada decisão nova |
+| [README de docs/](../README.md) e [resultados/README.md](../resultados/README.md) | Índice e o JSON novo |
+| [decisoes.md](../decisoes.md) | Uma entrada para cada decisão nova |

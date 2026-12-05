@@ -61,7 +61,7 @@ Os passos 3 a 11 formam uma **rodada**. Só o passo 7, em verde, altera os grupo
 O projeto roda **três cenários** (`--cenario`), todos com o fluxo acima. O que muda é se, e quando, o CFL pode dividir um grupo:
 
 - **StoCFL** (`stocfl`): só o fluxo acima. Os grupos só se unem.
-- **StoCFL + CFL tardio** (`stocfl_cfl_tardio`): o StoCFL agrupa sozinho nas primeiras rodadas (20, na D-098). Depois disso, como o StoCFL só une e uma união errada fica para sempre, os grupos em que os clientes parecem divergir passam, depois do treino, pelo teste do CFL (passo 6 do [diagrama simples do CFL](../clustered-federated-learning/diagrama-simples-cfl.md)) e podem ser divididos de volta. É a [hipótese](../../docs/hipotese-stocfl-divisao-cfl.md) de dividir os grupos encadeados.
+- **StoCFL + CFL tardio** (`stocfl_cfl_tardio`): o StoCFL agrupa sozinho nas primeiras rodadas (20, na D-098). Depois disso, como o StoCFL só une e uma união errada fica para sempre, os grupos em que os clientes parecem divergir passam, depois do treino, pelo teste do CFL (passo 6 do [diagrama simples do CFL](../clustered-federated-learning/diagrama-simples-cfl.md)) e podem ser divididos de volta. É a [hipótese](../../docs/estudos/hipotese-stocfl-divisao-cfl.md) de dividir os grupos encadeados.
 - **CFL** (`cfl`): só o CFL, para comparar. Todos os clientes começam num grupo único, nenhum grupo é unido, e o teste do CFL decide sozinho quando dividir.
 
 ## Palavras que aparecem nos diagramas técnicos

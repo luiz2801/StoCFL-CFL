@@ -1,15 +1,15 @@
 # Hipótese: dividir com o CFL os clusters encadeados pelo StoCFL
 
-> **Nomes antigos (D-103).** Os arquivos, funções e flags citados aqui são os de antes da reorganização (`StoCFL-FCC+CFL.py`, `StoCFL-FCC+CFL-split.py`, `trainer.py`, `functional.py`, `availability.py`...). O código vive hoje em `projetos/StoCFL/`, com o pipeline `pipelines/executar_pipeline.py --cenario stocfl | cfl | stocfl_cfl_tardio`, e o [mapa dos nomes](../projetos/StoCFL/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz cada um. O texto abaixo é o registro da época e não foi reescrito.
+> **Nomes antigos (D-103).** Os arquivos, funções e flags citados aqui são os de antes da reorganização (`StoCFL-FCC+CFL.py`, `StoCFL-FCC+CFL-split.py`, `trainer.py`, `functional.py`, `availability.py`...). O código vive hoje em `projetos/StoCFL/`, com o pipeline `pipelines/executar_pipeline.py --cenario stocfl | cfl | stocfl_cfl_tardio`, e o [mapa dos nomes](../../projetos/StoCFL/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz cada um. O texto abaixo é o registro da época e não foi reescrito.
 
-> **Situação:** hipótese em análise. Escrita em 2026-11-12 ([D-057](decisoes.md)). Para os smoke tests da versão dinâmica existe um script experimental, o `StoCFL-FCC+CFL-split.py` ([D-058](decisoes.md)); o script principal não mudou. Os números da seção 6 foram medidos nos `Ψ` já guardados nos JSONs do StoCFL, com o simulador da fusão validado na [D-046](decisoes.md), sem treinar e sem rodar o script. Fatos medidos estão separados de hipóteses. As escolhas de design da seção 9 foram feitas só para os smoke tests (D-058); para levar a divisão ao script principal, continuam em aberto.
+> **Situação:** hipótese em análise. Escrita em 2026-11-12 ([D-057](../decisoes.md)). Para os smoke tests da versão dinâmica existe um script experimental, o `StoCFL-FCC+CFL-split.py` ([D-058](../decisoes.md)); o script principal não mudou. Os números da seção 6 foram medidos nos `Ψ` já guardados nos JSONs do StoCFL, com o simulador da fusão validado na [D-046](../decisoes.md), sem treinar e sem rodar o script. Fatos medidos estão separados de hipóteses. As escolhas de design da seção 9 foram feitas só para os smoke tests (D-058); para levar a divisão ao script principal, continuam em aberto.
 
-Neste documento, **CFL** é o algoritmo de Sattler et al. ([guia](guia.md), seção 3). O "CFL" do nome `StoCFL-FCC+CFL.py` é outra coisa: o treino bi-nível do próprio StoCFL (Bi-CFL, guia 4.15.3).
+Neste documento, **CFL** é o algoritmo de Sattler et al. ([guia](../guia.md), seção 3). O "CFL" do nome `StoCFL-FCC+CFL.py` é outra coisa: o treino bi-nível do próprio StoCFL (Bi-CFL, guia 4.15.3).
 
 ## 1. Resumo
 
 - **A ideia.** Começar com os clientes separados e agrupar com o StoCFL. Quando um cluster tiver membros incompatíveis entre si (por exemplo, A~B e B~C, mas A≁C), aplicar o CFL nesse cluster para dividi-lo e depois continuar o StoCFL.
-- **O problema existe e é grande nos dados do repositório.** No regime do cluster gigante (Dirichlet, `τ = 0.8`, `m = 100%`), o maior cluster tem em média 192 dos 240 clientes, 97% dos pares de membros têm cosseno ≤ `τ` e **metade dos pares tem cosseno negativo**. A causa medida é a transitividade da fusão dentro da rodada (*single linkage*). A atração pelo centro existe (seção 3.3), mas só ~1% das fusões medidas dependeram só dela. Nesse regime, o ganho dos modelos de cluster sobre o global cai de +1,3 a +1,6 ponto para +0,2 ponto ([D-055](decisoes.md)).
+- **O problema existe e é grande nos dados do repositório.** No regime do cluster gigante (Dirichlet, `τ = 0.8`, `m = 100%`), o maior cluster tem em média 192 dos 240 clientes, 97% dos pares de membros têm cosseno ≤ `τ` e **metade dos pares tem cosseno negativo**. A causa medida é a transitividade da fusão dentro da rodada (*single linkage*). A atração pelo centro existe (seção 3.3), mas só ~1% das fusões medidas dependeram só dela. Nesse regime, o ganho dos modelos de cluster sobre o global cai de +1,3 a +1,6 ponto para +0,2 ponto ([D-055](../decisoes.md)).
 - **A divisão sobre o `Ψ` funciona onde o erro é claro e falha no resto.** Simulada sem treino (seção 6), a bipartição do CFL sobre os cossenos entre os `Ψ` corrige o encadeamento quando `τ` está abaixo da janela (Rotated MNIST com `k = 8`: borda inferior de 0.46 para ≤ 0.30). Mas há três problemas:
   - **Oscilação:** sem memória, 96–97% das divisões são desfeitas pelo próprio StoCFL nas rodadas seguintes.
   - **Divisões erradas:** com o gatilho literal ("algum par ≤ `τ`"), ela também divide clusters corretos (em `k = 4` e `τ = 0.9`, o ARI cai de 1,0 para 0,07) e, no Dirichlet, deixa de 70 a 138 dos 240 clientes sozinhos.
@@ -86,7 +86,7 @@ Para um cliente sozinho, `ρ = 1`; à medida que os membros se espalham, `ρ` ca
 2. **Pior que a proposta: nenhum par precisa passar de `τ`.** Com `τ = 0.5`, `cos(A,B) = 0,55` e `cos(A,C) = cos(B,C) = 0,49`: `cos({A,B}, C) = 0,49 / √0,775 = 0,557 > τ`. C entra no cluster sem ter cosseno acima de `τ` com nenhum membro.
 3. **Efeito bola de neve.** Quanto mais espalhado o cluster, menor o limiar efetivo `τ·√ρ_C` para quem chega. No gigante do Dirichlet (`ρ = 0,095`), basta um cosseno médio de 0,25 com os membros para passar de `τ = 0.8`.
 
-**Verificação determinística.** O [notebook do mini cenário](../projetos/algoritmos/notebooks/divisao-cfl/centro-atrai.ipynb) confirma os três pontos acima com matrizes de cossenos escritas à mão e a fusão do código real (D-070): no exemplo 1, C entra com 0,821 (A e C têm 0,7); no exemplo 2, com 0,557, sem nenhum par acima de `τ`; e um cluster de 12 clientes encadeados (`ρ = 0,281`, limiar efetivo 0,265 com `τ = 0.5`) aceita um cliente com cosseno 0,30 com todos os membros. Num controle (cosseno 0,6 com `τ = 0.8`), a amplificação dá 0,616 e o cliente não entra: o mecanismo tem limite.
+**Verificação determinística.** O [notebook do mini cenário](../../projetos/algoritmos/notebooks/divisao-cfl/centro-atrai.ipynb) confirma os três pontos acima com matrizes de cossenos escritas à mão e a fusão do código real (D-070): no exemplo 1, C entra com 0,821 (A e C têm 0,7); no exemplo 2, com 0,557, sem nenhum par acima de `τ`; e um cluster de 12 clientes encadeados (`ρ = 0,281`, limiar efetivo 0,265 com `τ = 0.5`) aceita um cliente com cosseno 0,30 com todos os membros. Num controle (cosseno 0,6 com `τ = 0.8`), a amplificação dá 0,616 e o cliente não entra: o mecanismo tem limite.
 
 ### 3.4 O que os dados mostram (resumo da seção 6)
 
@@ -188,7 +188,7 @@ Nos dados, os encadeamentos têm `β` de 0,32–0,34 (`k = 4`), 0,41–0,46 (`k 
 
 O Alg. 1 minimiza o maior cosseno entre os lados e, sem um vão claro entre grupos, corta um cliente da borda (guia 3.10: com `g(α) ≤ 0`, ele tende a isolar um único cliente). No Dirichlet (`τ = 0.8`, `m = 100%`, sem memória), 65–72% das divisões isolam um cliente, e a recursão deixa ~100 dos 240 clientes sozinhos.
 
-Isso conta contra a hipótese. Na grade com treino, os clusters de um cliente ficam iguais ou abaixo do modelo global, e o ganho vem dos clusters de 2+ clientes (+1,9 a +2,1 pontos com `α = 0.5`; [D-055](decisoes.md)).
+Isso conta contra a hipótese. Na grade com treino, os clusters de um cliente ficam iguais ou abaixo do modelo global, e o ganho vem dos clusters de 2+ clientes (+1,9 a +2,1 pontos com `α = 0.5`; [D-055](../decisoes.md)).
 
 ### 5.6 Encadeamento nem sempre é erro
 
@@ -203,7 +203,7 @@ Por isso, o critério de sucesso da hipótese é a **acurácia** dos modelos de 
 
 O CFL supõe que **todos** os membros do cluster mandam a atualização no **mesmo** modelo (guia 3.9.9). O StoCFL sorteia `m` clientes por rodada, e, com `--drop`, alguns ficam fora várias rodadas. A bipartição feita com os sorteados não diz onde ficam os outros:
 
-- o CFL resolve isso com a árvore de parâmetros (Alg. 4), que não está implementada ([backlog](backlog.md));
+- o CFL resolve isso com a árvore de parâmetros (Alg. 4), que não está implementada ([backlog](../backlog.md));
 - atribuir pelo `Ψ` usa justamente o sinal que errou.
 
 Com `m = 100%` e sem dropout o problema não existe, e esse é o cenário natural para o primeiro teste.
@@ -235,7 +235,7 @@ Nada disso impede a implementação, mas entra no custo (seção 10).
   - Rotated MNIST com `k` = 4, 8 e 16, só a seed 0 (`projetos/algoritmos/logs/resultados-fracao-clientes.json`, campo `cossenos_clientes_rodada_0`).
 
   Os sorteios são os do script (`random.seed(seed)`), sem dropout, com `m` = 100% e 50% e 50 rodadas.
-- **Simulador:** o do [notebooks/varredura-tau-dirichlet.ipynb](../projetos/algoritmos/notebooks/varredura-tau-dirichlet.ipynb) (D-046), reimplementado fora do repositório. Ele reproduz, rodada a rodada:
+- **Simulador:** o do [notebooks/varredura-tau-dirichlet.ipynb](../../projetos/algoritmos/notebooks/varredura-tau-dirichlet.ipynb) (D-046), reimplementado fora do repositório. Ele reproduz, rodada a rodada:
   - as 9 execuções reais guardadas do Dirichlet;
   - 112 das 114 execuções de `n = 240` do teste de `m` e da busca de `τ`. Nas 2 restantes (`k = 8`, `τ = 0.9688`), um cosseno fica a 1,5e-5 de `τ`, o caso de precisão já descrito na D-046, e o nº final de clusters é o mesmo.
 - **Variantes** (todas sobre o `Ψ`, ou seja, testam a H1):
@@ -369,7 +369,7 @@ Nada disso impede a implementação, mas entra no custo (seção 10).
 
 ## 9. Decisões em aberto
 
-Pela política 4 do `CLAUDE.md`, cada item é perguntado antes da implementação e registrado em [decisoes.md](decisoes.md). As recomendações abaixo são só a leitura deste documento.
+Pela política 4 do `CLAUDE.md`, cada item é perguntado antes da implementação e registrado em [decisoes.md](../decisoes.md). As recomendações abaixo são só a leitura deste documento.
 
 | # | Decisão | Opções | Recomendação |
 |---|---|---|---|
@@ -383,7 +383,7 @@ Pela política 4 do `CLAUDE.md`, cada item é perguntado antes da implementaçã
 | 8 | Onde implementar | só no `StoCFL-FCC+CFL.py`, com flag; nos três scripts | Só no FCC+CFL, com a flag desligada por padrão (precedente do `--drop`, D-032). |
 | 9 | Nome da variante | — | Evitar "CFL" sozinho, que já aparece no nome do script para o treino bi-nível. |
 
-**Decidido para os smoke tests ([D-058](decisoes.md)):**
+**Decidido para os smoke tests ([D-058](../decisoes.md)):**
 
 1. A H2.
 2. O sinal é o `ΔW` do modelo do cluster.
@@ -398,7 +398,7 @@ A regra do artigo para `ε1` não dispara nesse cenário, então `ε1` e `ε2` f
 
 ## 10. O que mudaria no código e na documentação
 
-Para os smoke tests, a H2 foi implementada num script experimental, sem mexer no principal ([D-058](decisoes.md)). O `StoCFL-FCC+CFL-split.py` carrega o `StoCFL-FCC+CFL.py` com `importlib`, herda o servidor dele e reescreve `main` e `inter_cluster_union`. Com `--split 0`, ele reproduz o script principal (conferido: partição, acurácias e log iguais). Os itens abaixo valem para levar a divisão ao script principal.
+Para os smoke tests, a H2 foi implementada num script experimental, sem mexer no principal ([D-058](../decisoes.md)). O `StoCFL-FCC+CFL-split.py` carrega o `StoCFL-FCC+CFL.py` com `importlib`, herda o servidor dele e reescreve `main` e `inter_cluster_union`. Com `--split 0`, ele reproduz o script principal (conferido: partição, acurácias e log iguais). Os itens abaixo valem para levar a divisão ao script principal.
 
 Se a H2 for levada ao script principal:
 
@@ -425,17 +425,17 @@ Busca rápida em 2026-11-12, com leitura dos artigos no arXiv. Nenhum deles comb
 
 ## 12. Referências internas
 
-- [Guia técnico](guia.md):
+- [Guia técnico](../guia.md):
   - CFL em 3.1, 3.9 (teoria, critérios, Alg. 1 e aceitação) e 3.10;
   - StoCFL em 4.1, 4.5 (invariantes), 4.11 (grades e o gigante), 4.12 #9 e 4.16;
   - comparação na seção 5.
 - [Relatório de m, k e τ](relatorio-m-k-tau.md): a janela de `τ` e a cadeia entre clientes.
 - [Relatório do dropout](relatorio-dropout.md) e D-055: o ganho dos clusters de 2+ e dos singletons.
-- Decisões ([decisoes.md](decisoes.md)): D-014 (o código segue os artigos), D-015 (limiares do CFL), D-046 (simulador da fusão) e D-057 (este documento).
+- Decisões ([decisoes.md](../decisoes.md)): D-014 (o código segue os artigos), D-015 (limiares do CFL), D-046 (simulador da fusão) e D-057 (este documento).
 
 ## 13. Smoke tests da versão dinâmica (H2)
 
-Rodados em 2026-11-12 com o `StoCFL-FCC+CFL-split.py` ([D-058](decisoes.md)), sem dropout e sem rótulos Dirichlet. O objetivo é ver se a divisão faz sentido com treino e se os clientes separados pelo CFL voltam a se juntar.
+Rodados em 2026-11-12 com o `StoCFL-FCC+CFL-split.py` ([D-058](../decisoes.md)), sem dropout e sem rótulos Dirichlet. O objetivo é ver se a divisão faz sentido com treino e se os clientes separados pelo CFL voltam a se juntar.
 
 ### 13.1 Montagem
 
@@ -466,9 +466,9 @@ Rodados em 2026-11-12 com o `StoCFL-FCC+CFL-split.py` ([D-058](decisoes.md)), se
 
 ### 13.2 Resultados
 
-Os gráficos, inclusive a evolução dos clusters de cada execução (clientes agrupados pelo StoCFL e separados pelo CFL), estavam no notebook `notebooks/divisao-cfl/grade-mnist.ipynb` até a D-067, que o passou para a grade Dirichlet da seção 15. A versão dos smoke tests está no histórico do git, e as cópias executadas foram apagadas (D-068); os dados continuam nos JSONs de `logs/` ([D-060](decisoes.md)).
+Os gráficos, inclusive a evolução dos clusters de cada execução (clientes agrupados pelo StoCFL e separados pelo CFL), estavam no notebook `notebooks/divisao-cfl/grade-mnist.ipynb` até a D-067, que o passou para a grade Dirichlet da seção 15. A versão dos smoke tests está no histórico do git, e as cópias executadas foram apagadas (D-068); os dados continuam nos JSONs de `logs/` ([D-060](../decisoes.md)).
 
-Acurácia = a do modelo do cluster de cada cliente no teste da rotação dele, média dos 40 clientes na última rodada (39), seed 0 / seed 1. Os resultados estão em `projetos/algoritmos/logs/resultados-divisao-cfl-smoke.json.gz` ([D-059](decisoes.md)).
+Acurácia = a do modelo do cluster de cada cliente no teste da rotação dele, média dos 40 clientes na última rodada (39), seed 0 / seed 1. Os resultados estão em `projetos/algoritmos/logs/resultados-divisao-cfl-smoke.json.gz` ([D-059](../decisoes.md)).
 
 | Cenário | Variante | Divisões aceitas (rodada) e cortes | As partes voltaram? | Partição final | Acurácia |
 |---|---|---|---|---|---|
@@ -540,7 +540,7 @@ Recalcular o `Ψ` no modelo global treinado **inverteu o sinal dos cossenos entr
 
 A explicação de cada cenário, nas duas partições, está em [cenarios-divisao-cfl.md](cenarios-divisao-cfl.md).
 
-Desde a [D-061](decisoes.md), o conjunto padrão de testes é o MNIST sem rotação com clientes non-IID, e os grupos vêm da distribuição de dados. Os smoke tests da seção 13 foram repetidos nesse conjunto, com o mesmo método e o notebook [notebooks/divisao-cfl/grade-mnist.ipynb](../projetos/algoritmos/notebooks/divisao-cfl/grade-mnist.ipynb) (`PARTICAO = "classes"`).
+Desde a [D-061](../decisoes.md), o conjunto padrão de testes é o MNIST sem rotação com clientes non-IID, e os grupos vêm da distribuição de dados. Os smoke tests da seção 13 foram repetidos nesse conjunto, com o mesmo método e o notebook [notebooks/divisao-cfl/grade-mnist.ipynb](../../projetos/algoritmos/notebooks/divisao-cfl/grade-mnist.ipynb) (`PARTICAO = "classes"`).
 
 ### 14.1 Montagem
 
@@ -579,7 +579,7 @@ Acurácia do modelo do cluster de cada cliente no teste do grupo dele, na rodada
 
 ## 15. Grade no MNIST com rótulos Dirichlet
 
-Executada de 2026-11-13 a 14 (D-064 a D-067): MNIST sem rotação com rótulos Dirichlet, `α` ∈ {0.5, 1.0}, `n = 240`, todos os clientes em toda rodada, `τ` ∈ {0.8, 0.84683}, seeds 0 a 4, 50 rodadas, as 4 variantes, `ε1 = 0.09`, `ε2 = 0.238` e `γ_max = 0.5`: 80 execuções. Aqui não há grupos reais: a referência é o gabarito Ward das proporções de classes (D-046), fraco (silhueta de 0,16 a 0,24, com 10 a 40 grupos). As métricas são a acurácia ponderada pela distribuição de rótulos do cluster (D-047) e o ARI contra esse gabarito, ambas na média das rodadas 40 a 49. Os gráficos estão no [notebooks/divisao-cfl/grade-mnist.ipynb](../projetos/algoritmos/notebooks/divisao-cfl/grade-mnist.ipynb), e os resultados em `projetos/algoritmos/logs/resultados-divisao-cfl-dirichlet.json.gz` (fora do git).
+Executada de 2026-11-13 a 14 (D-064 a D-067): MNIST sem rotação com rótulos Dirichlet, `α` ∈ {0.5, 1.0}, `n = 240`, todos os clientes em toda rodada, `τ` ∈ {0.8, 0.84683}, seeds 0 a 4, 50 rodadas, as 4 variantes, `ε1 = 0.09`, `ε2 = 0.238` e `γ_max = 0.5`: 80 execuções. Aqui não há grupos reais: a referência é o gabarito Ward das proporções de classes (D-046), fraco (silhueta de 0,16 a 0,24, com 10 a 40 grupos). As métricas são a acurácia ponderada pela distribuição de rótulos do cluster (D-047) e o ARI contra esse gabarito, ambas na média das rodadas 40 a 49. Os gráficos estão no [notebooks/divisao-cfl/grade-mnist.ipynb](../../projetos/algoritmos/notebooks/divisao-cfl/grade-mnist.ipynb), e os resultados em `projetos/algoritmos/logs/resultados-divisao-cfl-dirichlet.json.gz` (fora do git).
 
 Médias das 5 seeds. Entre parênteses, a diferença para o `nosplit` e em quantas seeds a variante ficou acima:
 

@@ -2550,3 +2550,29 @@ Para cada decisão, a entrada segue este modelo:
   - Salvar em `logs/`, fora do git: descartada pelo usuário, que quer os gráficos no repositório. O total é de cerca de 5,7 MB, entre SVG e CSV.
   - `uv add` ou `uv sync`: descartados; sincronizariam o `.venv` e trocariam o torch `cu132` (ver Decisão).
   - kaleido 1.5.1: não escolhido; a 1.5.2 é a mais nova e já passou das duas semanas.
+
+## D-140: Organização de `docs/` por tipo de documento
+
+- **Data:** 2026-12-05
+- **Decidido por:** o usuário pediu "da uma organizada no projeto, docs/ por exemplo ta cheio de coisa e ta impossível de se achar". Como o pedido é de estrutura de arquivos, Claude perguntou (política 4) e o usuário escolheu, nas quatro perguntas: agrupar **por tipo** (recomendado); mexer **só em `docs/`** nesta rodada (recomendado); **deixar `figuras/` no lugar** (recomendado); **manter os links antigos** nas decisões, com uma tabela de caminhos antigos (recomendado). Claude decidiu os nomes das pastas, o lugar das duas páginas HTML (ambas em `paginas/`, por serem fontes de página publicada) e como tratar o notebook `memoria-d121` (abaixo).
+- **Situação:** vigente. Cumpre a parte de `docs/` do pedido de 2026-11-23 registrado no [backlog](backlog.md). Não cumpre a divisão do `guia.md` nem a organização de `projetos/`, que continuam no backlog.
+- **Contexto:** `docs/` tinha 19 itens soltos no topo (2 artigos em PDF, o guia, as decisões, o backlog, 2 páginas HTML, 2 planos já implementados, relatórios, uma hipótese, um guia operacional e as pastas de resultados e figuras), sem nada que indicasse o tipo nem a situação de cada um. `CLAUDE.md` cita `guia.md`, `decisoes.md`, `maquinas.html`, `resultados/` e `figuras/` pelo caminho, e 20 registros citam os arquivos movidos.
+- **Decisão:**
+  - **Pastas:** `artigos/` (os 2 PDFs), `estudos/` (os 6 relatórios, hipótese e explicações dos estudos), `planos/` (os 2 planos de dropout, já implementados), `operacao/` (`simulacao-d128.md`), `paginas/` (as 2 fontes HTML).
+  - **No topo ficam:** `guia.md`, `decisoes.md` e `backlog.md` (que `CLAUDE.md` cita), o `README.md` (índice), `resultados/` e `figuras/` (o notebook `memoria-d121` grava em `figuras/`).
+  - **Movimento:** `git mv`, para o histórico de cada arquivo ser mantido.
+  - **Links:** os caminhos relativos e os `docs/<arquivo>` citados no texto foram reescritos em todo o repositório, exceto neste registro e no `docs/README.md`, que foi reescrito à mão. A verificação conferiu que os links relativos dos arquivos alterados apontam para arquivos que existem, exceto os links antigos dentro deste `decisoes.md` (de propósito, ver abaixo) e os que já estavam quebrados antes (listados abaixo).
+  - **Registros antigos:** o texto das decisões anteriores não foi reescrito, porque é histórico. O `docs/README.md` tem uma tabela de caminhos antigos para quem seguir um link antigo.
+  - **Índice:** `docs/README.md` reescrito por tipo, com "Comece por aqui", as descrições de cada arquivo (sem perda de conteúdo) e a tabela de caminhos antigos.
+  - **Guia e CLAUDE.md:** a árvore de `docs/` na seção 1 do guia e a linha de `docs/` na seção de estrutura do `CLAUDE.md` foram atualizadas. O backlog marca o `docs/` como feito.
+  - **Notebook `memoria-d121.ipynb` (alterações não commitadas do usuário):** só a troca do caminho do dicionário (`docs/dicionario-metricas-d121.md` → `docs/estudos/…`, 5 ocorrências) foi stageada, sobre a versão do `HEAD`. As alterações do usuário nele (que incluem as saídas de uma execução) **ficaram fora do commit**, sem nenhuma mudança. A cópia executada versionada (`notebooks/executados/`, D-130) recebeu a mesma troca de caminho, por ser texto de link.
+  - **Pendente, fora desta decisão:** a divisão do `guia.md` (1.478 linhas) e a organização de `projetos/`.
+  - **Já quebrados antes desta decisão** (não tocados): `datasets/README.md` (link `femnist/README.md`); `notebooks/clusterizacao-ao-longo-do-tempo.ipynb` (link `../diagrama-atividades-stocfl.md`, que deveria ser `../../StoCFL/diagrama-atividades-stocfl.md`); e nos registros, `../projetos/StoCFL/teste-divisao-cfl*.ipynb` e `implementar/plano-isodata-fl/…`.
+- **Alternativas consideradas:**
+  - Agrupar por tema (`dropout/`, `divisão CFL/`, `memória D121/`, `máquinas/`), com os tipos misturados dentro de cada tema: descartada pelo usuário; a escolha foi por tipo.
+  - Só arquivar o concluído em `arquivo/`, sem mudar o resto: descartada pelo usuário; o topo continuaria misturado.
+  - Dividir o `guia.md` nesta rodada: descartada pelo usuário; continua no backlog, porque muda a forma como `CLAUDE.md` o cita.
+  - Organizar também `projetos/` nesta rodada: descartada pelo usuário; afeta caminhos de notebooks e scripts.
+  - Mover `figuras/` para outra pasta e ajustar o notebook: descartada pelo usuário; o notebook tinha alterações não commitadas.
+  - Reescrever os links dentro de `decisoes.md`: descartada pelo usuário; o registro é histórico, e a tabela de caminhos antigos resolve a leitura.
+  - Commitar o notebook inteiro com a troca do link: descartada; levaria junto as alterações do usuário, que não foram pedidas para commit (política 6).

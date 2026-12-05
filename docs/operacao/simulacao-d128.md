@@ -40,7 +40,7 @@ As outras 25 simulações do `dsl`/`bsl` do CIFAR-10 ficam com o `lr` da D-127. 
 | esdras (RTX 2070 SUPER) | `esdras@10.126.1.150` | 3 jobs | a mais lenta; tem 14 das 24 simulações |
 | gercomiot (RTX 5060 Ti) | `luiz@10.126.1.169` | 6 jobs (14.500 MiB) | liberada pelo usuário para monopolizar; já esteve limitada a 1 job por causa de um processo de outro usuário (`prinako`) na GPU |
 
-O plano está em `plano.json` (job → máquina); `plano-original.json` guarda o anterior, e o campo `trocas` do `plano.json` lista os 32 jobs do Monte Carlo movidos da gercomiot para a local e a esdras (usuário aprovou). **Não mude o plano sem perguntar.** Ambiente (GPU, driver, versões): [maquinas.html](maquinas.html).
+O plano está em `plano.json` (job → máquina); `plano-original.json` guarda o anterior, e o campo `trocas` do `plano.json` lista os 32 jobs do Monte Carlo movidos da gercomiot para a local e a esdras (usuário aprovou). **Não mude o plano sem perguntar.** Ambiente (GPU, driver, versões): [maquinas.html](../paginas/maquinas.html).
 
 ## 3. Estado: concluída
 
@@ -94,7 +94,7 @@ Estados de um job no registro: `rodando`, `ok`, `repetir`, `falhou`, `oom` (esto
 
 1. **Feito (2026-12-04).** Ler `relatorio-lr2.txt` e `conferir-lr2.txt` (a conferência deve dar 0 erros e partição igual à original nas 24 simulações). Veja **quantas ainda divergiram** e se o par escolhido está na borda do intervalo.
 2. **Feito (2026-12-04, D-129).** **Notebook:** reexecutar `notebooks/clusterizacao/memoria-d121.ipynb`. A seção final do benchmark (D-129) lê `resultados-cifar-lr-d128.json.gz` sozinha e troca as 24 simulações; depois, refazer a leitura do CIFAR-10 nessa seção (hoje ela diz que a acurácia do `dsl`/`bsl` do CIFAR-10 espera a D-128). Versione o notebook sem saídas e guarde a cópia executada em `logs/notebooks-executados/`.
-3. **Feito (2026-12-04).** Atualizar a documentação (guia, `decisoes.md`, [artigo-memoria-d121.md](artigo-memoria-d121.md), que ganhou a seção 6.5 com a comparação).
+3. **Feito (2026-12-04).** Atualizar a documentação (guia, `decisoes.md`, [artigo-memoria-d121.md](../estudos/artigo-memoria-d121.md), que ganhou a seção 6.5 com a comparação).
 4. **Falta. Apagar os logs (política 7), só com o usuário:** liste antes os caminhos e confira que cada um consta no JSON. Candidatos: `orquestracao-dir/memoria/pastas` (D-121, ~29 GB), `memoria-controle/pastas` (D-124, ~28 GB), `memoria-lr/pastas` (D-127, ~2,9 GB), `memoria-lr2/pastas` (D-128), as pastas `remotas`, as cópias nas máquinas remotas e os arquivos das pastas `-teste`. Não apague `datasets/` nem os JSONs.
 5. Commits atômicos, em português; **nada de `git push`** sem pedido (há vários commits locais ainda sem push).
 
@@ -102,16 +102,16 @@ Estados de um job no registro: `rodando`, `ok`, `repetir`, `falhou`, `oom` (esto
 
 | O quê | Onde |
 |---|---|
-| Decisões e o que deu errado, em ordem | [decisoes.md](decisoes.md): D-121 (memória limitada), D-124 (controles), D-127 (divergência e re-simulação), D-128 (esta rodada, com as trocas de máquina e as quedas), D-129 (notebook do benchmark) |
-| Artigo sobre a D-121 | [artigo-memoria-d121.md](artigo-memoria-d121.md) |
-| Métricas (o que cada uma mede e o sentido de "melhor") | [dicionario-metricas-d121.md](dicionario-metricas-d121.md) |
+| Decisões e o que deu errado, em ordem | [decisoes.md](../decisoes.md): D-121 (memória limitada), D-124 (controles), D-127 (divergência e re-simulação), D-128 (esta rodada, com as trocas de máquina e as quedas), D-129 (notebook do benchmark) |
+| Artigo sobre a D-121 | [artigo-memoria-d121.md](../estudos/artigo-memoria-d121.md) |
+| Métricas (o que cada uma mede e o sentido de "melhor") | [dicionario-metricas-d121.md](../estudos/dicionario-metricas-d121.md) |
 | Notebook | `projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb` (README em `notebooks/README.md`) |
 | JSONs de resultado (em `projetos/algoritmos/logs/`) | `resultados-memoria-d121.json.gz` (D-121), `resultados-controle-d121.json.gz` (D-124), `resultados-cifar-lr-d127.json.gz` (D-127), `resultados-cifar-lr-d128.json.gz` (D-128, quando existir) |
-| Máquinas | [maquinas.html](maquinas.html) |
+| Máquinas | [maquinas.html](../paginas/maquinas.html) |
 
 ## 8. O que não fazer
 
 - Não faça `git push`, não reescreva o histórico e não apague logs sem listar os caminhos e perguntar.
 - Não mexa no processo de outro usuário nas GPUs (a gercomiot já teve um).
 - Não mude o plano de máquinas nem o par escolhido sem perguntar (política 9; o par é escolhido pelas regras acima).
-- Decisões vão para [decisoes.md](decisoes.md) na hora, e as perguntas ao usuário seguem o `CLAUDE.md` da raiz.
+- Decisões vão para [decisoes.md](../decisoes.md) na hora, e as perguntas ao usuário seguem o `CLAUDE.md` da raiz.

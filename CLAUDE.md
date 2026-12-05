@@ -92,12 +92,12 @@ Uma simulação distribuída por várias máquinas tem de dar o mesmo resultado 
 - **Máquina fixa por job:** antes de rodar, cada job recebe uma máquina, por uma regra determinística (por exemplo, por seed ou por uma lista), e não pela ordem em que as máquinas ficam livres. A máquina é registrada com o resultado, no registro do orquestrador e no JSON (política 7).
 - **Repetir na mesma máquina:** para repetir ou retomar um job, rode-o na máquina registrada, com o mesmo ambiente.
 - **Substituta fixa:** se o job não couber na máquina, por exemplo por falta de memória, ele vai para uma máquina substituta também definida antes e registrada, sem novas tentativas na primeira.
-- **Ambiente registrado:** a GPU, o driver e as versões do Python e do torch de cada máquina ficam na página [Máquinas das simulações](https://claude.ai/artifact/VVMQLAijEnj9ekFLEXnvJJ), cuja fonte é [docs/maquinas.html](docs/maquinas.html). Atualize a página e a fonte quando uma máquina entrar, sair ou mudar de ambiente.
+- **Ambiente registrado:** a GPU, o driver e as versões do Python e do torch de cada máquina ficam na página [Máquinas das simulações](https://claude.ai/artifact/VVMQLAijEnj9ekFLEXnvJJ), cuja fonte é [docs/paginas/maquinas.html](docs/paginas/maquinas.html). Atualize a página e a fonte quando uma máquina entrar, sair ou mudar de ambiente.
 
 ## Estrutura de referência
 
-- `docs/`: artigos (PDF) e o guia técnico `guia.md`.
-- `docs/maquinas.html`: fonte da página das máquinas das simulações (política 9).
+- `docs/`: índice em `docs/README.md`. O guia técnico (`guia.md`), as decisões (`decisoes.md`) e o backlog ficam no topo; os artigos (PDF), os estudos, os planos, a operação e as páginas HTML ficam em subpastas por tipo (D-140).
+- `docs/paginas/maquinas.html`: fonte da página das máquinas das simulações (política 9).
 - `docs/resultados/`: resultados antigos das simulações em JSON compactado. Desde a D-054, os JSONs novos ficam só em `logs/` do subprojeto (política 7).
 - `projetos/clustered-federated-learning/`: CFL (notebook Jupyter).
 - `projetos/StoCFL/`: StoCFL, CFL e StoCFL + CFL tardio (pacote `stocfl/` e `pipelines/executar_pipeline.py --cenario ...`, FedLab), com os diagramas do StoCFL e os testes (D-103).

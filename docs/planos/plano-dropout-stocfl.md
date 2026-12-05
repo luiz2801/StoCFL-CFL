@@ -1,9 +1,9 @@
 # Plano: dropout com retorno no StoCFL
 
-> **Nomes antigos (D-103).** Os arquivos, funções e flags citados aqui são os de antes da reorganização (`StoCFL-FCC+CFL.py`, `StoCFL-FCC+CFL-split.py`, `trainer.py`, `functional.py`, `availability.py`...). O código vive hoje em `projetos/StoCFL/`, com o pipeline `pipelines/executar_pipeline.py --cenario stocfl | cfl | stocfl_cfl_tardio`, e o [mapa dos nomes](../projetos/StoCFL/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz cada um. O texto abaixo é o registro da época e não foi reescrito.
+> **Nomes antigos (D-103).** Os arquivos, funções e flags citados aqui são os de antes da reorganização (`StoCFL-FCC+CFL.py`, `StoCFL-FCC+CFL-split.py`, `trainer.py`, `functional.py`, `availability.py`...). O código vive hoje em `projetos/StoCFL/`, com o pipeline `pipelines/executar_pipeline.py --cenario stocfl | cfl | stocfl_cfl_tardio`, e o [mapa dos nomes](../../projetos/StoCFL/README.md#mapa-dos-nomes-antigos-para-os-novos-d-103) traduz cada um. O texto abaixo é o registro da época e não foi reescrito.
 
-- **Situação:** plano com as decisões tomadas ([D-032](decisoes.md)). **Passos 1 a 4 da seção 6 implementados em 2026-11-09** (baseline, `availability.py` com os testes, a integração no `StoCFL-FCC+CFL.py` e o notebook `notebooks/dropout/clusterizacao.ipynb`, com os testes I1 a I5 da seção 8 verificados em execuções pequenas; detalhes em [D-033, D-034 e D-035](decisoes.md) e no [guia](guia.md), 4.11). A grade completa do notebook (120 execuções) foi executada em 2026-11-09 ([D-037](decisoes.md)), primeira parte do passo 6. Falta o passo 5 (os outros dois scripts). O relatório das execuções, que cobre também a grade com treino, foi escrito em 2026-11-12: [relatorio-dropout.md](relatorio-dropout.md) ([D-056](decisoes.md)). A simulação com treino (`--train 1`) está planejada em [plano-dropout-treino-stocfl.md](plano-dropout-treino-stocfl.md) ([D-043](decisoes.md)).
-- **Números de linha:** os do `StoCFL-FCC+CFL.py` neste documento são os do código **antes** da implementação (commit `ebb6390`). Para as linhas atuais, veja o [guia](guia.md), 4.4.
+- **Situação:** plano com as decisões tomadas ([D-032](../decisoes.md)). **Passos 1 a 4 da seção 6 implementados em 2026-11-09** (baseline, `availability.py` com os testes, a integração no `StoCFL-FCC+CFL.py` e o notebook `notebooks/dropout/clusterizacao.ipynb`, com os testes I1 a I5 da seção 8 verificados em execuções pequenas; detalhes em [D-033, D-034 e D-035](../decisoes.md) e no [guia](../guia.md), 4.11). A grade completa do notebook (120 execuções) foi executada em 2026-11-09 ([D-037](../decisoes.md)), primeira parte do passo 6. Falta o passo 5 (os outros dois scripts). O relatório das execuções, que cobre também a grade com treino, foi escrito em 2026-11-12: [relatorio-dropout.md](../estudos/relatorio-dropout.md) ([D-056](../decisoes.md)). A simulação com treino (`--train 1`) está planejada em [plano-dropout-treino-stocfl.md](plano-dropout-treino-stocfl.md) ([D-043](../decisoes.md)).
+- **Números de linha:** os do `StoCFL-FCC+CFL.py` neste documento são os do código **antes** da implementação (commit `ebb6390`). Para as linhas atuais, veja o [guia](../guia.md), 4.4.
 - **Branch:** `dropout-stocfl` (a partir de `main`, em 2026-11-09).
 - **Fontes:** o artigo do MimiC (Sun, Mao e Zhang, *IEEE TMC*, 2024; arXiv:2306.12212; o clone `mimic_codes/` foi apagado do repositório na D-103) e o código do StoCFL lido em 2026-11-09 (`StoCFL-FCC+CFL.py`, `trainer.py`, `functional.py`).
 
@@ -56,7 +56,7 @@ O retorno é barato porque o StoCFL não guarda estado por cliente. Cada ponto a
 
 ## 4. Decisões
 
-Respostas do usuário em 2026-11-09, registradas em [D-032](decisoes.md).
+Respostas do usuário em 2026-11-09, registradas em [D-032](../decisoes.md).
 
 | # | Pergunta | Decisão |
 |---|---|---|
@@ -144,9 +144,9 @@ Cada etapa é um commit atômico (política 6), com a documentação e o registr
 1. **Baseline (antes de editar o script).** Rodar `StoCFL-FCC+CFL.py` na `main` com uma configuração pequena e a mesma seed, e guardar fora do repositório o `cluster.pkl`, o `psi.pkl` e as linhas `client id this round`. É a referência do teste I1. Exemplo: `--n 40 --k 4 --dataset mnist --com_round 6 --num_per_round 8 --train 0 --seed 0 --process 1` (cria `datasets/rotated_mnist_40_0/`, ignorado pelo git).
 2. **Módulo `availability.py` e testes unitários** (`tests/test_availability.py`). Commit: módulo, testes e a linha nova em 4.8 do guia.
 3. **Integração no `StoCFL-FCC+CFL.py`**: flags, `self.availability`, o sorteio entre os disponíveis, a rodada vazia, as linhas de log, `availability.pkl` e o nome da pasta. Commit: código e a documentação da seção 7.
-4. **Notebook `notebooks/dropout/clusterizacao.ipynb`**, sem saídas de execução no commit. Reaproveita as funções de métricas do `notebooks/fracao-clientes.ipynb` (copiadas, sem editar o original) e compara execuções com e sem `drop` em várias seeds (seção 9). **Feito em 2026-11-09** ([D-035](decisoes.md)), com uma grade diferente da sugerida na seção 9. O smoke test foi executado no mesmo dia e a grade completa depois, a pedido do usuário ([D-037](decisoes.md)).
+4. **Notebook `notebooks/dropout/clusterizacao.ipynb`**, sem saídas de execução no commit. Reaproveita as funções de métricas do `notebooks/fracao-clientes.ipynb` (copiadas, sem editar o original) e compara execuções com e sem `drop` em várias seeds (seção 9). **Feito em 2026-11-09** ([D-035](../decisoes.md)), com uma grade diferente da sugerida na seção 9. O smoke test foi executado no mesmo dia e a grade completa depois, a pedido do usuário ([D-037](../decisoes.md)).
 5. **Outros scripts**, depois de confirmado: o mesmo bloco em `StoCFL-FCC.py` (linha 57) e `StoCFL-FEMNIST.py` (linha 56), só com a lei por cliente.
-6. **Execuções e relatório**, como tarefa separada, depois da implementação. **Execuções feitas em 2026-11-09** (a grade do notebook, [D-037](decisoes.md); resultados no [guia](guia.md), 4.11); relatório em [relatorio-dropout.md](relatorio-dropout.md), escrito em 2026-11-12 ([D-056](decisoes.md)).
+6. **Execuções e relatório**, como tarefa separada, depois da implementação. **Execuções feitas em 2026-11-09** (a grade do notebook, [D-037](../decisoes.md); resultados no [guia](../guia.md), 4.11); relatório em [relatorio-dropout.md](../estudos/relatorio-dropout.md), escrito em 2026-11-12 ([D-056](../decisoes.md)).
 
 ## 7. Documentação a atualizar na implementação
 
@@ -154,12 +154,12 @@ Política 2 do `CLAUDE.md`: a documentação muda no mesmo commit do código.
 
 | Arquivo | O que muda |
 |---|---|
-| [guia.md](guia.md) | 4.1 (a participação parcial passa a ter indisponibilidade opcional), 4.2 (o `StoCFL-FCC+CFL.py` tem `--drop`, os outros dois ainda não), 4.3 (grafo de chamadas: `availability.step()`), 4.4 e 4.5 (sorteio entre os disponíveis), 4.8 (módulo novo), 4.9 (tabela de variáveis: as duas flags), 4.10 (`availability.pkl` e a linha `unavailable`), 4.11 (como rodar) e 4.16 (mapa artigo ↔ código: o StoCFL do artigo não trata dropout; o MimiC é a origem da ideia) |
-| [diagrama-atividades-stocfl.md](../projetos/StoCFL/diagrama-atividades-stocfl.md) | Antes de `S1`, o passo "aplicar disponibilidade" e o sorteio de `num_per_round` entre os disponíveis, com a saída da rodada vazia que pula o treino. Conferir a sintaxe Mermaid depois de editar. |
-| [diagrama-sequencia-stocfl.md](../projetos/StoCFL/diagrama-sequencia-stocfl.md) | Uma mensagem `S->>S: availability.step()` antes do sorteio. Conferir a sintaxe. |
-| [README do StoCFL](../projetos/StoCFL/README.md) | Exemplo de comando com `--drop` e a seção de testes com o notebook novo |
-| [README de docs/](README.md) | Já aponta para este plano |
-| [decisoes.md](decisoes.md) | Uma entrada para cada decisão nova durante a implementação |
+| [guia.md](../guia.md) | 4.1 (a participação parcial passa a ter indisponibilidade opcional), 4.2 (o `StoCFL-FCC+CFL.py` tem `--drop`, os outros dois ainda não), 4.3 (grafo de chamadas: `availability.step()`), 4.4 e 4.5 (sorteio entre os disponíveis), 4.8 (módulo novo), 4.9 (tabela de variáveis: as duas flags), 4.10 (`availability.pkl` e a linha `unavailable`), 4.11 (como rodar) e 4.16 (mapa artigo ↔ código: o StoCFL do artigo não trata dropout; o MimiC é a origem da ideia) |
+| [diagrama-atividades-stocfl.md](../../projetos/StoCFL/diagrama-atividades-stocfl.md) | Antes de `S1`, o passo "aplicar disponibilidade" e o sorteio de `num_per_round` entre os disponíveis, com a saída da rodada vazia que pula o treino. Conferir a sintaxe Mermaid depois de editar. |
+| [diagrama-sequencia-stocfl.md](../../projetos/StoCFL/diagrama-sequencia-stocfl.md) | Uma mensagem `S->>S: availability.step()` antes do sorteio. Conferir a sintaxe. |
+| [README do StoCFL](../../projetos/StoCFL/README.md) | Exemplo de comando com `--drop` e a seção de testes com o notebook novo |
+| [README de docs/](../README.md) | Já aponta para este plano |
+| [decisoes.md](../decisoes.md) | Uma entrada para cada decisão nova durante a implementação |
 
 ## 8. Plano de verificação
 
@@ -193,7 +193,7 @@ Os testes unitários usam `unittest` (o `pytest` não está no `.venv`). A parti
 
 - **Alterações que não são deste plano:** `docs/clusterizacao-ao-longo-do-tempo.ipynb`, `projetos/algoritmos/teste-fracao-clientes.ipynb`, `projetos/algoritmos/teste-fracao-clientes copy.ipynb` e `mimic_codes/` **não** fazem parte deste plano; estavam sem commit durante a implementação e entraram no commit `4c153d5`, do usuário, em 2026-11-11. Adicione arquivos ao commit por nome.
 - **Licença:** o clone do MimiC (`mimic_codes/`, apagado na D-103) não tinha arquivo de licença. O processo da seção 5 é novo e foi escrito a partir do artigo, sem copiar o código do MimiC.
-- **Várias seeds:** sem pareamento (seção 2), uma só seed não separa o efeito do `drop` do ruído do sorteio. Cada seed gera uma nova partição dos dados (~750 MB), então planeje o disco. Os valores sugeridos para a grade, a confirmar na tarefa do relatório: `m` = 100%, 50% e 10%, `d` = 0,1 e 0,2, `L_max` = 10, `n = 240`, 50 rodadas, `τ = 0,9`, comparando com execuções sem `drop` da mesma seed. **Para o notebook, o usuário escolheu outra grade ([D-035](decisoes.md)):** `m` = 100% e 50%, `d` = 0,05 e 0,1, `L_max` = 10, `k` = 8 e 16, `n = 240`, 50 rodadas, `τ = 0,75`, 10 seeds.
+- **Várias seeds:** sem pareamento (seção 2), uma só seed não separa o efeito do `drop` do ruído do sorteio. Cada seed gera uma nova partição dos dados (~750 MB), então planeje o disco. Os valores sugeridos para a grade, a confirmar na tarefa do relatório: `m` = 100%, 50% e 10%, `d` = 0,1 e 0,2, `L_max` = 10, `n = 240`, 50 rodadas, `τ = 0,9`, comparando com execuções sem `drop` da mesma seed. **Para o notebook, o usuário escolheu outra grade ([D-035](../decisoes.md)):** `m` = 100% e 50%, `d` = 0,05 e 0,1, `L_max` = 10, `k` = 8 e 16, `n = 240`, 50 rodadas, `τ = 0,75`, 10 seeds.
 - **Três cópias do servidor:** ao replicar nos outros scripts, aplicar o mesmo bloco da seção 5.3 e as mesmas flags. O módulo `availability.py` é único. Até lá, o guia (4.2) documenta que só o `StoCFL-FCC+CFL.py` tem `--drop`, como já acontece com o `--k` (D-029).
 - **Disco:** cada execução grava `psi.pkl` (~1,6 GB com 240 clientes) a cada rodada, e cada combinação de parâmetros repete esse custo.
 - **Início da execução:** todos começam disponíveis, então as primeiras rodadas têm disponibilidade acima de `a`.
