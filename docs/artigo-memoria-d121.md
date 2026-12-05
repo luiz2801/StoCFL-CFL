@@ -143,7 +143,7 @@ As 21.128 execuções rodaram em duas máquinas (uma RTX A4000 e uma RTX 2070 SU
 
 ## 6. Resultados
 
-> **Aviso (atualizado em 4 de dezembro de 2026).** A acurácia do **CIFAR** nas seções 6.1 a 6.3 é a da simulação original, com `lr` ≈ 0,14, e a do **CIFAR-100** é afetada por divergência do treino: em 43 das 96 simulações do CIFAR-100, a perda virou `NaN` antes da rodada 50, e o modelo piorou. As métricas de clusterização não dependem do treino e continuam válidas. O CIFAR foi re-simulado com outro `lr`, sem divergência (D-127 e D-128), e a acurácia dessa re-simulação é a da seção 6.5.
+> **Aviso (atualizado em 4 de dezembro de 2026).** A acurácia do **CIFAR** nas seções 6.1 a 6.3 é a da simulação original, com `lr` ≈ 0,14, e a do **CIFAR-100** é afetada por divergência do treino: em 43 das 96 simulações do CIFAR-100, a perda virou `NaN` antes da rodada 50, e o modelo piorou. As métricas de clusterização não dependem do treino e continuam válidas. O CIFAR foi re-simulado com outro `lr`, sem divergência (D-127 e D-128), e a acurácia dessa re-simulação é a da seção 6.5. O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) usa no CIFAR-100, em todas as seções, a acurácia, a precisão, o F1 e o modelo global dessa re-simulação, e não os das seções 6.1 a 6.3 (D-138).
 
 ### 6.1 Grupos de classes
 
@@ -270,7 +270,7 @@ O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) 
 | Nome | O que é |
 |---|---|
 | `D` | O conteúdo do JSON: parâmetros, `τ` e pares sorteados, escolhas, partições, gabaritos e execuções (o notebook só usa as da fase 3). |
-| `FIN` | Uma linha por execução da fase 3 (208): as métricas finais, a nota (`acc`, `prec`, `f1`), o `lr`, as épocas e o `τ`. Também `acc_g`, a acurácia do modelo global no teste completo na rodada 50 (D-136). |
+| `FIN` | Uma linha por execução da fase 3 (208): as métricas finais, a nota (`acc`, `prec`, `f1`), o `lr`, as épocas e o `τ`. Também `acc_g`, a acurácia do modelo global no teste completo na rodada 50 (D-136). No CIFAR-100, as métricas de treino (`acc`, `prec`, `f1`, `lr`) são as do `dcl` re-simulado na D-127 (D-138). |
 | `TAB_TAU` | O `τ` de cada configuração e modo do `Ψ`, lido de `FIN` (o mesmo nas 4 sementes). |
 | `CV` | Uma linha por execução e rodada da fase 3: o ARI, a acurácia ponderada e a do modelo global (`acc_g_r`) daquela rodada. |
 | `CVD` | Uma linha por execução do Dirichlet e rodada (48 × 50), nos dois modos do `Ψ`: as métricas de clusterização recalculadas da partição da rodada e do gabarito, a acurácia ponderada (D-134) e a do modelo global (D-136). |
@@ -284,7 +284,7 @@ O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) 
 3. **O gabarito do Dirichlet é fraco** (silhueta de 0,04 a 0,25). As métricas contra ele dependem de uma partição que é, ela mesma, uma escolha.
 4. **O par `lr`/épocas foi escolhido numa só semente e num só cenário** (Dirichlet `α = 0,5`) e aplicado a todas as montagens, inclusive os grupos de classes, onde pode não ser o melhor. E os pares escolhidos estão na borda do intervalo sorteado (seção 6.4).
 5. **A acurácia é mal comparável entre `q`**, porque `q` também muda o número de classes de cada cliente.
-6. **A acurácia do CIFAR-100 é baixa** (acurácia ponderada de 0,09 a 0,39), com modelos pequenos e 50 rodadas; as conclusões sobre o CIFAR-100 apoiam-se mais na clusterização que no aprendizado. O modelo global foi gravado, mas não foi analisado aqui, então não há comparação com o FedAvg ou com o modelo global. Além disso, o treino **divergiu** (perda `NaN`) em 43 das 96 simulações do CIFAR-100 (a partir da rodada 18), o que invalida a leitura da acurácia dessa base nas seções 6.1 a 6.3. A re-simulação da seção 6.5 não diverge (D-127).
+6. **A acurácia do CIFAR-100 é baixa** (acurácia ponderada de 0,09 a 0,39), com modelos pequenos e 50 rodadas; as conclusões sobre o CIFAR-100 apoiam-se mais na clusterização que no aprendizado. O modelo global foi gravado e está no notebook (D-136), mas não foi analisado neste texto, então não há comparação com o FedAvg ou com o modelo global. Além disso, o treino **divergiu** (perda `NaN`) em 43 das 96 simulações do CIFAR-100 (a partir da rodada 18), o que invalida a leitura da acurácia dessa base nas seções 6.1 a 6.3. A re-simulação da seção 6.5 não diverge (D-127).
 7. **Um tamanho de cliente, uma memória.** Só se estudou 520 KiB com metade para as imagens, `n = 100` e tamanhos de 50 a 400 nos grupos. Outros tamanhos e outros orçamentos podem dar outro resultado.
 8. **A explicação do `Ψ amostra` pior no CIFAR é uma hipótese**, não um resultado testado.
 
