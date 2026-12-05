@@ -253,13 +253,13 @@ O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) 
 |---|---|---|
 | Tamanhos dos clientes e o limite | Histogramas de `n_i` com o limite de memória marcado. | Onde o limite age. |
 | Os `τ` usados | Tabela do `τ` de cada configuração e modo do `Ψ`. | Consulta. |
-| A clusterização na rodada 50: métricas por `q` | Oito painéis (ARI, homogeneidade, completude, pares juntos, pares separados, fragmentação, nº de clusters e acurácia), com média e desvio das 4 sementes. | 1 e 2. |
+| A clusterização na rodada 50: métricas por `q` | Nove painéis (ARI, homogeneidade, completude, pares juntos, pares separados, fragmentação, nº de clusters, acurácia ponderada e acurácia do modelo global no teste completo), com média e desvio das 4 sementes (D-136). | 1 e 2. |
 | `Ψ` inteiro × amostra | Dispersão do ARI de um modo contra o outro e as 8 maiores perdas. | 3. |
 | Medida V: `Ψ` inteiro × amostra | Medida V por `q` em cada montagem de grupos e por `α` no Dirichlet, com os dois modos do `Ψ` lado a lado, e as 8 maiores perdas do `Ψ` amostra. | 3. |
 | Dirichlet | Barras das métricas por base e `α`. | 4. |
-| Ao longo das rodadas | ARI e acurácia a cada rodada e, no Dirichlet, as sete métricas das barras rodada a rodada (uma figura por base, com os dois `α` e os dois modos do `Ψ`), recalculadas das partições. | Quando o agrupamento se estabiliza (no Dirichlet, até a rodada 4). |
+| Ao longo das rodadas | ARI, acurácia ponderada e acurácia do modelo global a cada rodada (uma figura para os grupos e outra para o Dirichlet) e, no Dirichlet, as oito métricas das barras rodada a rodada (uma figura por base, com os dois `α` e os dois modos do `Ψ`), recalculadas das partições. | Quando o agrupamento se estabiliza (no Dirichlet, até a rodada 4). |
 | Resumo | Tabela com todas as configurações. | Consulta. |
-| Benchmark (última seção) | As quatro condições (`bsl`, `dcl`, `dsl`, `bcl`) por `q`, o Dirichlet (`dcl` × `dsl`), a acurácia por rodada e a tabela do custo de cada condição contra o `bsl` (seção 6.5). | Quanto o limite de memória e o desbalanceamento custam. |
+| Benchmark (última seção) | As quatro condições (`bsl`, `dcl`, `dsl`, `bcl`) por `q`, o Dirichlet (`dcl` × `dsl`), a acurácia por rodada e a tabela do custo de cada condição contra o `bsl` (seção 6.5), com a acurácia ponderada e a do modelo global (D-136). | Quanto o limite de memória e o desbalanceamento custam. |
 
 **Parâmetros do notebook.** `JSON` é o nome do arquivo em `logs/`; `ROUNDS_NOTA` são as rodadas em que a acurácia, a precisão e o F1 foram gravados (10, 20, 30, 40 e 50).
 
@@ -270,10 +270,11 @@ O [notebook](../projetos/algoritmos/notebooks/clusterizacao/memoria-d121.ipynb) 
 | Nome | O que é |
 |---|---|
 | `D` | O conteúdo do JSON: parâmetros, `τ` e pares sorteados, escolhas, partições, gabaritos e execuções (o notebook só usa as da fase 3). |
-| `FIN` | Uma linha por execução da fase 3 (208): as métricas finais, a nota (`acc`, `prec`, `f1`), o `lr`, as épocas e o `τ`. |
+| `FIN` | Uma linha por execução da fase 3 (208): as métricas finais, a nota (`acc`, `prec`, `f1`), o `lr`, as épocas e o `τ`. Também `acc_g`, a acurácia do modelo global no teste completo na rodada 50 (D-136). |
 | `TAB_TAU` | O `τ` de cada configuração e modo do `Ψ`, lido de `FIN` (o mesmo nas 4 sementes). |
-| `CV` | Uma linha por execução e rodada da fase 3: o ARI e a acurácia daquela rodada. |
-| `CVD` | Uma linha por execução do Dirichlet e rodada (48 × 50), nos dois modos do `Ψ`: as métricas de clusterização recalculadas da partição da rodada e do gabarito, e a acurácia ponderada (D-134). |
+| `CV` | Uma linha por execução e rodada da fase 3: o ARI, a acurácia ponderada e a do modelo global (`acc_g_r`) daquela rodada. |
+| `CVD` | Uma linha por execução do Dirichlet e rodada (48 × 50), nos dois modos do `Ψ`: as métricas de clusterização recalculadas da partição da rodada e do gabarito, a acurácia ponderada (D-134) e a do modelo global (D-136). |
+| `ACC_G` | A acurácia do modelo global no teste completo, rodada a rodada, por execução (208 × 50); no CIFAR-100, do `dcl` re-simulado na D-127 (D-136). |
 | `LIMITE` | Imagens que cabem na memória, por base (339, 86 e 86). |
 
 ## 8. Limitações e ameaças à validade

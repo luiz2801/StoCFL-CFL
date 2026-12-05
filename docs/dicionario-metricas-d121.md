@@ -28,6 +28,7 @@ Todas as métricas de clusterização comparam a partição do StoCFL **com o ga
 | Acurácia ponderada | 0 a 1 | ↑ | 1 | O modelo do cluster erra as classes do cliente. |
 | Precisão ponderada | 0 a 1 | ↑ | 1 | Idem, com o custo dos falsos positivos. |
 | F1 ponderado | 0 a 1 | ↑ | 1 | Idem, equilibrando acerto e precisão. |
+| Acurácia do modelo global | 0 a 1 | ↑ | 1 | O modelo único (FedAvg de todos os clientes) erra no teste completo. |
 | Desvio entre as seeds | ≥ 0 | ↓ | 0 | O resultado depende da seed. |
 | Δ ARI (`Ψ amostra` − `Ψ inteiro`) | −1 a 1 | ↑ | ≥ 0 | O `Ψ` da amostra é pior que o inteiro. |
 
@@ -106,6 +107,13 @@ Nenhuma métrica sozinha basta: os dois extremos errados têm algum 1 (o ARI e a
 
 - **Referência de acaso:** um modelo que chuta tem acurácia perto de `1 / nº de classes` (0,1 no MNIST e no CIFAR-10, 0,01 no CIFAR-100). Uma acurácia baixa no CIFAR-100 (0,11 com 4 grupos e `q` = 0,9) mostra que a tarefa é difícil (100 classes e 86 imagens por rodada), e não que o modelo falhou.
 - **A acurácia não mede a clusterização.** No MNIST com `q` = 0,9, o ARI é 0,34 e a acurácia ponderada é 0,95, porque o MNIST se aprende bem mesmo com os clusters fragmentados. Os dois conjuntos de métricas respondem a perguntas diferentes, e um bom valor de um não garante o outro.
+
+**Acurácia do modelo global (D-136).** Além dos modelos dos clusters, o StoCFL treina um **modelo global**: o FedAvg de todos os clientes, com a mesma amostra da rodada e só a entropia cruzada, sem termo proximal e sem depender da partição. O servidor o testa no teste de cada grupo, e o notebook junta os testes dos grupos, que formam o teste inteiro do dataset: a acurácia é o recall de cada classe ponderado pelo nº de amostras de teste dela (o MNIST não é balanceado; o CIFAR é). **Maior é melhor**, com teto em 1 e acaso em `1 / nº de classes`.
+
+- **Um modelo para todos.** Mede um modelo único no problema inteiro (todas as classes), e não o modelo de cada cluster nas classes de cada cliente. Por isso a distância entre ela e a acurácia ponderada não é o ganho da clusterização: as duas não medem no mesmo teste.
+- **Não mede a clusterização.** É a mesma nos dois modos do `Ψ` e não muda com `q` (MNIST 0,95; CIFAR-10 0,41 a 0,42; CIFAR-100 0,06 a 0,07 na D-121), porque o global treina com os dados de todos os clientes, e `q` só muda como eles se distribuem.
+- **CIFAR-100:** vem da re-simulação da D-127 (`lr` 0,01995, sem divergência), com a mesma partição da D-121. Com esse `lr` o global aprende devagar e fica em ~0,07.
+- **Colapso.** A perda de teste gravada é só a dos clusters. Uma divergência do global aparece como a acurácia dele caindo ao nível do acaso depois de ter aprendido (abaixo de 1,5 / nº de classes até o fim, depois de passar de 3 / nº de classes): é o **×** do benchmark.
 
 ## Descrição dos dados
 
