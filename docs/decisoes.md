@@ -2497,3 +2497,14 @@ Para cada decisão, a entrada segue este modelo:
   - Média simples dos recalls (acurácia balanceada): descartada por Claude; no MNIST o teste não é balanceado, e a ponderação pelo nº de amostras reproduz a acurácia gravada de cada grupo.
   - Detectar o colapso por "cair abaixo de 1,5 / nº de classes depois de passar dele": descartada por Claude; no CIFAR-100 com o `lr` da D-127 o global oscila perto de 0,015 nas primeiras rodadas e depois aprende, e esse critério marcava como colapso dezenas de simulações sadias.
   - Deixar a acurácia do global sem a marca de colapso: descartada; a média do `dsl` do CIFAR-10 cairia sem explicação (0,380 em `q` = 0,6, contra 0,46 sem o colapso).
+
+## D-137: Nota de leitura do usuário versionada no notebook da D-121
+
+- **Data:** 2026-12-05
+- **Decidido por:** o usuário. Ele escreveu uma célula de texto no `memoria-d121.ipynb`, depois das métricas por `q`, e, perguntado, escolheu **commitar a nota como está** e dar push. **Claude:** pôr a mesma célula na cópia executada versionada, sem reexecutar (é Markdown), para ela continuar igual ao notebook (D-130).
+- **Situação:** vigente.
+- **Contexto:** a nota ficou fora dos commits da D-135 e da D-136, porque era uma alteração do usuário (política 6). Ela diz que o `Ψ amostra` piora a clusterização nos cenários difíceis (CIFAR-100) e não no MNIST, e que, com clientes homogêneos (`q` alto), clusterizar é mais difícil, mas o resultado do modelo quase não muda. Na conversa, o usuário esclareceu que "o resultado seria o mesmo" quer dizer "seguiria uma tendência parecida", o que os dados confirmam: no CIFAR-10, por exemplo, a acurácia do `Ψ amostra` acompanha a do `Ψ inteiro` com `q`, com até ~0,03 de diferença nos `q` mais altos.
+- **Decisão:** a célula entra como está, sem as saídas da execução do usuário (o notebook é versionado sem saídas, D-133).
+- **Alternativas consideradas:**
+  - Ajustar o texto (a segunda frase, para "segue a mesma tendência"): não escolhida pelo usuário.
+  - Deixar a nota fora do git: não escolhida pelo usuário.
