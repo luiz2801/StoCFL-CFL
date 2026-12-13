@@ -2624,3 +2624,17 @@ Para cada decisão, a entrada segue este modelo:
 - **Alternativas consideradas:**
   - Manter as ideias genéricas numa seção à parte: descartada; o usuário disse que não são o que ele procura, e a lista continua neste registro e no histórico do git.
   - Um documento novo, mantendo o antigo: descartado; o usuário pediu um só, chamado `ideias.md`.
+
+## D-144: JSONs de resultados numa release do GitHub
+
+- **Data:** 2026-12-13
+- **Decidido por:** o usuário pediu "comprime os resultados, os jsons, e manda também" e, perguntado sobre o modo de envio, escolheu a release. **Claude:** quais arquivos entram, o formato, o nome da release e a pasta de trabalho (triviais e reversíveis).
+- **Situação:** vigente. Abre outra exceção na D-054 e na política 7 ("sem cópia no repositório"): a cópia fica numa release, fora do histórico do git. A D-131 continua.
+- **Contexto:** fora os 4 da D-131, os JSONs de resultados só existiam em `projetos/algoritmos/logs/` de um computador, somando uns 1,5 GB, com o maior acima do limite de 100 MB por arquivo do git. O repositório é público.
+- **Decisão:**
+  1. **Modo (usuário):** release `resultados-2026-12-13`, com os arquivos anexados.
+  2. **Arquivos (Claude):** os 29 JSONs de resultados do topo de `logs/`, incluídos os 4 da D-131, para a release ficar completa, e os de smoke tests. Os JSONs e registros de `logs/orquestracao-dir/` e do backup ficam de fora, por serem estado de orquestração e não resultados.
+  3. **Formato (Claude):** `xz -9e`, 416 MB ao todo, o maior com 68 MB, e um `SHA256SUMS`. O conteúdo descompactado de cada um tem o mesmo SHA-256 do original. Uma busca por e-mails, tokens, chaves e senhas não achou nada. A pasta de trabalho é `logs/release-xz/`, ignorada pelo git.
+- **Alternativas consideradas:**
+  - No git, dividindo os maiores em partes: descartada pelo usuário; o histórico cresceria de forma permanente.
+  - No git, só os menores: descartada pelo usuário; ficariam resultados de fora.

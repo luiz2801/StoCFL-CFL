@@ -15,6 +15,19 @@ projetos/algoritmos/
     └── executados/  # cópias executadas versionadas, para abrir em outro computador (hoje só a do memoria-d121, D-130)
 ```
 
+**JSONs de resultados em outro computador (D-144).** A release [resultados-2026-12-13](https://github.com/luiz2801/StoCFL-CFL/releases/tag/resultados-2026-12-13) do GitHub tem os JSONs de `logs/` recompactados em `.json.xz` (416 MB, com `SHA256SUMS`). A partir da raiz do repositório:
+
+```bash
+gh release download resultados-2026-12-13 -D projetos/algoritmos/logs --skip-existing
+cd projetos/algoritmos/logs && sha256sum -c SHA256SUMS
+# os notebooks leem .json.gz; estes quatro são lidos sem compactação
+for f in resultados-*.json.xz busca-tau.json.xz; do
+  j=${f%.xz}
+  case $j in busca-tau.json|resultados-dropout.json|resultados-fracao-clientes.json|resultados-varredura-tau-dirichlet.json) [ -f "$j" ] || xz -dc "$f" > "$j";;
+  *) [ -f "$j.gz" ] || xz -dc "$f" | gzip -9n > "$j.gz";; esac
+done
+```
+
 Os caminhos vêm de `stocfl/caminhos.py` e podem ser mudados pelas variáveis `CLUSTERIZACAO_FL_DADOS` e `CLUSTERIZACAO_FL_LOGS`.
 
 ## Como rodar uma simulação
